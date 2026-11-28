@@ -216,19 +216,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
 
     scheduleHide();
-    window.addEventListener('scroll', handleScrollActivity, { passive: true });
+    window.addEventListener('scroll', handleScrollActivity, { passive: true, capture: true });
     window.addEventListener('touchmove', handleScrollActivity, { passive: true });
 
     return () => {
       if (hideBarTimerRef.current !== null) {
         window.clearTimeout(hideBarTimerRef.current);
       }
-      window.removeEventListener('scroll', handleScrollActivity);
+      window.removeEventListener('scroll', handleScrollActivity, true);
       window.removeEventListener('touchmove', handleScrollActivity);
     };
   }, []);
 
   useEffect(() => {
+    setIsMobileBarVisible(true);
     if (!showRadialMenu && !showMoreMenuSheet) {
       if (hideBarTimerRef.current !== null) {
         window.clearTimeout(hideBarTimerRef.current);
@@ -237,12 +238,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setIsMobileBarVisible(false);
       }, 1500);
     } else {
-      setIsMobileBarVisible(true);
       if (hideBarTimerRef.current !== null) {
         window.clearTimeout(hideBarTimerRef.current);
       }
     }
-  }, [showRadialMenu, showMoreMenuSheet]);
+  }, [showRadialMenu, showMoreMenuSheet, activeTab]);
   const classList = ['1 TSANAWIYAH', '2 TSANAWIYAH', '3 TSANAWIYAH', '1 ALIYAH', '2 ALIYAH', '3 ALIYAH'];
 
   // State filter untuk Absensi Guru
@@ -3261,101 +3261,102 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </header>
 
-      {/* ICON RAIL SIDEBAR KAPSUL PIL MELAYANG (PC, Laptop & Tablet: hidden md:flex, rounded-full w-[72px] -> hover:w-64 hover:rounded-[2.25rem]) */}
-      <aside className="hidden md:flex fixed top-0 bottom-0 left-0 z-40 my-4 ml-3 w-[72px] hover:w-64 focus-within:w-64 group group-hover:w-64 rounded-full hover:rounded-[2.25rem] focus-within:rounded-[2.25rem] transition-[width,border-radius] duration-200 ease-out overflow-hidden bg-gradient-to-b from-[#072B20] to-[#03150F] border border-emerald-400/25 shadow-lg flex-col">
-        {/* PUNCAK ATAS: LOGO LINGKARAN + PENANDA EXPAND (>) */}
-        <div className="pt-3 pb-2.5 px-2 border-b border-emerald-400/15 flex items-center shrink-0 overflow-hidden">
-          <div className="w-[54px] shrink-0 flex items-center justify-center relative">
-            <BrandLogos settings={settings} size="sm" idPrefix="admin-rail-logo" />
-            <span
-              className="absolute -top-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#072B20] border border-amber-400/60 text-[#D4AF37] flex items-center justify-center shadow-sm transition-transform duration-200 group-hover:rotate-180"
-              aria-hidden="true"
-            >
-              <ChevronRight className="w-3 h-3" />
-            </span>
+      {/* ICON RAIL SIDEBAR RAMPING FULL-HEIGHT (PC, Laptop & Tablet: w-[56px] rounded-full -> hover:w-60 rounded-[2rem], overflow-visible) */}
+      <aside className="hidden md:flex fixed top-2 bottom-2 left-2 z-40 w-[56px] hover:w-60 focus-within:w-60 group group-hover:w-60 rounded-full hover:rounded-[2rem] focus-within:rounded-[2rem] transition-[width,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-visible bg-gradient-to-b from-[#072B20] to-[#03150F] border border-emerald-400/25 shadow-lg flex-col justify-between items-center">
+        {/* PUNCAK ATAS: LOGO PONDOK LINGKARAN AKSEN EMAS */}
+        <div className="pt-2.5 shrink-0 w-full px-[9px] group-hover:px-3 group-focus-within:px-3 flex items-center">
+          <div className="w-9 h-9 rounded-full mx-auto group-hover:mx-0 group-focus-within:mx-0 shrink-0 bg-gradient-to-br from-amber-400/35 via-amber-500/20 to-emerald-950 border border-amber-400/75 p-0.5 shadow-[0_0_12px_rgba(251,191,36,0.35)] flex items-center justify-center">
+            <img
+              src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
+              alt="Logo Madrasah Diniyah Al Maliki"
+              className="w-full h-full object-contain rounded-full"
+            />
           </div>
-          <div className="min-w-0 pr-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 whitespace-nowrap">
+          <div className="hidden group-hover:block group-focus-within:block min-w-0 pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
             <p className="text-xs font-extrabold text-white tracking-wide font-serif leading-tight">
-              Madrasah Diniyah Al Maliki
+              Madrasah Al Maliki
             </p>
-            <p className="text-[10px] text-[#D4AF37] font-semibold leading-tight mt-0.5">
-              Ponpes Salaf Al Maliki
+            <p className="text-[10px] text-amber-300 font-semibold leading-tight mt-0.5">
+              Panel Admin Pusat
             </p>
           </div>
         </div>
 
-        {/* KELOMPOK IKON MENU + PEMISAH HORIZONTAL PENDEK + SOROTAN LINGKARAN AKTIF */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2 px-2 space-y-1 no-scrollbar" aria-label="Navigasi Sidebar Admin">
+        {/* DERETAN TAB MENU UTAMA (TANPA SCROLL, KOMPAK w-8 h-8, MERATA justify-evenly) */}
+        <nav className="flex-1 [display:flex] flex-col justify-evenly items-center w-full py-2" aria-label="Navigasi Sidebar Admin">
           {adminMainNavTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id || (tab.id === 'ujian-muhafadzoh' && activeTab === 'ujian-kitab');
-            const showDividerAfter = tab.id === 'kalender' || tab.id === 'ujian-koreksian-kitab' || tab.id === 'jadwal';
             return (
-              <React.Fragment key={tab.id}>
-                <button
-                  type="button"
-                  title={tab.label}
-                  aria-label={tab.label}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative w-full h-11 flex items-center rounded-full whitespace-nowrap overflow-hidden select-none touch-manipulation transition-colors duration-150 ${
+              <button
+                key={tab.id}
+                type="button"
+                title={tab.label}
+                aria-label={tab.label}
+                onClick={() => setActiveTab(tab.id)}
+                className={`group/item relative w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap select-none touch-manipulation transition-colors duration-150 ${
+                  isActive
+                    ? 'group-hover:bg-emerald-900/45 text-white font-bold'
+                    : 'text-emerald-200/85 md:hover:bg-emerald-500/15 md:hover:text-white font-semibold'
+                }`}
+              >
+                {isActive && (
+                  <span
+                    className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.75)] group-hover:hidden"
+                    aria-hidden="true"
+                  />
+                )}
+                <span
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
                     isActive
-                      ? 'bg-emerald-900/40 text-white font-bold'
-                      : 'text-[#D1FAE5]/80 md:hover:bg-emerald-500/12 md:hover:text-white font-semibold'
+                      ? 'bg-amber-300 text-[#03150F] shadow-[0_0_14px_rgba(251,191,36,0.65)]'
+                      : 'bg-emerald-950/60 border border-emerald-400/15 text-emerald-300 md:group-hover/item:border-emerald-400/40 md:group-hover/item:text-white'
                   }`}
                 >
-                  <div className="w-[54px] h-11 shrink-0 flex items-center justify-center relative">
-                    <span
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-gradient-to-br from-[#D4AF37]/30 via-emerald-500/25 to-emerald-900/50 border border-[#D4AF37]/60 shadow-[0_0_12px_rgba(212,175,55,0.42)]'
-                          : ''
-                      }`}
-                    >
-                      <Icon className={`w-[18px] h-[18px] transition-transform duration-150 ${isActive ? 'text-[#D4AF37] scale-105' : 'text-emerald-400'}`} />
+                  <Icon className="w-4 h-4" />
+                </span>
+                <div className="hidden group-hover:flex group-focus-within:flex flex-1 items-center justify-between gap-2 pl-2.5 pr-1 min-w-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
+                  <span className="text-xs truncate whitespace-nowrap">{tab.label}</span>
+                  {tab.badge && (
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#0b422a] border border-amber-400/40 text-amber-300 font-mono shrink-0">
+                      {tab.badge}
                     </span>
-                  </div>
-                  <div className="flex-1 flex items-center justify-between gap-2 pr-3 min-w-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 whitespace-nowrap">
-                    <span className="text-xs truncate whitespace-nowrap">{tab.label}</span>
-                    {tab.badge && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#0b422a] border border-[#d4af37]/40 text-[#d4af37] font-mono shrink-0">
-                        {tab.badge}
-                      </span>
-                    )}
-                  </div>
-                </button>
-                {showDividerAfter && (
-                  <div className="w-6 h-[1px] bg-emerald-400/20 mx-auto my-2 group-hover:w-full transition-[width] duration-200" />
-                )}
-              </React.Fragment>
+                  )}
+                </div>
+              </button>
             );
           })}
         </nav>
 
-        {/* DASAR BAWAH: OPTION PANEL & KELUAR */}
-        <div className="mt-auto pt-2 pb-3 px-2 border-t border-emerald-400/15 space-y-1.5 shrink-0">
+        {/* 2 IKON DI DASAR KAPSUL (pb-3 pt-2 shrink-0, OPTION PANEL + KELUAR) */}
+        <div className="pb-3 pt-2 shrink-0 [display:flex] flex-col items-center gap-2.5 border-t border-emerald-400/20 w-full">
           <button
             type="button"
-            title="Option Panel / Pengaturan"
-            aria-label="Option Panel / Pengaturan"
+            title="Option Panel (Pusat Kontrol)"
+            aria-label="Option Panel (Pusat Kontrol)"
             onClick={() => setActiveTab('pengaturan')}
-            className={`relative w-full h-11 flex items-center rounded-full whitespace-nowrap overflow-hidden select-none touch-manipulation transition-colors duration-150 ${
-              activeTab === 'pengaturan'
-                ? 'bg-emerald-900/40 text-white font-bold'
+            className={`relative w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap select-none touch-manipulation transition-colors duration-150 ${
+              activeTab === 'pengaturan' && activeControlSection !== 'visual_branding'
+                ? 'group-hover:bg-emerald-900/45 text-white font-bold'
                 : 'text-[#f3e5ab] md:hover:bg-emerald-500/15 md:hover:text-white font-semibold'
             }`}
           >
-            <div className="w-[54px] h-11 shrink-0 flex items-center justify-center">
+            {activeTab === 'pengaturan' && activeControlSection !== 'visual_branding' && (
               <span
-                className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                  activeTab === 'pengaturan'
-                    ? 'bg-gradient-to-br from-[#D4AF37]/30 via-emerald-500/25 to-emerald-900/50 border border-[#D4AF37]/60 shadow-[0_0_12px_rgba(212,175,55,0.42)]'
-                    : 'bg-emerald-950/80 border border-[#D4AF37]/30'
-                }`}
-              >
-                <Sliders className={`w-[18px] h-[18px] shrink-0 ${activeTab === 'pengaturan' ? 'text-[#D4AF37]' : 'text-amber-300'}`} />
-              </span>
-            </div>
-            <span className="text-xs font-bold pr-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 whitespace-nowrap">
+                className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.75)] group-hover:hidden"
+                aria-hidden="true"
+              />
+            )}
+            <span
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                activeTab === 'pengaturan' && activeControlSection !== 'visual_branding'
+                  ? 'bg-amber-300 text-[#03150F] shadow-[0_0_14px_rgba(251,191,36,0.65)]'
+                  : 'bg-emerald-950/80 border border-amber-400/35 text-amber-300'
+              }`}
+            >
+              <Sliders className="w-4 h-4 shrink-0" />
+            </span>
+            <span className="hidden group-hover:inline group-focus-within:inline text-xs font-bold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
               Option Panel
             </span>
           </button>
@@ -3365,14 +3366,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             title="Keluar Admin"
             aria-label="Keluar Admin"
             onClick={onLogout}
-            className="w-full h-11 flex items-center rounded-full whitespace-nowrap overflow-hidden text-red-200 md:hover:bg-red-900/50 md:hover:text-white select-none touch-manipulation active:scale-95 transition-colors duration-150"
+            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-red-200 md:hover:bg-red-900/50 md:hover:text-white select-none touch-manipulation active:scale-95 transition-colors duration-150"
           >
-            <div className="w-[54px] h-11 shrink-0 flex items-center justify-center">
-              <span className="w-10 h-10 rounded-full bg-red-950/80 border border-red-500/45 flex items-center justify-center">
-                <LogOut className="w-[17px] h-[17px] shrink-0" />
-              </span>
-            </div>
-            <span className="text-xs font-bold pr-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 whitespace-nowrap">
+            <span className="w-8 h-8 rounded-full bg-red-950/80 border border-red-500/45 flex items-center justify-center shrink-0">
+              <LogOut className="w-4 h-4 shrink-0" />
+            </span>
+            <span className="hidden group-hover:inline group-focus-within:inline text-xs font-bold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
               Keluar
             </span>
           </button>
@@ -15353,9 +15352,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         />
       )}
 
-      {/* MOBILE BOTTOM TAB BAR KAPSUL 5 TOMBOL + RADIAL MENU 'LAINNYA' + AUTO HIDE ON IDLE SCROLL */}
+      {/* MOBILE BOTTOM TAB BAR KAPSUL 5 TOMBOL + FLOATING BUBBLE ACTIVE + RADIAL MENU 'SETTING' */}
       <nav
-        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] px-1.5 py-1 transition-[transform,opacity] duration-250 ease-out ${
+        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           (isMobileBarVisible || showRadialMenu || showMoreMenuSheet)
             ? 'translate-y-0 opacity-100'
             : 'translate-y-24 opacity-0 pointer-events-none'
@@ -15364,7 +15363,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       >
         {leftMobileTabs.map(tab => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+          const isActive = activeTab === tab.id && !showRadialMenu;
           return (
             <button
               key={tab.id}
@@ -15374,25 +15373,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setShowRadialMenu(false);
                 setShowMoreMenuSheet(false);
               }}
-              style={{ touchAction: 'manipulation' }}
-              className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-full select-none active:scale-95 transition-transform duration-100 ${
-                isActive ? 'text-[#D4AF37]' : 'text-[#D1FAE5]/80'
-              }`}
+              style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+              className="relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
             >
-              {isActive && (
-                <span className="w-4 h-[2.5px] rounded-full bg-[#D4AF37] mb-0.5" />
-              )}
-              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D4AF37]' : 'text-emerald-400/90'}`} />
-              <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold'}`}>
+              <span
+                aria-hidden="true"
+                className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isActive
+                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
+                }`}
+              >
+                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+              </span>
+              <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
                 {tab.shortLabel}
               </span>
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                  isActive ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
             </button>
           );
         })}
 
-        {/* POSISI 3 (TENGAH): TOMBOL MENONJOL 'LAINNYA' + RADIAL MENU MELINGKAR */}
+        {/* POSISI 3 (TENGAH): TOMBOL 'SETTING' + RADIAL MENU MELAYANG */}
         <div
-          className="relative flex flex-col items-center justify-end pb-0.5"
+          className="relative h-14 flex flex-col items-center justify-end"
           onPointerEnter={(e) => {
             if (e.pointerType === 'mouse') setShowRadialMenu(true);
           }}
@@ -15400,21 +15409,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             if (e.pointerType === 'mouse') setShowRadialMenu(false);
           }}
         >
-          {/* RADIAL MENU MELINGKAR DI ATAS TOMBOL TENGAH */}
+          {/* RADIAL MENU SETENGAH LINGKARAN DI ATAS TOMBOL SETTING */}
           <div
-            className={`absolute bottom-11 left-1/2 -translate-x-1/2 w-0 h-0 ${
+            className={`absolute bottom-14 left-1/2 -translate-x-1/2 w-0 h-0 ${
               showRadialMenu ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
             aria-hidden={!showRadialMenu}
           >
             {[
               {
-                key: 'ustadz',
-                label: 'Ustadz',
+                key: 'data-ustadzah',
+                label: 'Data Ustadzah',
                 icon: Award,
-                x: -108,
-                y: -18,
-                circleClass: 'bg-gradient-to-tr from-emerald-800 to-emerald-500 border-emerald-300/70 text-white shadow-[0_0_14px_rgba(16,185,129,0.55)]',
+                x: -112,
+                y: -16,
+                circleClass: 'bg-gradient-to-tr from-emerald-800 to-emerald-500 border-emerald-300/70 text-white shadow-[0_6px_16px_rgba(16,185,129,0.5)]',
                 onClick: () => {
                   setActiveTab('guru');
                   setShowRadialMenu(false);
@@ -15425,9 +15434,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'geofencing',
                 label: 'Geofencing',
                 icon: MapPin,
-                x: -62,
-                y: -68,
-                circleClass: 'bg-gradient-to-tr from-teal-800 to-cyan-500 border-cyan-200/70 text-white shadow-[0_0_14px_rgba(34,211,238,0.5)]',
+                x: -64,
+                y: -72,
+                circleClass: 'bg-gradient-to-tr from-teal-800 to-cyan-500 border-cyan-200/70 text-white shadow-[0_6px_16px_rgba(34,211,238,0.45)]',
                 onClick: () => {
                   setActiveTab('pengaturan');
                   setActiveControlSection('geofencing_absensi' as any);
@@ -15437,11 +15446,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               },
               {
                 key: 'option-panel',
-                label: 'Option',
+                label: 'Option Panel',
                 icon: Sliders,
                 x: 0,
-                y: -90,
-                circleClass: 'bg-gradient-to-tr from-amber-600 to-amber-300 border-amber-100/80 text-emerald-950 shadow-[0_0_16px_rgba(251,191,36,0.6)]',
+                y: -98,
+                circleClass: 'bg-gradient-to-tr from-amber-600 to-amber-300 border-amber-100/80 text-emerald-950 shadow-[0_6px_18px_rgba(251,191,36,0.55)]',
                 onClick: () => {
                   setActiveTab('pengaturan');
                   setShowRadialMenu(false);
@@ -15452,9 +15461,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'semua-menu',
                 label: 'Semua Menu',
                 icon: Menu,
-                x: 62,
-                y: -68,
-                circleClass: 'bg-gradient-to-tr from-emerald-700 to-lime-500 border-lime-200/70 text-white shadow-[0_0_14px_rgba(132,204,22,0.5)]',
+                x: 64,
+                y: -72,
+                circleClass: 'bg-gradient-to-tr from-emerald-700 to-lime-500 border-lime-200/70 text-white shadow-[0_6px_16px_rgba(132,204,22,0.45)]',
                 onClick: () => {
                   setShowRadialMenu(false);
                   setShowMoreMenuSheet(true);
@@ -15464,15 +15473,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'keluar',
                 label: 'Keluar',
                 icon: LogOut,
-                x: 108,
-                y: -18,
-                circleClass: 'bg-gradient-to-tr from-red-800 to-rose-500 border-rose-200/70 text-white shadow-[0_0_14px_rgba(244,63,94,0.55)]',
+                x: 112,
+                y: -16,
+                circleClass: 'bg-gradient-to-tr from-red-800 to-rose-500 border-rose-200/70 text-white shadow-[0_6px_16px_rgba(244,63,94,0.5)]',
                 onClick: () => {
                   setShowRadialMenu(false);
                   onLogout();
                 },
               },
-            ].map((item) => {
+            ].map((item, idx) => {
               const RIcon = item.icon;
               return (
                 <button
@@ -15481,16 +15490,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={item.onClick}
                   style={{
                     touchAction: 'manipulation',
+                    WebkitTapHighlightColor: 'transparent',
+                    transitionDelay: showRadialMenu ? `${idx * 45}ms` : `${(4 - idx) * 20}ms`,
                     transform: showRadialMenu
                       ? `translate(calc(-50% + ${item.x}px), calc(-50% + ${item.y}px)) scale(1)`
                       : 'translate(-50%, -50%) scale(0)',
                   }}
-                  className={`absolute left-0 top-0 flex flex-col items-center gap-1 transition-[transform,opacity] duration-200 ease-out active:scale-90 ${
+                  className={`mobile-radial-item absolute left-0 top-0 flex flex-col items-center gap-1 ${
                     showRadialMenu ? 'opacity-100' : 'opacity-0'
                   }`}
                   aria-label={item.label}
                 >
-                  <span className={`w-11 h-11 rounded-full border flex items-center justify-center ${item.circleClass}`}>
+                  <span
+                    className={`w-11 h-11 rounded-full border flex items-center justify-center ${
+                      showRadialMenu ? 'radial-float-bubble' : ''
+                    } ${item.circleClass}`}
+                    style={showRadialMenu ? { animationDelay: `${idx * 180}ms` } : undefined}
+                  >
                     <RIcon className="w-5 h-5" />
                   </span>
                   <span className="text-[9px] font-bold text-white bg-[#03150F] border border-emerald-400/35 px-1.5 py-0.5 rounded-md whitespace-nowrap shadow">
@@ -15504,25 +15520,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             type="button"
             onClick={() => setShowRadialMenu(prev => !prev)}
-            style={{ touchAction: 'manipulation' }}
-            className="w-13 h-13 -mt-5 rounded-full bg-gradient-to-tr from-emerald-500 to-amber-400 border-2 border-amber-200/70 shadow-[0_0_18px_rgba(251,191,36,0.45)] flex items-center justify-center text-emerald-950 select-none active:scale-95 transition-transform duration-150"
+            style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+            className="relative w-full h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
             aria-expanded={showRadialMenu}
-            aria-label="Lainnya"
+            aria-label="Setting"
           >
-            {showRadialMenu ? (
-              <X className="w-6 h-6 stroke-[2.75]" />
-            ) : (
-              <Sliders className="w-5 h-5 stroke-[2.5]" />
-            )}
+            <span
+              aria-hidden="true"
+              className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                showRadialMenu || isMoreTabActive
+                  ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
+                  : 'translate-y-0 w-9 h-9 bg-emerald-900/90 border border-amber-300/45 text-amber-300'
+              }`}
+            >
+              {showRadialMenu ? (
+                <X className="w-5 h-5 stroke-[2.6]" />
+              ) : (
+                <Settings className={isMoreTabActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+              )}
+            </span>
+            <span className={`text-[10px] leading-tight truncate max-w-full ${showRadialMenu || isMoreTabActive ? 'font-extrabold text-white' : 'font-bold text-emerald-100'}`}>
+              Setting
+            </span>
+            <span
+              aria-hidden="true"
+              className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                showRadialMenu || isMoreTabActive ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
           </button>
-          <span className={`text-[10px] leading-tight mt-0.5 ${showRadialMenu || isMoreTabActive ? 'font-extrabold text-amber-300' : 'font-bold text-emerald-100'}`}>
-            Lainnya
-          </span>
         </div>
 
         {rightMobileTabs.map(tab => {
           const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+          const isActive = activeTab === tab.id && !showRadialMenu;
           return (
             <button
               key={tab.id}
@@ -15532,18 +15563,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setShowRadialMenu(false);
                 setShowMoreMenuSheet(false);
               }}
-              style={{ touchAction: 'manipulation' }}
-              className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-full select-none active:scale-95 transition-transform duration-100 ${
-                isActive ? 'text-[#D4AF37]' : 'text-[#D1FAE5]/80'
-              }`}
+              style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+              className="relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
             >
-              {isActive && (
-                <span className="w-4 h-[2.5px] rounded-full bg-[#D4AF37] mb-0.5" />
-              )}
-              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D4AF37]' : 'text-emerald-400/90'}`} />
-              <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold'}`}>
+              <span
+                aria-hidden="true"
+                className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isActive
+                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
+                }`}
+              >
+                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+              </span>
+              <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
                 {tab.shortLabel}
               </span>
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                  isActive ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
             </button>
           );
         })}

@@ -1679,4 +1679,39 @@ button:not(:disabled):active,
   scrollbar-width: none;
 }
 
+/* ==========================================================
+   MOBILE BOTTOM TAB BAR: FLOATING BUBBLE & RADIAL MENU (60 FPS)
+   ========================================================== */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.radial-float-bubble {
+  will-change: transform;
+  animation: float 2.6s ease-in-out infinite;
+}
+
+button.mobile-radial-item {
+  will-change: transform, opacity;
+  transition-property: transform, opacity;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radial-float-bubble {
+    animation: none;
+  }
+  button.mobile-radial-item {
+    transition-duration: 0ms;
+  }
+}
+
 
