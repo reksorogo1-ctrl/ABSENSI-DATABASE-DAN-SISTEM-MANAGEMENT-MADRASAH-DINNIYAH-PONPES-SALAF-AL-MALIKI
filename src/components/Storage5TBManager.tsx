@@ -274,7 +274,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
       {/* METRIC GAUGES & CAPACITY MONITORING GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* CARD 1: TOTAL STORAGE POOL */}
-        <div className="p-5 rounded-2xl bg-[#041a10] border border-[#d4af37]/35 shadow-lg space-y-3">
+        <div className="p-5 rounded-2xl bg-[#041a10] border border-[#d4af37]/35 shadow-lg space-y-3 hover:scale-102 hover:-translate-y-1 hover:border-[#d4af37]/60 hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_20px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-[#d4af37] uppercase tracking-wider flex items-center gap-1.5">
               <Gauge className="w-4 h-4 text-[#d4af37]" />
@@ -308,7 +308,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
         </div>
 
         {/* CARD 2: AVAILABLE STORAGE */}
-        <div className="p-5 rounded-2xl bg-[#041a10] border border-emerald-500/35 shadow-lg space-y-3">
+        <div className="p-5 rounded-2xl bg-[#041a10] border border-emerald-500/35 shadow-lg space-y-3 hover:scale-102 hover:-translate-y-1 hover:border-emerald-400/60 hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_20px_rgba(16,185,129,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
               <Cloud className="w-4 h-4 text-emerald-400" />
@@ -331,7 +331,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
         </div>
 
         {/* CARD 3: TOTAL FILES & OBJECTS */}
-        <div className="p-5 rounded-2xl bg-[#041a10] border border-[#d4af37]/35 shadow-lg space-y-3">
+        <div className="p-5 rounded-2xl bg-[#041a10] border border-[#d4af37]/35 shadow-lg space-y-3 hover:scale-102 hover:-translate-y-1 hover:border-[#d4af37]/60 hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_20px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-[#d4af37] uppercase tracking-wider flex items-center gap-1.5">
               <Database className="w-4 h-4 text-[#d4af37]" />
@@ -356,7 +356,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
         </div>
 
         {/* CARD 4: HEALTH & ARCHITECTURE STATUS */}
-        <div className="p-5 rounded-2xl bg-[#041a10] border border-blue-500/35 shadow-lg space-y-3">
+        <div className="p-5 rounded-2xl bg-[#041a10] border border-blue-500/35 shadow-lg space-y-3 hover:scale-102 hover:-translate-y-1 hover:border-blue-400/60 hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_20px_rgba(59,130,246,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
               <Layers className="w-4 h-4 text-blue-400" />
@@ -393,7 +393,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1">
+          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-amber-400/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(251,191,36,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
             <div className="flex items-center gap-2 text-xs text-amber-300 font-bold">
               <Film className="w-3.5 h-3.5 text-amber-400" />
               <span>Video & Multimedia</span>
@@ -404,7 +404,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
             <div className="text-[10px] text-zinc-400">Intro 4K & Pengajian</div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1">
+          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-emerald-400/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(16,185,129,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
             <div className="flex items-center gap-2 text-xs text-emerald-300 font-bold">
               <Image className="w-3.5 h-3.5 text-emerald-400" />
               <span>Foto Santri & Guru</span>
@@ -415,7 +415,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
             <div className="text-[10px] text-zinc-400">Profil & Presensi Kamera</div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1">
+          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-blue-400/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(59,130,246,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
             <div className="flex items-center gap-2 text-xs text-blue-300 font-bold">
               <FileText className="w-3.5 h-3.5 text-blue-400" />
               <span>Rapor & Kitab PDF</span>
@@ -426,7 +426,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
             <div className="text-[10px] text-zinc-400">Dokumen & Buku Digital</div>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1">
+          <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-purple-400/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(192,132,252,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
             <div className="flex items-center gap-2 text-xs text-purple-300 font-bold">
               <FolderArchive className="w-3.5 h-3.5 text-purple-400" />
               <span>Arsip Backup DB</span>

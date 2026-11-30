@@ -20,6 +20,7 @@ export interface Santri {
   fotoStoragePath?: string; // Path referensi di Cloud / Object Storage 5 TB
   fotoSizeBytes?: number; // Ukuran file asli dalam byte
   password?: string; // Password login wali santri (default: NIS / id)
+  pin?: string; // PIN 6 digit unik untuk login cepat Walisantri
   namaOrangTua?: string; // Nama Orang Tua / Wali
   namaWaliKelas?: string; // Nama Wali Kelas
   noWaWaliKelas?: string; // No WA Wali Kelas (contoh: 628123456789)
@@ -114,6 +115,7 @@ export interface Pengurus {
   id: string; // e.g. "PNG-001"
   nama: string; // Nama pengurus (digunakan untuk login)
   password: string; // Password login pengurus (dapat diedit via Option Panel)
+  pin?: string; // PIN 6 digit pengurus untuk login cepat
   jabatan: string; // contoh: "Ketua Pengurus / Lurah Pondok", "Kamtib & Keamanan", "Kasi Pendidikan Madrasah", "Bendahara Pondok"
   kelasBimbingan?: string; // contoh: "1 TSANAWIYAH"
   mapel?: string; // contoh: "Nahwu & Shorof"
@@ -375,6 +377,7 @@ export interface AppSettings {
   logo_madrasah: string;
   background_url?: string;
   password_admin?: string;
+  pin_admin?: string; // PIN 6 digit untuk login Admin
   email_admin?: string;
   email_pesantren?: string;
   password_option_panel?: string;

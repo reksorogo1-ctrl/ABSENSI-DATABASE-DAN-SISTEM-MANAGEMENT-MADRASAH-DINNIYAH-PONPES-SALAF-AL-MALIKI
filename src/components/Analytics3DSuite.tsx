@@ -28,6 +28,7 @@ const THEME_STYLES: Record<
     extrudeShadow: string;
     iconWrap: string;
     borderAccent: string;
+    hoverShadow: string;
   }
 > = {
   emerald: {
@@ -37,6 +38,7 @@ const THEME_STYLES: Record<
       '0 1px 0 #065f46, 0 2px 0 #064e3b, 0 3px 0 #022c22, 0 6px 14px rgba(0,0,0,0.65)',
     iconWrap: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300',
     borderAccent: 'hover:border-emerald-400/50',
+    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(16,185,129,0.28)]',
   },
   gold: {
     topGlow: 'from-transparent via-[#D4AF37] to-transparent',
@@ -45,6 +47,7 @@ const THEME_STYLES: Record<
       '0 1px 0 #b8921f, 0 2px 0 #8a6a10, 0 3px 0 #5c4508, 0 6px 14px rgba(0,0,0,0.65)',
     iconWrap: 'bg-[#D4AF37]/15 border-[#D4AF37]/45 text-[#F5D76E]',
     borderAccent: 'hover:border-[#D4AF37]/60',
+    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(212,175,55,0.28)]',
   },
   cyan: {
     topGlow: 'from-transparent via-teal-300/90 to-transparent',
@@ -53,6 +56,7 @@ const THEME_STYLES: Record<
       '0 1px 0 #0f766e, 0 2px 0 #115e59, 0 3px 0 #134e4a, 0 6px 14px rgba(0,0,0,0.65)',
     iconWrap: 'bg-teal-500/15 border-teal-400/40 text-teal-200',
     borderAccent: 'hover:border-teal-400/50',
+    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(45,212,191,0.26)]',
   },
   amber: {
     topGlow: 'from-transparent via-amber-300/90 to-transparent',
@@ -61,6 +65,7 @@ const THEME_STYLES: Record<
       '0 1px 0 #b45309, 0 2px 0 #92400e, 0 3px 0 #78350f, 0 6px 14px rgba(0,0,0,0.65)',
     iconWrap: 'bg-amber-500/15 border-amber-400/40 text-amber-300',
     borderAccent: 'hover:border-amber-400/50',
+    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(251,191,36,0.26)]',
   },
 };
 
@@ -114,7 +119,7 @@ export const Kpi3DCard: React.FC<Kpi3DCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, delay: index * 0.04, ease: [0.16, 1, 0.3, 1] }}
       onClick={onClick}
-      className={`cyber-kpi-card group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#082E22] via-[#052017] to-[#03140E] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md md:hover:-translate-y-1 active:scale-95 transition-transform duration-75 select-none touch-manipulation p-5 ${
+      className={`cyber-kpi-card group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#082E22] via-[#052017] to-[#03140E] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md ${style.borderAccent} ${style.hoverShadow} hover:scale-102 hover:-translate-y-1 active:scale-95 active:duration-75 transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none touch-manipulation p-5 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >

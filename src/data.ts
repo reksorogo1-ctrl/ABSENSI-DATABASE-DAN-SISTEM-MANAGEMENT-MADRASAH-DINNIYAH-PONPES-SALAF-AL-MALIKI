@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   logo_madrasah: '/assets/logo_madrasah_diniyah.jpg',
   background_url: '',
   password_admin: 'salaf123',
+  pin_admin: '123456',
   password_option_panel: 'admin123',
   tahun_ajaran: '2026/2027',
   daftar_tahun_ajaran: [

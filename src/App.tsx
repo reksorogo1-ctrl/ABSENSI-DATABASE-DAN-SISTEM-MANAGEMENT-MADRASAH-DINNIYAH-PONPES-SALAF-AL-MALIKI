@@ -106,6 +106,7 @@ export function syncPengurusWithGuru(currentPengurus: Pengurus[], currentGuruLis
         mapel: guru.mapel || existing.mapel || 'Kitab Kuning',
         noWa: existing.noWa || guru.noWa || '081234567801',
         foto: existing.foto || guru.foto,
+        pin: existing.pin || '',
         tugasUtama: existing.tugasUtama || guru.tugasUtama || `Pengajar Fan ${guru.mapel || 'Kitab'} & Pembina Santri`
       };
     }
@@ -114,6 +115,7 @@ export function syncPengurusWithGuru(currentPengurus: Pengurus[], currentGuruLis
       id: guruId,
       nama: guru.nama,
       password: 'pengurus123',
+      pin: '',
       jabatan: defaultJabatan,
       kelasBimbingan: guru.kelas || 'Semua Kelas',
       mapel: guru.mapel || 'Kitab Kuning',
@@ -813,9 +815,54 @@ export default function App() {
     }
   };
 
-  // Pop-up Google OAuth dinonaktifkan agar tidak mengganggu pengguna
-  const handleGoogleLoginFlow = async () => {
-    setLoginError('Login Google Workspace telah dinonaktifkan. Silakan masuk menggunakan Username & Kata Sandi Admin.');
+  // LOGIN VIA PIN 6 DIGIT (RBAC: Admin, Pengurus, Walisantri)
+  const handlePinLogin = (pin: string, mode: 'wali' | 'pengurus' | 'admin'): { ok: boolean; error?: string } => {
+    const cleanPin = pin.replace(/\D/g, '').slice(0, 6);
+    if (cleanPin.length !== 6) {
+      return { ok: false, error: 'Masukkan tepat 6 digit angka PIN.' };
+    }
+
+    if (mode === 'admin') {
+      const validAdminPin = (settings.pin_admin || '123456').trim();
+      if (cleanPin === validAdminPin) {
+        setLoginError('');
+        setShowDoors(true);
+        setSession({
+          role: 'admin',
+          identifier: 'admin'
+        });
+        return { ok: true };
+      }
+      return { ok: false, error: 'PIN Admin 6 digit tidak sesuai.' };
+    }
+
+    if (mode === 'pengurus') {
+      const foundPengurus = pengurusList.find(p => (p.pin || '').trim() === cleanPin);
+      if (foundPengurus) {
+        setLoginError('');
+        setShowDoors(true);
+        setSession({
+          role: 'pengurus',
+          identifier: foundPengurus.id,
+          pengurusData: foundPengurus
+        });
+        return { ok: true };
+      }
+      return { ok: false, error: 'PIN Pengurus 6 digit tidak valid atau belum terdaftar.' };
+    }
+
+    const foundSantri = santriList.find(s => (s.pin || '').trim() === cleanPin);
+    if (foundSantri) {
+      setLoginError('');
+      setShowDoors(true);
+      setSession({
+        role: 'wali_santri',
+        identifier: foundSantri.id,
+        santriData: foundSantri
+      });
+      return { ok: true };
+    }
+    return { ok: false, error: 'PIN Walisantri 6 digit tidak valid atau belum diatur oleh Admin.' };
   };
 
   // LOGIN LOGIC:
@@ -835,7 +882,7 @@ export default function App() {
       );
 
       if (!found) {
-        setLoginError(`Santri dengan nama "${santriNamaInput}" tidak ditemukan dalam sistem madrasah. Pastikan penulisan nama lengkap sesuai.`);
+        setLoginError('Nama santri atau kata sandi tidak sesuai. Pastikan penulisan nama lengkap benar.');
         return;
       }
 
@@ -851,7 +898,7 @@ export default function App() {
         cleanInput === found.id.toLowerCase().replace(/^s-/, '');
 
       if (!isPasswordMatch) {
-        setLoginError(`Password / NIS untuk santri "${found.nama}" tidak sesuai. (Password default adalah NIS santri: ${found.id}. Dapat diatur di Option Panel).`);
+        setLoginError('Kata sandi / NIS santri tidak sesuai. Hubungi Admin jika lupa kata sandi.');
         return;
       }
 
@@ -874,13 +921,13 @@ export default function App() {
       );
 
       if (!found) {
-        setLoginError(`Pengurus dengan nama "${pengurusNamaInput}" tidak ditemukan. Pastikan nama pengurus sesuai daftar.`);
+        setLoginError('Nama pengurus atau kata sandi tidak sesuai. Pastikan nama pengurus benar.');
         return;
       }
 
       const expectedPassword = (found.password || 'pengurus123').trim();
       if (cleanPass !== expectedPassword) {
-        setLoginError(`Kata sandi untuk pengurus "${found.nama}" tidak sesuai. (Sandi saat ini: ${expectedPassword}. Dapat diatur di Option Panel).`);
+        setLoginError('Kata sandi pengurus tidak sesuai. Hubungi Admin jika lupa kata sandi.');
         return;
       }
 
@@ -901,7 +948,7 @@ export default function App() {
           identifier: 'admin'
         });
       } else {
-        setLoginError(`Username atau password admin salah. (Kata sandi saat ini: ${validAdminPass})`);
+        setLoginError('Username atau kata sandi administrator tidak sesuai.');
       }
     }
   };
@@ -1435,6 +1482,12 @@ export default function App() {
     }
   };
 
+  const handleBatchUpdatePengurus = (updatedList: Pengurus[]) => {
+    setPengurusList(updatedList);
+    localStorage.setItem('sim_pengurus', JSON.stringify(updatedList));
+    saveMasterDataToSupabase('pengurus', updatedList);
+  };
+
   // Kalender Akademik Handlers
   const handleSaveKalender = (evt: KalenderAkademikEvent) => {
     const existingIdx = kalenderList.findIndex(e => e.id === evt.id);
@@ -1880,6 +1933,7 @@ export default function App() {
         onDeleteSilabus={handleDeleteSilabus}
         onSavePengurus={handleSavePengurus}
         onUpdatePengurus={handleUpdatePengurus}
+        onBatchUpdatePengurus={handleBatchUpdatePengurus}
         onSaveKalender={handleSaveKalender}
         onDeleteKalender={handleDeleteKalender}
         onSaveUjianSantri={handleSaveUjianSantri}
@@ -1897,8 +1951,6 @@ export default function App() {
     viewContent = (
       <LoginScreen
         settings={settings}
-        santriList={santriList}
-        pengurusList={pengurusList}
         loginMode={loginMode}
         setLoginMode={setLoginMode}
         loginError={loginError}
@@ -1913,7 +1965,7 @@ export default function App() {
         rememberMe={rememberMe} setRememberMe={setRememberMe}
         showForgotPasswordModal={showForgotPasswordModal} setShowForgotPasswordModal={setShowForgotPasswordModal}
         onSubmit={handleLoginSubmit}
-        onGoogleSignIn={handleGoogleLoginFlow}
+        onPinLogin={handlePinLogin}
       />
     );
   }

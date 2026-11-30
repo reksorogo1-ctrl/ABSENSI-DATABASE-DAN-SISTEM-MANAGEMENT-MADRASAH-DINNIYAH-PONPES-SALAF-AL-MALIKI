@@ -985,25 +985,25 @@ export const TabPeringatanGuruSection: React.FC<TabPeringatanGuruSectionProps> =
 
       {/* 4 KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="card-3d-deep rounded-2xl p-3.5 border border-[#d4af37]/30">
+        <div className="card-3d-deep rounded-2xl p-3.5 border border-[#d4af37]/30 hover:scale-102 hover:border-[#d4af37]/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <span className="text-[10px] text-emerald-300 font-bold uppercase block">Batas Minimal Guru</span>
           <div className="text-2xl font-black text-[#f3e5ab] font-mono mt-1">&ge; {batasMinimalGuru}%</div>
           <span className="text-[10px] text-slate-300 block mt-0.5">Diatur di Option Panel</span>
         </div>
 
-        <div className="card-3d-deep rounded-2xl p-3.5 border border-red-500/40 bg-red-950/20">
+        <div className="card-3d-deep rounded-2xl p-3.5 border border-red-500/40 bg-red-950/20 hover:scale-102 hover:border-red-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(248,113,113,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <span className="text-[10px] text-red-300 font-bold uppercase block">Guru Perlu Peringatan</span>
           <div className="text-2xl font-black text-red-400 font-mono mt-1">{belowThresholdCount} Ustadz</div>
           <span className="text-[10px] text-red-200/80 block mt-0.5">Persentase &lt; {batasMinimalGuru}%</span>
         </div>
 
-        <div className="card-3d-deep rounded-2xl p-3.5 border border-orange-500/40 bg-orange-950/20">
+        <div className="card-3d-deep rounded-2xl p-3.5 border border-orange-500/40 bg-orange-950/20 hover:scale-102 hover:border-orange-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(251,146,60,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <span className="text-[10px] text-orange-300 font-bold uppercase block">Total Telat Bulan Ini</span>
           <div className="text-2xl font-black text-orange-300 font-mono mt-1">{totalTelatBulanIni} Kali</div>
           <span className="text-[10px] text-orange-200/80 block mt-0.5">Dihitung Hadir, Skor Terpotong</span>
         </div>
 
-        <div className="card-3d-deep rounded-2xl p-3.5 border border-emerald-500/40 bg-emerald-950/20">
+        <div className="card-3d-deep rounded-2xl p-3.5 border border-emerald-500/40 bg-emerald-950/20 hover:scale-102 hover:border-emerald-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(16,185,129,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <span className="text-[10px] text-emerald-300 font-bold uppercase block">Surat Peringatan Terbit</span>
           <div className="text-2xl font-black text-emerald-400 font-mono mt-1">{issuedSPCount} Surat</div>
           <span className="text-[10px] text-emerald-200/80 block mt-0.5">Periode {selectedBulanGuru}</span>

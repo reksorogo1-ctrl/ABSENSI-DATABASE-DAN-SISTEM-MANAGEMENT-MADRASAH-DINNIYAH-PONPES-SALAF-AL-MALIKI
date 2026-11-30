@@ -10,7 +10,7 @@ import {
   ExternalLink, Plus, FolderOpen, ArrowDownToLine, ArrowUpFromLine, MapPin, Compass, Crosshair, Shield, Navigation,
   Instagram, Youtube, Music2, Globe, Unlock, Menu, Mail,
   Folder, FolderPlus, FolderCheck, CheckSquare, Square, Layers, FileUp, Camera,
-  HardDrive, Search, ChevronLeft, History, Cloud, CloudOff
+  HardDrive, Search, ChevronLeft, History, Cloud, CloudOff, Home
 } from 'lucide-react';
 import { compressImageFile, parseFileNameForSantri } from '../lib/imageCompression';
 import { Storage5TBManager } from './Storage5TBManager';
@@ -22,6 +22,7 @@ import { TabUjianKoreksianKitab } from './TabUjianKoreksianKitab';
 import { OptionPanelUjianKitab } from './OptionPanelUjianKitab';
 import { ModalInputNilaiUjian } from './ModalInputNilaiUjian';
 import { TabPelanggaranSantri, OptionPanelPelanggaranTakziran } from './TabPelanggaranSantri';
+import { OptionPanelPinManager } from './OptionPanelPinManager';
 import { getOrCreateSantriHistory } from '../lib/kenaikanKelasService';
 import { queryPaginatedData } from '../lib/scalableDatabase';
 import { formatBytes, TOTAL_CAPACITY_5TB } from '../lib/scalableStorage';
@@ -110,6 +111,7 @@ interface AdminDashboardProps {
   onDeleteSilabus?: (id: string) => void;
   onSavePengurus?: (pengurus: Pengurus) => void;
   onUpdatePengurus?: (pengurus: Pengurus) => void;
+  onBatchUpdatePengurus?: (updatedList: Pengurus[]) => void;
   onSaveKalender?: (event: KalenderAkademikEvent) => void;
   onDeleteKalender?: (id: string) => void;
   onSaveUjianSantri?: (record: UjianSantriRecord) => void;
@@ -176,6 +178,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onDeleteSilabus,
   onSavePengurus,
   onUpdatePengurus,
+  onBatchUpdatePengurus,
   onSaveKalender,
   onDeleteKalender,
   onSaveUjianSantri,
@@ -2224,7 +2227,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [optionPasswordError, setOptionPasswordError] = useState<string>('');
   const [activeControlSection, setActiveControlSection] = useState<
     'kelola_storage_5tb' | 'kenaikan_kelas' | 'input_santri' | 'input_guru' | 'input_jadwal' | 'simpan_absensi' | 'geofencing_absensi' | 'kontrol_tombol' | 
-    'visual_branding' | 'keamanan' | 'profil_santri' | 'kelola_syahriyah' | 'kelola_uang_saku' | 'kelola_kurikulum' |
+    'visual_branding' | 'keamanan' | 'manajemen_pin' | 'profil_santri' | 'kelola_syahriyah' | 'kelola_uang_saku' | 'kelola_kurikulum' |
     'kelola_pengurus' | 'kelola_kalender' | 'kelola_ujian_kitab' | 'kelola_berita' | 'sosial_media' | 'pelanggaran_takziran'
   >('simpan_absensi');
 
@@ -3169,7 +3172,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'ujian-koreksian-kitab', label: '3. Tab Koreksian Kitab', shortLabel: 'Koreksian', icon: CheckSquare, badge: 'Ujian' },
     { id: 'absensi-santri', label: settings.text_absensi_santri_title || 'Absensi Santri', shortLabel: 'Abs. Santri', icon: UserCheck },
     { id: 'pelanggaran-santri', label: 'Indikator Kehadiran', shortLabel: 'Takziran', icon: ShieldAlert, badge: 'Takziran & SP' },
-    { id: 'absensi-guru', label: settings.text_absensi_guru_title || 'Absensi Ustadz / Guru', shortLabel: 'Abs. Ustadz', icon: Clock },
+    { id: 'absensi-guru', label: settings.text_absensi_guru_title || 'Absensi Ustadz / Guru', shortLabel: 'Absensi Guru', icon: Clock },
     { id: 'jadwal', label: settings.text_jadwal_title || 'Jadwal Pelajaran', shortLabel: 'Jadwal', icon: Calendar },
     { id: 'guru', label: settings.text_guru_title || 'Data Guru Pengajar', shortLabel: 'Ustadz', icon: Award },
     { id: 'santri', label: settings.text_santri_title || 'Data Santri & Foto', shortLabel: 'Santri', icon: Users },
@@ -3179,7 +3182,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   ];
 
   const adminMainNavTabs = adminNavTabs.filter(t => t.id !== 'pengaturan');
-  const leftMobileTabIds = ['dashboard', 'santri'];
+  const leftMobileTabIds = ['dashboard', 'absensi-guru'];
   const rightMobileTabIds = ['jadwal', 'absensi-santri'];
   const primaryMobileTabIds = [...leftMobileTabIds, ...rightMobileTabIds];
   const leftMobileTabs = leftMobileTabIds
@@ -3565,7 +3568,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               ].map((chip) => (
                 <div
                   key={chip.label}
-                  className="bg-gradient-to-br from-[#082E22] via-[#052017] to-[#03140E] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 rounded-2xl p-3 text-center shadow-md md:hover:-translate-y-1 active:scale-95 transition-transform duration-75 select-none touch-manipulation"
+                  className="bg-gradient-to-br from-[#082E22] via-[#052017] to-[#03140E] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 rounded-2xl p-3 text-center shadow-md hover:scale-102 hover:-translate-y-1 hover:border-emerald-300/45 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.24)] active:scale-95 active:duration-75 transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none touch-manipulation"
                 >
                   <div className="text-[10px] font-bold text-[#D1FAE5] tracking-wider">{chip.label}</div>
                   <div className={`text-xl font-extrabold mt-0.5 font-mono tabular-nums ${chip.color}`}>
@@ -8635,7 +8638,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* KPI Stat Cards Nadzhom */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-emerald-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
                   <Users className="w-5 h-5" />
                 </div>
@@ -8648,7 +8651,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-[#d4af37]/55 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-amber-950 border border-amber-500/40 flex items-center justify-center text-[#d4af37]">
                   <BookOpen className="w-5 h-5" />
                 </div>
@@ -8665,7 +8668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-emerald-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-emerald-900 border border-emerald-400/50 flex items-center justify-center text-emerald-300">
                   <Award className="w-5 h-5" />
                 </div>
@@ -8683,7 +8686,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-cyan-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(34,211,238,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
                   <TrendingUp className="w-5 h-5" />
                 </div>
@@ -9593,7 +9596,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* KPI Stat Cards Per Kelas */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-emerald-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
                   <Users className="w-5 h-5" />
                 </div>
@@ -9606,7 +9609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-[#d4af37]/55 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-amber-950 border border-amber-500/40 flex items-center justify-center text-[#d4af37]">
                   <BookOpen className="w-5 h-5" />
                 </div>
@@ -9619,7 +9622,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-cyan-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(34,211,238,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-cyan-950 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
                   <TrendingUp className="w-5 h-5" />
                 </div>
@@ -9638,7 +9641,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow flex items-center gap-3">
+              <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-purple-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(192,132,252,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-purple-950 border border-purple-500/40 flex items-center justify-center text-purple-400">
                   <Award className="w-5 h-5" />
                 </div>
@@ -10222,6 +10225,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     { id: 'kontrol_tombol', label: 'Tombol & Teks', icon: Settings2 },
                     { id: 'sosial_media', label: 'Media Sosial & WA', icon: MessageCircle },
                     { id: 'visual_branding', label: 'Logo & Visual', icon: Palette },
+                    { id: 'manajemen_pin', label: 'PIN Akses 6 Digit', icon: KeyRound },
                     { id: 'keamanan', label: 'Kata Sandi Admin', icon: Lock },
                     { id: 'pelanggaran_takziran', label: 'INDIKATOR KEHADIRAN & SURAT (TAKZIRAN / SP)', icon: ShieldAlert }
                   ].map(sec => {
@@ -10244,6 +10248,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     );
                   })}
                 </div>
+
+                {/* SECTION MANAJEMEN PIN AKSES 6 DIGIT (RBAC) */}
+                {activeControlSection === 'manajemen_pin' && (
+                  <OptionPanelPinManager
+                    settings={settings}
+                    santriList={santriList}
+                    pengurusList={pengurusList}
+                    onSaveSettings={onSaveSettings}
+                    onUpdateSantriProfile={onUpdateSantriProfile}
+                    onBatchUpdateSantri={onBatchUpdateSantri}
+                    onUpdatePengurus={onUpdatePengurus}
+                    onBatchUpdatePengurus={onBatchUpdatePengurus}
+                  />
+                )}
 
                 {/* SECTION PENGATURAN INDIKATOR KEHADIRAN, TAKZIRAN & SURAT PERINGATAN GURU */}
                 {activeControlSection === 'pelanggaran_takziran' && (
@@ -11353,19 +11371,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20">
+                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-emerald-400/45 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                           <span className="text-[10px] text-emerald-300 block">Santri Hadir Hari Ini</span>
                           <span className="text-base font-extrabold text-white">{stats.hadirSantri}</span>
                         </div>
-                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20">
+                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-amber-400/45 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(251,191,36,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                           <span className="text-[10px] text-amber-300 block">Santri Izin/Sakit</span>
                           <span className="text-base font-extrabold text-white">{(stats.izinSantri || 0) + (stats.sakitSantri || 0)}</span>
                         </div>
-                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20">
+                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-red-400/45 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(248,113,113,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                           <span className="text-[10px] text-red-400 block">Santri Alpha</span>
                           <span className="text-base font-extrabold text-white">{stats.alphaSantri}</span>
                         </div>
-                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20">
+                        <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-[#d4af37]/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                           <span className="text-[10px] text-[#d4af37] block">Pengajar Hadir</span>
                           <span className="text-base font-extrabold text-white">{stats.hadirGuru}</span>
                         </div>
@@ -15354,7 +15372,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MOBILE BOTTOM TAB BAR KAPSUL 5 TOMBOL + FLOATING BUBBLE ACTIVE + RADIAL MENU 'SETTING' */}
       <nav
-        style={{ transitionProperty: 'transform, translate, scale, opacity' }}
+        style={{
+          transitionProperty: 'transform, translate, scale, opacity',
+          transitionDuration: '500ms',
+          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          willChange: 'transform, translate, scale, opacity',
+        }}
         className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           (isMobileBarVisible || showRadialMenu || showMoreMenuSheet)
             ? 'translate-y-0 opacity-100 scale-100 pointer-events-auto'
@@ -15363,7 +15386,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         aria-label="Navigasi Bawah Admin"
       >
         {leftMobileTabs.map(tab => {
-          const Icon = tab.icon;
+          const Icon = tab.id === 'dashboard' ? Home : tab.icon;
           const isActive = activeTab === tab.id && !showRadialMenu;
           return (
             <button
@@ -15375,19 +15398,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setShowMoreMenuSheet(false);
               }}
               style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
-              className="relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
+              className="group relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
             >
               <span
                 aria-hidden="true"
-                className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
                   isActive
                     ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
                 }`}
               >
-                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]'} />
               </span>
-              <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
+              <span className={`text-[9.5px] sm:text-[10px] tracking-tight leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
                 {tab.shortLabel}
               </span>
               <span
@@ -15412,18 +15435,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           {/* RADIAL MENU SETENGAH LINGKARAN DI ATAS TOMBOL SETTING */}
           <div
-            className={`absolute bottom-14 left-1/2 -translate-x-1/2 w-0 h-0 ${
+            className={`absolute bottom-16 left-1/2 -translate-x-1/2 w-0 h-0 ${
               showRadialMenu ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
             aria-hidden={!showRadialMenu}
           >
             {[
               {
+                key: 'data-santri',
+                label: 'Data Santri',
+                icon: Users,
+                x: -118,
+                y: -16,
+                circleClass: 'bg-gradient-to-tr from-emerald-800 to-teal-500 border-emerald-200/70 text-white shadow-[0_6px_16px_rgba(20,184,166,0.5)]',
+                onClick: () => {
+                  setActiveTab('santri');
+                  setShowRadialMenu(false);
+                  setShowMoreMenuSheet(false);
+                },
+              },
+              {
                 key: 'data-ustadzah',
                 label: 'Data Ustadzah',
                 icon: Award,
-                x: -112,
-                y: -16,
+                x: -86,
+                y: -72,
                 circleClass: 'bg-gradient-to-tr from-emerald-800 to-emerald-500 border-emerald-300/70 text-white shadow-[0_6px_16px_rgba(16,185,129,0.5)]',
                 onClick: () => {
                   setActiveTab('guru');
@@ -15435,8 +15471,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'geofencing',
                 label: 'Geofencing',
                 icon: MapPin,
-                x: -64,
-                y: -72,
+                x: -32,
+                y: -106,
                 circleClass: 'bg-gradient-to-tr from-teal-800 to-cyan-500 border-cyan-200/70 text-white shadow-[0_6px_16px_rgba(34,211,238,0.45)]',
                 onClick: () => {
                   setActiveTab('pengaturan');
@@ -15449,8 +15485,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'option-panel',
                 label: 'Option Panel',
                 icon: Sliders,
-                x: 0,
-                y: -98,
+                x: 32,
+                y: -106,
                 circleClass: 'bg-gradient-to-tr from-amber-600 to-amber-300 border-amber-100/80 text-emerald-950 shadow-[0_6px_18px_rgba(251,191,36,0.55)]',
                 onClick: () => {
                   setActiveTab('pengaturan');
@@ -15462,7 +15498,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'semua-menu',
                 label: 'Semua Menu',
                 icon: Menu,
-                x: 64,
+                x: 86,
                 y: -72,
                 circleClass: 'bg-gradient-to-tr from-emerald-700 to-lime-500 border-lime-200/70 text-white shadow-[0_6px_16px_rgba(132,204,22,0.45)]',
                 onClick: () => {
@@ -15474,7 +15510,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 key: 'keluar',
                 label: 'Keluar',
                 icon: LogOut,
-                x: 112,
+                x: 118,
                 y: -16,
                 circleClass: 'bg-gradient-to-tr from-red-800 to-rose-500 border-rose-200/70 text-white shadow-[0_6px_16px_rgba(244,63,94,0.5)]',
                 onClick: () => {
@@ -15492,7 +15528,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   style={{
                     touchAction: 'manipulation',
                     WebkitTapHighlightColor: 'transparent',
-                    transitionDelay: showRadialMenu ? `${idx * 45}ms` : `${(4 - idx) * 20}ms`,
+                    transitionDelay: showRadialMenu ? `${idx * 40}ms` : `${(5 - idx) * 20}ms`,
                     transform: showRadialMenu
                       ? `translate(calc(-50% + ${item.x}px), calc(-50% + ${item.y}px)) scale(1)`
                       : 'translate(-50%, -50%) scale(0)',
@@ -15522,33 +15558,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             type="button"
             onClick={() => setShowRadialMenu(prev => !prev)}
             style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
-            className="relative w-full h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
+            className="relative w-full h-14 flex items-center justify-center rounded-full select-none"
             aria-expanded={showRadialMenu}
             aria-label="Setting"
           >
             <span
               aria-hidden="true"
-              className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+              className={`flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-14 h-14 bg-gradient-to-tr from-emerald-500 via-emerald-400 to-amber-300 text-[#03150F] border-2 border-amber-200 ring-4 ring-[#041A13] ${
                 showRadialMenu || isMoreTabActive
-                  ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                  : 'translate-y-0 w-9 h-9 bg-emerald-900/90 border border-amber-300/45 text-amber-300'
+                  ? '-translate-y-6 scale-105 shadow-[0_10px_28px_rgba(251,191,36,0.7),0_0_18px_rgba(16,185,129,0.6)]'
+                  : '-translate-y-4 scale-100 shadow-[0_8px_22px_rgba(251,191,36,0.5),0_0_14px_rgba(16,185,129,0.5)]'
               }`}
             >
               {showRadialMenu ? (
-                <X className="w-5 h-5 stroke-[2.6]" />
+                <X className="w-6 h-6 stroke-[2.7]" />
               ) : (
-                <Settings className={isMoreTabActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+                <Settings className="w-6 h-6 stroke-[2.3]" />
               )}
             </span>
-            <span className={`text-[10px] leading-tight truncate max-w-full ${showRadialMenu || isMoreTabActive ? 'font-extrabold text-white' : 'font-bold text-emerald-100'}`}>
-              Setting
-            </span>
-            <span
-              aria-hidden="true"
-              className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
-                showRadialMenu || isMoreTabActive ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
           </button>
         </div>
 
@@ -15565,17 +15592,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setShowMoreMenuSheet(false);
               }}
               style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
-              className="relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
+              className="group relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
             >
               <span
                 aria-hidden="true"
-                className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
                   isActive
                     ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
                 }`}
               >
-                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]'} />
               </span>
               <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
                 {tab.shortLabel}
