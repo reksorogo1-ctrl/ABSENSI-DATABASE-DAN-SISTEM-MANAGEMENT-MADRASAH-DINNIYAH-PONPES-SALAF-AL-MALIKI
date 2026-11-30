@@ -207,7 +207,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
       hideBarTimerRef.current = window.setTimeout(() => {
         setIsMobileBarVisible(false);
-      }, 1500);
+      }, 2000);
     };
 
     const handleScrollActivity = () => {
@@ -236,7 +236,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
       hideBarTimerRef.current = window.setTimeout(() => {
         setIsMobileBarVisible(false);
-      }, 1500);
+      }, 2000);
     } else {
       if (hideBarTimerRef.current !== null) {
         window.clearTimeout(hideBarTimerRef.current);
@@ -15354,10 +15354,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MOBILE BOTTOM TAB BAR KAPSUL 5 TOMBOL + FLOATING BUBBLE ACTIVE + RADIAL MENU 'SETTING' */}
       <nav
-        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        style={{ transitionProperty: 'transform, translate, scale, opacity' }}
+        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           (isMobileBarVisible || showRadialMenu || showMoreMenuSheet)
-            ? 'translate-y-0 opacity-100'
-            : 'translate-y-24 opacity-0 pointer-events-none'
+            ? 'translate-y-0 opacity-100 scale-100 pointer-events-auto'
+            : 'translate-y-[140%] opacity-0 scale-95 pointer-events-none'
         }`}
         aria-label="Navigasi Bawah Admin"
       >
