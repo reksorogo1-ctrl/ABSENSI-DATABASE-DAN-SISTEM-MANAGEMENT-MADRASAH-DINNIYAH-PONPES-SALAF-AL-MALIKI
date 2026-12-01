@@ -19,7 +19,6 @@ import {
   RotateCcw,
   AlertCircle,
   ShieldCheck,
-  Loader2,
 } from 'lucide-react';
 import { AppSettings } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -53,8 +52,6 @@ interface LoginScreenProps {
   setShowForgotPasswordModal: (b: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
   onPinLogin: (pin: string, mode: LoginMode) => { ok: boolean; error?: string };
-  onGoogleSignIn?: () => void;
-  googleLoading?: boolean;
 }
 
 const LOGIN_SQUARE_LOGO =
@@ -99,8 +96,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
     setShowForgotPasswordModal,
     onSubmit,
     onPinLogin,
-    onGoogleSignIn,
-    googleLoading = false,
   } = p;
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>('password');
@@ -274,7 +269,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
               <div className="p-3 rounded-xl bg-[#02140E] border border-emerald-400/20">
                 <b className="text-emerald-200 block mb-1">3. Administrator</b>
                 <p>
-                  Sandi bawaan <code>salaf123</code> dengan username <code>admin</code>, PIN bawaan <code>123456</code>, atau masuk via Google Admin.
+                  Sandi bawaan <code>salaf123</code> dengan username <code>admin</code>, atau gunakan PIN bawaan <code>123456</code>.
                 </p>
               </div>
             </div>
@@ -311,11 +306,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
           {/* Subtle Top Crystal Rim Highlight */}
           <div className="absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-emerald-200/50 to-transparent pointer-events-none z-30" />
 
-          {/* CARD HEADER: Enlarged Tight Square Crest + Title */}
+          {/* CARD HEADER: Enlarged Tight Square Crest + Centered Calligraphy & Title */}
           <div className="relative z-30 px-5 pt-5 pb-4 sm:px-8 sm:pt-6 sm:pb-5 bg-black/15">
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
-              {/* Institutional Crest & Title */}
-              <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-4 sm:gap-5 min-w-0">
+            <div className="flex flex-col md:flex-row items-center justify-center gap-4 sm:gap-6">
+              {/* Institutional Crest & Centered Title */}
+              <div className="flex flex-col sm:flex-row items-center justify-center text-center gap-4 sm:gap-6 min-w-0 w-full">
                 <div
                   data-testid="login-logo-round"
                   className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden border border-emerald-300/35 shadow-[0_14px_30px_rgba(0,0,0,0.65)] shrink-0 login-logo-slot bg-[#031811]"
@@ -326,22 +321,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                     className="w-full h-full object-cover block"
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex flex-col items-center text-center">
                   <div
-                    className="font-serif text-emerald-100/95 text-base sm:text-xl leading-tight"
-                    style={{ fontFamily: "'Amiri', serif" }}
+                    className="text-center text-emerald-100/95 text-2xl sm:text-3xl md:text-4xl leading-relaxed tracking-normal drop-shadow-[0_2px_10px_rgba(16,185,129,0.25)]"
+                    style={{
+                      fontFamily: "'DecoType Thuluth', 'Thuluth', 'Aref Ruqaa', 'Amiri Quran', 'Amiri', serif",
+                    }}
                     dir="rtl"
                   >
                     المدرسة الدينية الإسلامية المالكي
                   </div>
                   <h1
-                    className="text-sm sm:text-lg md:text-xl font-extrabold tracking-[0.12em] text-white uppercase leading-snug mt-1"
+                    className="text-center text-sm sm:text-lg md:text-xl font-extrabold tracking-[0.14em] text-white uppercase leading-snug mt-1"
                     data-testid="login-heading"
                   >
                     SISTEM INFORMASI TERPADU
                   </h1>
-                  <p className="text-xs sm:text-sm font-medium tracking-wider text-emerald-200/85 uppercase truncate mt-0.5">
-                    {settings.nama_pesantren || 'PONPES SALAF AL-MALIKI PEKALONGAN'}
+                  <p className="text-center text-xs sm:text-sm md:text-[15px] font-semibold tracking-[0.2em] sm:tracking-[0.24em] text-emerald-200/90 uppercase mt-1 leading-relaxed">
+                    PONDOK PESANTREN SALAF AL MALIKI PEKALONGAN
                   </p>
                 </div>
               </div>
@@ -409,13 +406,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                     : 'md:opacity-25 md:scale-[0.97] md:pointer-events-none'
                 }`}
               >
-                <div className="mb-5">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300/80">
-                    Admin • Pengurus • Wali Santri
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-bold text-white mt-0.5 tracking-tight">
+                <div className="mb-5 text-center">
+                  <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight text-center">
                     Masuk ke Sistem
                   </h2>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300/80 mt-1 text-center">
+                    Admin • Pengurus • Wali Santri
+                  </div>
                 </div>
 
                 {loginError && authMethod === 'password' && (
@@ -496,46 +493,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                   </button>
                 </form>
 
-                {/* Tombol Masuk dengan Google (Khusus Admin) */}
-                {onGoogleSignIn && (
-                  <div className="mt-4 pt-3.5 border-t border-emerald-400/15">
-                    <button
-                      type="button"
-                      data-testid="google-login-btn"
-                      disabled={googleLoading}
+                {/* Enlarged Centered Social Links + PWA Install (Moved from bottom bar) */}
+                <div className="mt-5 pt-4 border-t border-emerald-400/15 flex flex-wrap items-center justify-center gap-3">
+                  <PWAInstallButton className="!px-3.5 !py-2 !text-xs !rounded-full" />
+                  {socialLinks.map(({ href, Icon, t, id }) => (
+                    <a
+                      key={t}
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={t}
+                      data-testid={id}
                       tabIndex={authMethod === 'password' ? 0 : -1}
-                      onClick={onGoogleSignIn}
-                      style={{ touchAction: 'manipulation' }}
-                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#093627] to-[#041F16] border-t border-emerald-200/25 border-x border-emerald-400/15 border-b-[3px] border-b-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.45)] hover:brightness-110 text-emerald-50 text-xs font-semibold flex items-center justify-center gap-2.5 active:translate-y-[2px] active:border-b transition-[transform,translate,background-color,border-color,filter] duration-150 disabled:opacity-60"
+                      className="w-11 h-11 rounded-full border border-emerald-300/35 bg-gradient-to-b from-[#0A3A2B] to-[#041E16] text-emerald-100 hover:bg-[#106B4E] hover:text-white flex items-center justify-center transition-colors shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
                     >
-                      {googleLoading ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-emerald-300" />
-                      ) : (
-                        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                          <path
-                            fill="#4285F4"
-                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                          />
-                        </svg>
-                      )}
-                      <span>
-                        {googleLoading ? 'Menghubungkan Google...' : 'Masuk dengan Google (Khusus Admin)'}
-                      </span>
-                    </button>
-                  </div>
-                )}
+                      <Icon className="w-5 h-5" />
+                    </a>
+                  ))}
+                </div>
               </div>
 
               {/* ================= SISI KANAN: KEYPAD PIN 6 DIGIT INTERAKTIF ================= */}
@@ -735,7 +710,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                     Masuk via Akun
                   </h3>
                   <p className="mt-3 text-sm text-emerald-100/80 leading-relaxed">
-                    Gunakan username, kata sandi resmi pesantren, atau akun Google khusus Administrator.
+                    Gunakan username dan kata sandi resmi pesantren sesuai akun Anda.
                   </p>
                   <button
                     type="button"
@@ -754,29 +729,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
           </div>
         </div>
 
-        {/* Bottom Bar: PWA Install + Social Links + Motto */}
+        {/* Bottom Motto Footer */}
         <div
-          className="w-full max-w-[460px] md:max-w-[960px] flex flex-col sm:flex-row items-center justify-between gap-3.5 px-2 login-reveal"
+          className="w-full max-w-[460px] md:max-w-[960px] flex items-center justify-center px-2 login-reveal"
           style={{ animationDelay: '0.15s' }}
         >
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <PWAInstallButton />
-            {socialLinks.map(({ href, Icon, t, id }) => (
-              <a
-                key={t}
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                title={t}
-                data-testid={id}
-                className="w-9 h-9 rounded-full border border-emerald-300/30 bg-[#072E21]/85 text-emerald-100 hover:bg-[#106B4E] hover:text-white flex items-center justify-center transition-colors shadow"
-              >
-                <Icon className="w-4 h-4" />
-              </a>
-            ))}
-          </div>
           <p
-            className="font-serif italic text-center sm:text-right text-sm text-emerald-100/80 leading-snug"
+            className="font-serif italic text-center text-sm text-emerald-100/80 leading-snug"
             style={{ fontFamily: "'Amiri', serif" }}
           >
             “Berilmu, Berakhlak, Menuju Ridha Allah”

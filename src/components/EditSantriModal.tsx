@@ -159,7 +159,7 @@ export const EditSantriModal: React.FC<EditSantriModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[10002] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-[10002] flex items-center justify-center p-3 sm:p-5 bg-black/85 md:backdrop-blur-md overflow-y-auto">
       <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-gradient-to-b from-[#062417] via-[#041a10] to-[#020d08] border-2 border-[#d4af37]/60 shadow-[0_20px_60px_rgba(0,0,0,0.9)] text-white overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* MODAL HEADER */}

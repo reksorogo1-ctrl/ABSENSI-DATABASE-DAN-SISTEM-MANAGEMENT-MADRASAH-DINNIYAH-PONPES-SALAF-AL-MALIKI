@@ -394,7 +394,7 @@ export const SuratTakziranPrintModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-start overflow-y-auto p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex flex-col items-center justify-start overflow-y-auto p-3 sm:p-6">
       {/* Top Action Bar (Hidden on Print) */}
       <div className="w-full max-w-4xl card-3d rounded-2xl p-4 mb-4 border-2 border-[#d4af37] bg-[#041f13] flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-2xl">
         <div className="flex items-center gap-3">
@@ -1355,7 +1355,7 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
         <>
         <div className="card-3d rounded-3xl p-5 sm:p-6 border border-[#d4af37]/40 bg-[#041a10]/95 shadow-2xl space-y-4">
         {/* KARTU STATISTIK PELANGGARAN BULAN INI */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 w-full max-w-full">
           <div className="card-3d-deep p-3.5 rounded-2xl border border-[#d4af37]/30">
             <span className="text-[10px] font-bold text-emerald-300 uppercase block">
               Batas Minimal Kehadiran
@@ -1728,7 +1728,7 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
       {/* MODAL KONFIRMASI PENGUMPULAN TAKZIRAN */}
       {confirmingCollectionRecord && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-4">
           <div className="card-3d rounded-3xl p-6 max-w-md w-full border-2 border-emerald-400 bg-[#041d12] space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-emerald-500/30 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1799,7 +1799,7 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
       {/* MODAL DETAIL & RIWAYAT PELANGGARAN SANTRI */}
       {historyModalRecord && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-4">
           <div className="card-3d rounded-3xl p-6 max-w-xl w-full border-2 border-[#d4af37] bg-[#041d12] space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#d4af37]/30 pb-3">
               <div>
@@ -1868,7 +1868,7 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
       {/* MODAL LOG AUDIT KEAMANAN */}
       {showAuditModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-4">
           <div className="card-3d rounded-3xl p-6 max-w-2xl w-full border-2 border-[#d4af37] bg-[#041d12] space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#d4af37]/30 pb-3">
               <div>
@@ -2715,7 +2715,7 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
           </div>
 
           {/* 14. UKURAN KERTAS & MARGIN */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 text-xs w-full max-w-full">
             <div>
               <label className="text-emerald-300 font-bold block mb-1">14. Ukuran Kertas:</label>
               <select

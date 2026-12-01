@@ -100,12 +100,17 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   const mainContentRef = useRef<HTMLElement | null>(null);
   const [isCloudOnline, setIsCloudOnline] = useState<boolean>(() => typeof navigator !== 'undefined' ? navigator.onLine : true);
 
-  // Selective 0.2x GPU Parallax pada lapisan latar belakang & ambient glow (60 FPS, zero React re-render)
+  // Selective 0.2x GPU Parallax hanya di tablet/desktop (>= 768px); dimatikan total di mobile (< 768px) agar scroll Android 60 FPS
   useEffect(() => {
     const bgEl = parallaxBgRef.current;
     if (!bgEl) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      bgEl.style.transform = 'translate3d(0, 0px, 0)';
+
+    const isMobileOrReduced = () =>
+      window.innerWidth < 768 ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    if (isMobileOrReduced()) {
+      bgEl.style.transform = 'none';
       return;
     }
 
@@ -114,6 +119,10 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
     const updateParallax = () => {
       ticking = false;
+      if (isMobileOrReduced()) {
+        bgEl.style.transform = 'none';
+        return;
+      }
       const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
       const offset = Math.min(scrollY * 0.2, 360);
       bgEl.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
@@ -126,10 +135,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
       }
     };
 
+    const onResize = () => {
+      if (isMobileOrReduced()) {
+        bgEl.style.transform = 'none';
+      } else {
+        updateParallax();
+      }
+    };
+
     updateParallax();
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
@@ -1584,13 +1603,12 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   }, [activeTab, unreadSilabusUpdates.length, urgentEvents.length, kalenderList.length]);
 
   return (
-    <div className="relative min-h-screen bg-[#041A13] text-[#D1FAE5] flex flex-col w-full overflow-x-clip font-sans selection:bg-[#D4AF37] selection:text-black">
-      {/* LAYER PARALLAX GPU LATAR BELAKANG & AMBIENT GLOW (0.2x scrollY, 60 FPS) */}
+    <div className="relative min-h-[100dvh] h-auto overflow-y-auto overflow-x-hidden md:overflow-x-clip bg-[#041A13] text-[#D1FAE5] flex flex-col w-full max-w-full font-sans selection:bg-[#D4AF37] selection:text-black">
+      {/* LAYER PARALLAX GPU LATAR BELAKANG & AMBIENT GLOW (Aktif di >= 768px, statis ringan di mobile) */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
         <div
           ref={parallaxBgRef}
-          style={{ transform: 'translate3d(0, 0px, 0)', willChange: 'transform' }}
-          className="absolute inset-x-0 -top-[380px] -bottom-[120px] bg-cyber-emerald-grid bg-cover bg-center"
+          className="absolute inset-0 md:-top-[380px] md:-bottom-[120px] bg-cyber-emerald-grid bg-cover bg-center md:will-change-transform"
         >
           {settings.background_url && (
             <div
@@ -1601,19 +1619,19 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             />
           )}
           <div
-            className="absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full opacity-60"
+            className="hidden md:block absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full opacity-60"
             style={{
               background: 'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0.04) 45%, transparent 72%)',
             }}
           />
           <div
-            className="absolute top-[38%] -right-24 w-[420px] h-[420px] rounded-full opacity-55"
+            className="hidden md:block absolute top-[38%] -right-24 w-[420px] h-[420px] rounded-full opacity-55"
             style={{
               background: 'radial-gradient(circle, rgba(212, 175, 55, 0.13) 0%, rgba(212, 175, 55, 0.03) 45%, transparent 72%)',
             }}
           />
           <div
-            className="absolute bottom-12 left-[22%] w-[380px] h-[380px] rounded-full opacity-50"
+            className="hidden md:block absolute bottom-12 left-[22%] w-[380px] h-[380px] rounded-full opacity-50"
             style={{
               background: 'radial-gradient(circle, rgba(20, 184, 166, 0.14) 0%, transparent 70%)',
             }}
@@ -1621,7 +1639,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
         </div>
       </div>
       {/* CARD HEADER MELENGKUNG BESAR & GAGAH (bersebelahan dengan Kapsul Rail di desktop) */}
-      <header className="sticky top-3 sm:top-4 z-30 shrink-0 mx-3 mt-3 sm:mx-5 sm:mt-4 md:ml-[6.5rem] md:mr-5 px-5 py-4 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-r from-[#06241B] via-[#041A13] to-[#06241B] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md flex items-center justify-between gap-3">
+      <header className="sticky top-3 sm:top-4 z-30 shrink-0 mx-3 mt-3 sm:mx-5 sm:mt-4 md:ml-[6.5rem] md:mr-5 px-5 py-4 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-r from-[#06241B] via-[#041A13] to-[#06241B] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md flex items-center justify-between gap-3 max-w-full">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <img
             src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
@@ -1831,10 +1849,10 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA (md:ml-[6.25rem] memberi ruang kapsul 72px+margin, pb-24 di HP agar bebas dari Bottom Tab Bar) */}
+      {/* MAIN CONTENT AREA (md:ml-[6.25rem] memberi ruang kapsul 72px+margin, pb-28 di HP agar bebas dari Bottom Tab Bar) */}
       <main
         ref={mainContentRef}
-        className={`${building ? 'build-sequence' : ''} relative z-10 flex-1 min-w-0 md:ml-[6.25rem] px-3.5 py-4 sm:p-5 md:p-6 pb-24 md:pb-6 space-y-4 sm:space-y-5`}
+        className={`${building ? 'build-sequence' : ''} relative z-10 flex-1 min-w-0 w-full max-w-full pl-3.5 pr-3.5 md:pl-6 md:pr-6 md:ml-[6.25rem] py-4 sm:py-5 md:py-6 pb-28 md:pb-6 space-y-4 sm:space-y-5 touch-pan-y md:touch-auto`}
       >
 
         {/* ===================== NOTIFIKASI REAL-TIME UPDATE MATERI SILABUS GURU (RINGKAS & JELAS) ===================== */}
@@ -2231,7 +2249,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                     </div>
 
                     {myActiveSchedule ? (
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 w-full max-w-full">
                         <div className="bg-black/50 border border-[#d4af37]/25 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-[#d4af37]/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(212,175,55,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                           <span className="text-[10px] sm:text-[11px] text-slate-400 block font-medium">Ustadz Pengampu</span>
                           <span className="text-xs sm:text-sm font-extrabold text-white block truncate">
@@ -2727,7 +2745,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
 
                 {/* 4 Cards Stat Kehadiran Pribadi: HADIR, IZIN, TERLAMBAT, ALPHA */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full max-w-full">
                   <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-3.5 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 text-center space-y-0.5 hover:scale-102 hover:border-emerald-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(16,185,129,0.26)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                     <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block">Hadir</span>
                     <span className="text-2xl font-black text-emerald-300 font-mono">{personalHadir}</span>
@@ -2995,7 +3013,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
 
             {/* Statistik Kehadiran Anak Didik Hari Ini */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 w-full max-w-full">
               <div data-pengurus-reveal className="card-3d-glass rounded-xl sm:rounded-2xl p-3 sm:p-4 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 text-center hover:scale-102 hover:border-[#d4af37]/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(212,175,55,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <span className="text-[11px] text-slate-300 font-bold block">Total Anak Didik</span>
                 <span className="text-2xl font-black text-[#d4af37] font-mono mt-1 block">{myStudents.length}</span>
@@ -3795,7 +3813,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
               {/* MODAL FORM TAMBAH / EDIT SILABUS PENGURUS */}
               {showAddSilabusModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 md:backdrop-blur-sm">
                   <div className="card-3d w-full max-w-2xl bg-[#03140c] border-2 border-[#d4af37]/60 rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                     <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                       <div className="flex items-center gap-2">
@@ -4253,7 +4271,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
             {/* Modal Form Input Setoran Nadzhom Santri */}
             {showAddNadzhomModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md">
                 <div className="card-3d rounded-3xl p-6 border-2 border-amber-500/60 max-w-lg w-full space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
                   <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
                     <div className="flex items-center space-x-2.5">
@@ -4559,7 +4577,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* MODAL 1: FORM PENGAJUAN IZIN TIDAK MENGAJAR */}
       {showIzinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md">
           <div className="card-3d rounded-3xl p-6 border-2 border-amber-500/60 max-w-lg w-full space-y-4 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
               <div className="flex items-center space-x-2.5">
@@ -4690,7 +4708,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* MODAL 2: EDIT PROFIL & BIODATA PENGURUS */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 md:backdrop-blur-sm">
           <div className="card-3d rounded-3xl p-6 border-2 border-[#d4af37]/50 max-w-lg w-full space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-[#d4af37]/20">
               <h3 className="text-base font-bold text-white text-gold-3d flex items-center gap-2">
@@ -4810,7 +4828,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* MODAL AJUKAN PENGGANTI USTADZ */}
       {showAjukanPenggantiModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
           <div className="card-3d-glass rounded-3xl max-w-lg w-full p-6 border-2 border-amber-400 bg-[#041c12] text-white shadow-2xl space-y-4">
             <div className="flex justify-between items-center pb-3 border-b border-amber-500/30">
               <div className="flex items-center space-x-2">
@@ -4931,7 +4949,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* ===================== MODAL NOTIFIKASI VALIDASI PRESENSI (DI LUAR RADIUS / DI LUAR JAM / SUKSES) ===================== */}
       {validationAlertModal?.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md animate-fadeIn">
           <div className="card-3d-glass max-w-lg w-full rounded-3xl p-6 sm:p-7 border-2 border-[#d4af37]/70 bg-gradient-to-b from-[#0c2419] via-[#05170f] to-[#020d08] shadow-2xl relative space-y-5 text-center">
             {/* Header Icon */}
             <div className="flex justify-center">

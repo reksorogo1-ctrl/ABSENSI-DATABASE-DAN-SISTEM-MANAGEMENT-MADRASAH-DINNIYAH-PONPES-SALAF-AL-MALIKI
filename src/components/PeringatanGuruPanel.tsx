@@ -264,7 +264,7 @@ export const SuratPeringatanGuruPrintModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-start overflow-y-auto p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex flex-col items-center justify-start overflow-y-auto p-3 sm:p-6">
       <div className="w-full max-w-4xl card-3d rounded-2xl p-4 mb-4 border-2 border-[#d4af37] bg-[#041f13] flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-2xl">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-[#d4af37]">
@@ -984,7 +984,7 @@ export const TabPeringatanGuruSection: React.FC<TabPeringatanGuruSectionProps> =
       </div>
 
       {/* 4 KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full max-w-full">
         <div className="card-3d-deep rounded-2xl p-3.5 border border-[#d4af37]/30 hover:scale-102 hover:border-[#d4af37]/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(212,175,55,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
           <span className="text-[10px] text-emerald-300 font-bold uppercase block">Batas Minimal Guru</span>
           <div className="text-2xl font-black text-[#f3e5ab] font-mono mt-1">&ge; {batasMinimalGuru}%</div>
@@ -1209,7 +1209,7 @@ export const TabPeringatanGuruSection: React.FC<TabPeringatanGuruSectionProps> =
 
       {/* Modal Konfirmasi Pembinaan */}
       {confirmingRecord && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
           <div className="card-3d rounded-3xl p-6 max-w-md w-full border-2 border-emerald-500/60 bg-[#041d12] space-y-4">
             <div className="flex items-center justify-between border-b border-[#d4af37]/25 pb-3">
               <h4 className="text-sm font-extrabold text-white text-gold-3d">
@@ -1261,7 +1261,7 @@ export const TabPeringatanGuruSection: React.FC<TabPeringatanGuruSectionProps> =
 
       {/* Modal Audit SP */}
       {showAuditModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
           <div className="card-3d rounded-3xl p-6 max-w-2xl w-full border-2 border-[#d4af37] bg-[#041d12] max-h-[85vh] flex flex-col space-y-4">
             <div className="flex items-center justify-between border-b border-[#d4af37]/25 pb-3 shrink-0">
               <h4 className="text-sm font-extrabold text-white text-gold-3d flex items-center gap-2">

@@ -392,7 +392,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full max-w-full">
           <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/20 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-amber-400/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(251,191,36,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
             <div className="flex items-center gap-2 text-xs text-amber-300 font-bold">
               <Film className="w-3.5 h-3.5 text-amber-400" />
@@ -755,7 +755,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
 
       {/* PREVIEW MODAL */}
       {previewItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-sm animate-fadeIn">
           <div className="bg-[#041a10] border-2 border-[#d4af37] rounded-3xl p-5 sm:p-6 max-w-2xl w-full flex flex-col space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#d4af37]/20 pb-3">
               <div className="flex items-center gap-2 truncate">

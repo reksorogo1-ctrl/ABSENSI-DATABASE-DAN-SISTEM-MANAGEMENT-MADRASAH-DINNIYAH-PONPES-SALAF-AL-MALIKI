@@ -92,7 +92,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {/* iOS Safari Guide Modal */}
       {showIOSModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 md:backdrop-blur-sm animate-fadeIn">
           <div className="card-3d-glass rounded-3xl p-6 max-w-sm w-full space-y-4 border border-[#d4af37]/50 text-center relative">
             <button
               onClick={() => setShowIOSModal(false)}

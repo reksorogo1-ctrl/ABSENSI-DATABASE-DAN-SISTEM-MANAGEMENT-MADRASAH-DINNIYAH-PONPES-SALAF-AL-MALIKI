@@ -3201,11 +3201,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div 
-      className="min-h-screen bg-[#041A13] bg-cyber-emerald-grid bg-cover bg-center text-[#D1FAE5] flex flex-col w-full overflow-x-clip"
+      className="min-h-[100dvh] h-auto overflow-y-auto overflow-x-hidden md:overflow-x-clip bg-[#041A13] bg-cyber-emerald-grid bg-cover bg-center text-[#D1FAE5] flex flex-col w-full max-w-full"
       style={settings.background_url ? { backgroundImage: `linear-gradient(rgba(4, 26, 19, 0.92), rgba(4, 26, 19, 0.96)), url(${settings.background_url})` } : undefined}
     >
       {/* CARD HEADER MELENGKUNG BESAR & GAGAH (bersebelahan dengan Kapsul Rail di desktop) */}
-      <header className="sticky top-3 sm:top-4 z-30 shrink-0 mx-3 mt-3 sm:mx-5 sm:mt-4 md:ml-[6.5rem] md:mr-5 px-5 py-4 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-r from-[#06241B] via-[#041A13] to-[#06241B] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md flex items-center justify-between gap-3">
+      <header className="sticky top-3 sm:top-4 z-30 shrink-0 mx-3 mt-3 sm:mx-5 sm:mt-4 md:ml-[6.5rem] md:mr-5 px-5 py-4 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-r from-[#06241B] via-[#041A13] to-[#06241B] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md flex items-center justify-between gap-3 max-w-full">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <img
             src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
@@ -3381,8 +3381,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA (md:ml-[6.25rem] memberi ruang kapsul 72px+margin, pb-24 di HP agar bebas dari Bottom Tab Bar) */}
-      <main className="flex-1 min-w-0 md:ml-[6.25rem] px-3.5 py-4 sm:p-5 md:p-6 pb-24 md:pb-6 space-y-6">
+      {/* MAIN CONTENT AREA (md:ml-[6.25rem] memberi ruang kapsul 72px+margin, pb-28 di HP agar bebas dari Bottom Tab Bar) */}
+      <main className="flex-1 min-w-0 w-full max-w-full pl-3.5 pr-3.5 md:pl-6 md:pr-6 md:ml-[6.25rem] py-4 sm:py-5 md:py-6 pb-28 md:pb-6 space-y-6 touch-pan-y md:touch-auto">
         {/* BANNER NOTIFIKASI PRESENSI REAL-TIME DARI PENGURUS */}
         {realtimeAlert && (
           <div className="card-3d-glass rounded-2xl p-4 border-2 border-emerald-400 bg-gradient-to-r from-emerald-950/95 via-[#062417] to-emerald-950/95 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -3555,7 +3555,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Sub Metrics Grid - 60 FPS Physical 3D Bevel Micro Chips (Zero Motion List Overhead) */}
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 w-full max-w-full">
               {[
                 { label: 'HADIR SANTRI', val: stats.hadirSantri, color: 'text-emerald-300' },
                 { label: 'IZIN SANTRI', val: stats.izinSantri, color: 'text-amber-300' },
@@ -4021,7 +4021,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL INPUT PERMOHONAN IZIN TIDAK MENGAJAR USTADZ (ADMIN DIRECT) */}
             {showAddIzinModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
                 <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-xl w-full border-2 border-amber-500 bg-gradient-to-b from-[#1c1206] to-[#0c0702] space-y-4 shadow-2xl">
                   <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
                     <div className="flex items-center space-x-3">
@@ -4122,7 +4122,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                       <div>
                         <label className="block text-amber-300 font-bold mb-1">Tanggal Izin *</label>
                         <input
@@ -4147,7 +4147,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                       <div>
                         <label className="block text-amber-300 font-bold mb-1">Mata Pelajaran / Kitab</label>
                         <input
@@ -4183,7 +4183,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                       <div>
                         <label className="block text-amber-300 font-bold mb-1">Ustadz Pengganti (Badaal)</label>
                         <select
@@ -4576,7 +4576,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL KELOLA & EDIT LOG ABSENSI BULAN INI (REAL-TIME SINKRONISASI KE REKAPAN) */}
             {showManageMonthLogsModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
                 <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-4xl w-full border-2 border-[#d4af37] bg-gradient-to-b from-[#062d1c] to-[#02140c] space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
                   {/* Modal Header */}
                   <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30 shrink-0">
@@ -4735,7 +4735,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Daftar Catatan Absensi Bulan Terpilih */}
-                  <div className="flex-1 overflow-y-auto rounded-2xl border border-[#d4af37]/25 bg-[#020e08]">
+                  <div className="flex-1 w-full overflow-x-auto overflow-y-auto rounded-2xl border border-[#d4af37]/25 bg-[#020e08]">
                     {manageMonthLogsTab === 'santri' ? (
                       (() => {
                         const monthRecords = combinedSantriLog.filter(a => isDateInSelectedMonth(a.tanggal, selectedBulanSantri));
@@ -4880,7 +4880,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL KONFIRMASI RESET REKAPAN KE NOL (0) */}
             {showResetConfirmModal && (
-              <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+              <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
                 <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full border-2 border-red-500/70 bg-gradient-to-b from-[#1c0808] via-[#120505] to-[#080202] space-y-5 shadow-2xl">
                   <div className="flex items-center justify-between pb-3 border-b border-red-500/30">
                     <div className="flex items-center space-x-3">
@@ -4966,7 +4966,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING / REVISI REKAP BULANAN SANTRI */}
             {editingRevisiSantri && (
-              <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+              <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
                 <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full border-2 border-amber-500/80 bg-gradient-to-b from-[#18251b] via-[#0d1a10] to-[#051108] space-y-4 shadow-2xl">
                   <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                     <div className="flex items-center space-x-3">
@@ -5017,7 +5017,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }}
                     className="space-y-4"
                   >
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                       <div className="p-3 rounded-xl bg-[#042013] border border-emerald-500/40 space-y-1.5">
                         <label className="text-[11px] font-bold text-emerald-300 block">
                           JUMLAH HADIR (KALI)
@@ -5114,7 +5114,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING / REVISI REKAP BULANAN GURU */}
             {editingRevisiGuru && (
-              <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+              <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
                 <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full border-2 border-amber-500/80 bg-gradient-to-b from-[#18251b] via-[#0d1a10] to-[#051108] space-y-4 shadow-2xl">
                   <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                     <div className="flex items-center space-x-3">
@@ -5165,7 +5165,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }}
                     className="space-y-4"
                   >
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                       <div className="p-3 rounded-xl bg-[#042013] border border-emerald-500/40 space-y-1.5">
                         <label className="text-[11px] font-bold text-emerald-300 block">
                           HADIR TEPAT WAKTU (KALI)
@@ -6047,7 +6047,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs w-full max-w-full">
                               <div>
                                 <label className="text-[10px] text-[#d4af37] font-bold block mb-1">Status</label>
                                 <select
@@ -7463,7 +7463,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL INPUT & EDIT JADWAL PELAJARAN SECARA MANUAL */}
             {showAddJadwalModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
                 <div className="card-3d rounded-3xl p-6 max-w-xl w-full border-2 border-[#d4af37] bg-gradient-to-b from-[#062d1c] to-[#02140c] space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                     <div className="flex items-center space-x-3">
@@ -7689,7 +7689,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
             {showAddSilabusModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
                 <div className="card-3d rounded-3xl p-6 max-w-2xl w-full border-2 border-[#d4af37] bg-gradient-to-b from-[#062d1c] to-[#02140c] space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                     <div className="flex items-center space-x-3">
@@ -8370,7 +8370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL PREVIEW FOTO RESOLUSI PENUH (CLOUD OBJECT STORAGE) */}
             {santriHighResPreview && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-sm animate-fadeIn">
                 <div className="bg-[#041a10] border-2 border-[#d4af37] rounded-3xl p-5 sm:p-6 max-w-md w-full flex flex-col items-center space-y-4 shadow-2xl">
                   <div className="flex items-center justify-between w-full border-b border-[#d4af37]/20 pb-3">
                     <div className="flex items-center gap-2">
@@ -8637,7 +8637,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* KPI Stat Cards Nadzhom */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full max-w-full">
               <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-emerald-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
                   <Users className="w-5 h-5" />
@@ -9093,7 +9093,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING TARGET BAIT & DAFTAR KITAB NADZHOM */}
             {isNadzhomSettingOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
                 <div className="card-3d-glass rounded-3xl p-6 border-2 border-[#d4af37] max-w-3xl w-full space-y-5 shadow-2xl relative my-8">
                   <div className="flex justify-between items-start pb-3 border-b border-[#d4af37]/20">
                     <div>
@@ -9261,7 +9261,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL INPUT SETORAN SANTRI BARU */}
             {isAddNadzhomModalOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
                 <div className="card-3d-glass rounded-3xl p-6 border-2 border-[#d4af37] max-w-xl w-full space-y-5 shadow-2xl relative my-8">
                   <div className="flex justify-between items-start pb-3 border-b border-[#d4af37]/20">
                     <div>
@@ -9595,7 +9595,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* KPI Stat Cards Per Kelas */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full max-w-full">
               <div className="bg-[#031b10]/80 p-3.5 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center gap-3 hover:scale-102 hover:-translate-y-1 hover:border-emerald-400/50 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                 <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
                   <Users className="w-5 h-5" />
@@ -9879,7 +9879,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING MATA PELAJARAN KURIKULUM (9 - 10 MAPEL REAL-TIME) */}
             {isKurikulumSettingOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
                 <div className="card-3d-glass rounded-3xl p-6 border-2 border-[#d4af37] max-w-3xl w-full space-y-6 shadow-2xl relative my-8">
                   {/* Modal Header */}
                   <div className="flex justify-between items-start pb-4 border-b border-[#d4af37]/20">
@@ -10636,7 +10636,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                           <div>
                             <div className="flex items-center justify-between mb-1">
                               <label className="text-[11px] font-bold text-emerald-300 block">Latitude (Lintang):</label>
@@ -10685,7 +10685,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-full">
                           <div>
                             <label className="text-[11px] font-bold text-amber-300 block mb-1">Radius Absensi (Meter):</label>
                             <input
@@ -11162,7 +11162,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="text-xs font-bold text-white block">
                               Jam Ke-1 (Default: 08.00 - 09.30 WIB)
                             </span>
-                            <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
                                 <label className="text-[10px] text-emerald-300 block mb-1">Mulai Buka:</label>
                                 <input
@@ -11201,7 +11201,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="text-xs font-bold text-white block">
                               Jam Ke-2 (Default: 09.45 - 11.45 WIB)
                             </span>
-                            <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
                                 <label className="text-[10px] text-emerald-300 block mb-1">Mulai Buka:</label>
                                 <input
@@ -11251,7 +11251,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="text-xs font-bold text-white block">
                               Jam Ke-1 (Default: 19.00 - 20.45 WIB)
                             </span>
-                            <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
                                 <label className="text-[10px] text-emerald-300 block mb-1">Mulai Buka:</label>
                                 <input
@@ -11290,7 +11290,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className="text-xs font-bold text-white block">
                               Jam Ke-2 (Default: 21.00 - 22.30 WIB)
                             </span>
-                            <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
                                 <label className="text-[10px] text-emerald-300 block mb-1">Mulai Buka:</label>
                                 <input
@@ -11370,7 +11370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center w-full max-w-full">
                         <div className="bg-[#052216] p-2.5 rounded-xl border border-[#d4af37]/20 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-emerald-400/45 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(16,185,129,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                           <span className="text-[10px] text-emerald-300 block">Santri Hadir Hari Ini</span>
                           <span className="text-base font-extrabold text-white">{stats.hadirSantri}</span>
@@ -12871,7 +12871,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     {/* MODAL PEMILIH FOTO DARI FOLDER (Jika folder berisi banyak foto pada saat input satuan) */}
                     {folderPhotoPickerModal.isOpen && (
-                      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+                      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-sm animate-fadeIn">
                         <div className="bg-[#052216] border-2 border-[#d4af37] rounded-3xl p-5 sm:p-6 max-w-3xl w-full max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
                           <div className="flex items-center justify-between border-b border-[#d4af37]/25 pb-3">
                             <div className="flex items-center gap-2">
@@ -14997,7 +14997,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           MODAL: ATUR JADWAL & MATERI EVALUASI RAPAT PLENO DEWAN PENGURUS
           ========================================================================= */}
       {showRapatPlenoModal && (
-        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md animate-fadeIn">
           <div className="w-full max-w-2xl card-3d rounded-3xl p-6 sm:p-7 border-2 border-red-500/60 shadow-[0_25px_60px_rgba(0,0,0,0.95)] bg-[#02180e] relative text-left max-h-[90vh] overflow-y-auto space-y-5">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-red-500/30 pb-4">
@@ -15028,7 +15028,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span className="text-[10px] font-bold text-[#d4af37] uppercase tracking-wider block">
                 Ringkasan Data Presensi untuk Bahan Evaluasi Rapat:
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-center text-xs w-full max-w-full">
                 <div className="bg-[#052216] p-2 rounded-xl border border-emerald-500/30">
                   <span className="text-[10px] text-emerald-300 block">Santri Hadir</span>
                   <span className="font-extrabold text-white text-sm">{stats.hadirSantri || 38}</span>
@@ -15190,7 +15190,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL RIWAYAT PERJALANAN KELAS SANTRI (TAHUN AJARAN → KELAS → STATUS SANTRI) */}
       {santriDetailHistory && (
-        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90 md:backdrop-blur-md">
           <div className="relative w-full max-w-xl rounded-3xl bg-[#041d13] border-2 border-[#d4af37] p-6 text-white shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
               <div className="flex items-center gap-3">

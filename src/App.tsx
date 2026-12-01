@@ -44,9 +44,6 @@ import { PengurusDashboard } from './components/PengurusDashboard';
 import { DoorTransition } from './components/DoorTransition';
 import { LoginScreen } from './components/LoginScreen';
 import { motion, AnimatePresence } from 'motion/react';
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import firebaseConfig from '../firebase-applet-config.json';
 
 function deduplicateSantriList(list: Santri[]): Santri[] {
   if (!Array.isArray(list)) return [];
@@ -415,7 +412,6 @@ export default function App() {
   const [adminUsername, setAdminUsername] = useState<string>('');
   const [adminPassword, setAdminPassword] = useState<string>('');
   const [loginError, setLoginError] = useState<string>('');
-  const [googleLoading, setGoogleLoading] = useState<boolean>(false);
 
   const refreshAllDataFromSupabase = async () => {
     await Promise.all([
@@ -963,44 +959,6 @@ export default function App() {
       setLoginError('Kata sandi tidak sesuai. Periksa kembali atau hubungi Admin jika lupa sandi.');
     } else {
       setLoginError('Username, Nama, atau NIS tidak ditemukan. Pastikan penulisan sudah benar.');
-    }
-  };
-
-  const handleGoogleLoginFlow = async () => {
-    if (googleLoading) return;
-    setLoginError('');
-    setGoogleLoading(true);
-    try {
-      const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, provider);
-      const email = result.user?.email?.trim() || '';
-      if (!isAuthorizedAdminEmail(email, settings)) {
-        await signOut(auth).catch(() => {});
-        setLoginError(
-          `Akun Google (${email || 'tidak diketahui'}) belum terdaftar sebagai Administrator resmi. Silakan gunakan PIN/Sandi Admin.`
-        );
-        return;
-      }
-      setLoginError('');
-      setShowDoors(true);
-      setSession({
-        role: 'admin',
-        identifier: email || 'admin'
-      });
-    } catch (err: any) {
-      const code = err?.code || '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setLoginError('Proses masuk dengan Google dibatalkan.');
-      } else if (code === 'auth/popup-blocked') {
-        setLoginError('Popup login Google diblokir browser. Izinkan pop-up atau gunakan Username/PIN Admin.');
-      } else {
-        setLoginError('Gagal masuk dengan akun Google. Silakan coba lagi atau gunakan PIN 6 Digit.');
-      }
-    } finally {
-      setGoogleLoading(false);
     }
   };
 
@@ -2017,14 +1975,12 @@ export default function App() {
         showForgotPasswordModal={showForgotPasswordModal} setShowForgotPasswordModal={setShowForgotPasswordModal}
         onSubmit={handleLoginSubmit}
         onPinLogin={handlePinLogin}
-        onGoogleSignIn={handleGoogleLoginFlow}
-        googleLoading={googleLoading}
       />
     );
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#03150F] text-[#D1FAE5]">
+    <div className="min-h-[100dvh] h-auto bg-[#03150F] text-[#D1FAE5] overflow-x-hidden">
       <AnimatePresence mode="wait">
         <motion.div
           key={viewKey}

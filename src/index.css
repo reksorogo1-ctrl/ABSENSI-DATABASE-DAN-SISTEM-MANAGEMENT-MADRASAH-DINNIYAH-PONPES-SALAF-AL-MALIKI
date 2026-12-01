@@ -8,17 +8,22 @@
   
   html {
     background-color: #03150F;
-    overscroll-behavior-y: none;
-    max-width: 100vw;
+    overscroll-behavior-y: auto;
+    min-height: 100dvh;
+    height: auto;
+    max-width: 100%;
     overflow-x: hidden;
+    overflow-y: auto;
     scroll-behavior: auto !important;
   }
   
   body {
     background-color: #03150F;
-    overscroll-behavior-y: none;
+    overscroll-behavior-y: auto;
     color: #D1FAE5;
-    max-width: 100vw;
+    min-height: 100dvh;
+    height: auto;
+    max-width: 100%;
     overflow-x: hidden;
     scroll-behavior: auto !important;
     -webkit-overflow-scrolling: touch;
@@ -811,6 +816,7 @@
     width: 100%;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scroll-behavior: auto !important;
     margin-bottom: 0.75rem;
   }
@@ -1235,7 +1241,9 @@
 
 /* Universal No-Overflow Constraint */
 html, body, #root {
-  max-width: 100vw;
+  min-height: 100dvh;
+  height: auto;
+  max-width: 100%;
   width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
@@ -1727,5 +1735,63 @@ button.mobile-radial-item {
     transition-duration: 0ms;
   }
 }
+
+/* ==========================================================
+   MOBILE (< 768px) NATURAL SCROLL, ZERO-OVERFLOW & 60 FPS PERF
+   ========================================================== */
+@media (max-width: 767px) {
+  html,
+  body,
+  #root {
+    min-height: 100dvh !important;
+    height: auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Matikan backdrop-blur di HP Android/iPhone agar scroll ringan 60 FPS */
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Hindari transition-all berat & reveal blocking di mobile */
+  [class*="transition-all"] {
+    transition-property: transform, opacity !important;
+    transition-duration: 150ms !important;
+  }
+
+  [data-pengurus-reveal] {
+    opacity: 1 !important;
+    translate: none !important;
+    transition: none !important;
+  }
+
+  .card-3d-glass,
+  .card-luxury-glass,
+  .card-3d,
+  .card-luxury,
+  .card-3d-deep,
+  .card-luxury-deep,
+  .surface-3d-bevel {
+    transition: none !important;
+  }
+
+  /* Pastikan tabel selalu bisa digeser ke samping tanpa mengunci scroll vertikal */
+  .table-container-3d,
+  .overflow-x-auto:has(table),
+  div[class*="overflow-x-auto"]:has(table),
+  div:has(> table) {
+    touch-action: pan-x pan-y !important;
+    -webkit-overflow-scrolling: touch !important;
+    max-width: 100% !important;
+  }
+}
+
 
 

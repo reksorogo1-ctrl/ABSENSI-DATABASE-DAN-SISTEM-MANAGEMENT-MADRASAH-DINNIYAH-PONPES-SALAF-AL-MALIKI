@@ -160,7 +160,7 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/85 md:backdrop-blur-md overflow-y-auto">
       <div className="relative w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl bg-[#041c12] border-2 border-[#d4af37]/60 shadow-[0_20px_70px_rgba(0,0,0,0.9)] text-white overflow-hidden my-auto">
         
         {/* HEADER MODAL */}
@@ -555,7 +555,7 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
 
       {/* MODAL KONFIRMASI AKHIR SEBELUM EKSEKUSI */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 md:backdrop-blur-md">
           <div className="relative w-full max-w-lg rounded-3xl bg-[#041d13] border-2 border-[#d4af37] p-6 text-white shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center space-x-3 text-[#f5e298]">
               <div className="w-12 h-12 rounded-2xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-[#d4af37]">
@@ -620,7 +620,7 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
 
       {/* MODAL RIWAYAT PERJALANAN KELAS SANTRI INDIVIDUAL */}
       {selectedSantriForHistory && (
-        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90 md:backdrop-blur-md">
           <div className="relative w-full max-w-xl rounded-3xl bg-[#041d13] border-2 border-[#d4af37] p-6 text-white shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
               <div className="flex items-center gap-3">

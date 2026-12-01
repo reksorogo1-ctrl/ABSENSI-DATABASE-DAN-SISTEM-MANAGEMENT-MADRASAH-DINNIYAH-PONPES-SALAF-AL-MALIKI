@@ -685,7 +685,7 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
 
       {/* MODAL PREVIEW & CETAK SURAT TAKZIRAN */}
       {printPreviewRecord && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-zinc-900 border border-[#d4af37]/50 rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-6">
             <div className="flex items-center justify-between px-5 py-3.5 bg-[#041d11] border-b border-[#d4af37]/30">
               <div className="flex items-center gap-2 text-sm font-bold text-[#f5e298]">
