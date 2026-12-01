@@ -96,62 +96,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   const [showRadialMenu, setShowRadialMenu] = useState<boolean>(false);
   const [isMobileBarVisible, setIsMobileBarVisible] = useState<boolean>(true);
   const hideBarTimerRef = useRef<number | null>(null);
-  const parallaxBgRef = useRef<HTMLDivElement | null>(null);
   const mainContentRef = useRef<HTMLElement | null>(null);
   const [isCloudOnline, setIsCloudOnline] = useState<boolean>(() => typeof navigator !== 'undefined' ? navigator.onLine : true);
-
-  // Selective 0.2x GPU Parallax hanya di tablet/desktop (>= 768px); dimatikan total di mobile (< 768px) agar scroll Android 60 FPS
-  useEffect(() => {
-    const bgEl = parallaxBgRef.current;
-    if (!bgEl) return;
-
-    const isMobileOrReduced = () =>
-      window.innerWidth < 768 ||
-      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-    if (isMobileOrReduced()) {
-      bgEl.style.transform = 'none';
-      return;
-    }
-
-    let rafId = 0;
-    let ticking = false;
-
-    const updateParallax = () => {
-      ticking = false;
-      if (isMobileOrReduced()) {
-        bgEl.style.transform = 'none';
-        return;
-      }
-      const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
-      const offset = Math.min(scrollY * 0.2, 360);
-      bgEl.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        rafId = window.requestAnimationFrame(updateParallax);
-      }
-    };
-
-    const onResize = () => {
-      if (isMobileOrReduced()) {
-        bgEl.style.transform = 'none';
-      } else {
-        updateParallax();
-      }
-    };
-
-    updateParallax();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
   useEffect(() => {
     const handleOnline = () => setIsCloudOnline(true);
     const handleOffline = () => setIsCloudOnline(false);
@@ -1603,48 +1549,29 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   }, [activeTab, unreadSilabusUpdates.length, urgentEvents.length, kalenderList.length]);
 
   return (
-    <div className="relative min-h-[100dvh] h-auto overflow-y-auto overflow-x-hidden md:overflow-x-clip bg-[#041A13] text-[#D1FAE5] flex flex-col w-full max-w-full font-sans selection:bg-[#D4AF37] selection:text-black">
-      {/* LAYER PARALLAX GPU LATAR BELAKANG & AMBIENT GLOW (Aktif di >= 768px, statis ringan di mobile) */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
+    <div className="relative min-h-[100dvh] h-auto overflow-x-hidden bg-[#042218] text-[#D1FAE5] flex flex-col w-full max-w-full box-border font-sans selection:bg-emerald-500 selection:text-white">
+      {/* LAYER LATAR BELAKANG STATIS RINGAN 60 FPS (Senada Dashboard Login) */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#042218]" aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(16,185,129,0.14),transparent_65%)]" />
         <div
-          ref={parallaxBgRef}
-          className="absolute inset-0 md:-top-[380px] md:-bottom-[120px] bg-cyber-emerald-grid bg-cover bg-center md:will-change-transform"
-        >
-          {settings.background_url && (
-            <div
-              className="absolute inset-0 bg-cover bg-center"
-              style={{
-                backgroundImage: `linear-gradient(rgba(4, 26, 19, 0.90), rgba(4, 26, 19, 0.96)), url(${settings.background_url})`,
-              }}
-            />
-          )}
-          <div
-            className="hidden md:block absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full opacity-60"
-            style={{
-              background: 'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0.04) 45%, transparent 72%)',
-            }}
-          />
-          <div
-            className="hidden md:block absolute top-[38%] -right-24 w-[420px] h-[420px] rounded-full opacity-55"
-            style={{
-              background: 'radial-gradient(circle, rgba(212, 175, 55, 0.13) 0%, rgba(212, 175, 55, 0.03) 45%, transparent 72%)',
-            }}
-          />
-          <div
-            className="hidden md:block absolute bottom-12 left-[22%] w-[380px] h-[380px] rounded-full opacity-50"
-            style={{
-              background: 'radial-gradient(circle, rgba(20, 184, 166, 0.14) 0%, transparent 70%)',
-            }}
-          />
-        </div>
+          className="absolute inset-0 opacity-[0.04]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(167, 243, 208, 0.7) 1px, transparent 1px), linear-gradient(to bottom, rgba(167, 243, 208, 0.7) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
       </div>
+
+      {/* KONTENER UTAMA SEBELAH KANAN KAPSUL NAVBAR (Rapat tanpa ruang kosong berlebih) */}
+      <div className="flex-1 flex flex-col w-full max-w-full ml-0 px-1.5 sm:px-2 md:ml-[66px] md:w-[calc(100%-66px)] md:max-w-[calc(100vw-66px)] md:px-2.5 box-border min-w-0">
       {/* CARD HEADER MELENGKUNG BESAR & GAGAH (bersebelahan dengan Kapsul Rail di desktop) */}
-      <header className="sticky top-3 sm:top-4 z-30 shrink-0 mx-3 mt-3 sm:mx-5 sm:mt-4 md:ml-[6.5rem] md:mr-5 px-5 py-4 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-r from-[#06241B] via-[#041A13] to-[#06241B] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md flex items-center justify-between gap-3 max-w-full">
+      <header className="sticky top-1.5 sm:top-2 z-30 shrink-0 w-full max-w-full box-border mt-1.5 sm:mt-2 px-4 py-3.5 sm:px-6 sm:py-4 rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <img
             src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
             alt="Logo Pondok Pesantren Salaf Al Maliki"
-            className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-contain shrink-0 border-2 border-amber-400/50 p-1 bg-emerald-950"
+            className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-contain shrink-0 border-2 border-emerald-300/45 p-1 bg-[#02110C]"
           />
           <div className="min-w-0 flex-1">
             <h1 className="!text-xs sm:!text-sm md:!text-base font-bold leading-snug text-white uppercase tracking-wide font-serif whitespace-normal line-clamp-2">
@@ -1663,27 +1590,27 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           <div
             className={`inline-flex min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 rounded-full border text-[10px] sm:text-[11px] font-bold items-center gap-1.5 select-none whitespace-nowrap ${
               isCloudOnline
-                ? 'bg-emerald-950/90 border-emerald-400/30 text-emerald-200'
-                : 'bg-amber-950/90 border-amber-500/40 text-amber-200'
+                ? 'bg-[#02110C] border-emerald-400/25 text-emerald-200'
+                : 'bg-rose-950/90 border-rose-500/40 text-rose-200'
             }`}
             title={isCloudOnline ? 'Cloud Sync Supabase Aktif & Terhubung' : 'Mode Offline (Menunggu Jaringan)'}
           >
             {isCloudOnline ? (
               <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             ) : (
-              <CloudOff className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <CloudOff className="w-3.5 h-3.5 text-rose-400 shrink-0" />
             )}
             <span className="hidden lg:inline">{isCloudOnline ? 'Cloud Sync' : 'Offline'}</span>
-            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isCloudOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isCloudOnline ? 'bg-emerald-400' : 'bg-rose-400'}`} />
           </div>
           <PWAInstallButton className="!px-2.5 !py-1 !text-[10px] sm:!text-[11px] min-h-[32px] !rounded-full" />
           <button
             type="button"
             onClick={() => setShowEditModal(true)}
-            className="hidden sm:inline-flex min-h-[36px] px-2.5 py-1 rounded-full bg-[#052017] border border-[#d4af37]/40 text-xs font-bold text-[#f3e5ab] items-center gap-1.5 select-none touch-manipulation active:scale-95 transition-transform duration-75"
+            className="hidden sm:inline-flex min-h-[36px] px-2.5 py-1 rounded-full bg-[#02110C] border border-emerald-400/25 hover:bg-[#06281D] text-xs font-bold text-emerald-200 items-center gap-1.5 select-none touch-manipulation active:scale-95 transition-[transform,colors] duration-150"
             title="Edit Biodata & Profil"
           >
-            <div className="w-5 h-5 rounded-full overflow-hidden bg-[#0b3824] border border-[#d4af37]/50 shrink-0">
+            <div className="w-5 h-5 rounded-full overflow-hidden bg-[#072E21] border border-emerald-400/40 shrink-0">
               <img
                 src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'}
                 alt={pengurus.nama}
@@ -1695,20 +1622,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           <button
             type="button"
             onClick={() => setShowIzinModal(true)}
-            className="min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border border-amber-700/60 text-black font-extrabold text-[11px] flex items-center gap-1.5 select-none touch-manipulation active:scale-95 transition-transform duration-75 shadow-sm whitespace-nowrap"
+            className="min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)] active:translate-y-[2px] active:border-b transition-[transform,colors] duration-150 text-[11px] flex items-center gap-1.5 select-none touch-manipulation whitespace-nowrap"
             title="Ajukan Izin Tidak Mengajar"
           >
-            <Send className="w-3.5 h-3.5 text-black shrink-0" />
+            <Send className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
             <span className="hidden sm:inline">Ajukan Izin</span>
           </button>
         </div>
       </header>
 
       {/* ICON RAIL SIDEBAR RAMPING FULL-HEIGHT (PC, Laptop & Tablet: w-[56px] rounded-full -> hover:w-60 rounded-[2rem], overflow-visible) */}
-      <aside className="hidden md:flex fixed top-2 bottom-2 left-2 z-40 w-[56px] hover:w-60 focus-within:w-60 group group-hover:w-60 rounded-full hover:rounded-[2rem] focus-within:rounded-[2rem] transition-[width,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-visible bg-gradient-to-b from-[#072B20] to-[#03150F] border border-emerald-400/25 shadow-lg flex-col justify-between items-center">
-        {/* PUNCAK ATAS: LOGO PONDOK LINGKARAN AKSEN EMAS */}
+      <aside className="hidden md:flex fixed top-2 bottom-2 left-2 z-40 w-[56px] hover:w-60 focus-within:w-60 group group-hover:w-60 rounded-full hover:rounded-[2rem] focus-within:rounded-[2rem] transition-[width,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-visible bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] flex-col justify-between items-center">
+        {/* PUNCAK ATAS: LOGO PONDOK LINGKARAN */}
         <div className="pt-2.5 shrink-0 w-full px-[9px] group-hover:px-3 group-focus-within:px-3 flex items-center">
-          <div className="w-9 h-9 rounded-full mx-auto group-hover:mx-0 group-focus-within:mx-0 shrink-0 bg-gradient-to-br from-amber-400/35 via-amber-500/20 to-emerald-950 border border-amber-400/75 p-0.5 shadow-[0_0_12px_rgba(251,191,36,0.35)] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-full mx-auto group-hover:mx-0 group-focus-within:mx-0 shrink-0 bg-[#02110C] border border-emerald-300/45 p-0.5 shadow-[0_6px_15px_rgba(0,0,0,0.45)] flex items-center justify-center">
             <img
               src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
               alt="Logo Madrasah Diniyah Al Maliki"
@@ -1719,7 +1646,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             <p className="text-xs font-extrabold text-white tracking-wide font-serif leading-tight">
               Madrasah Al Maliki
             </p>
-            <p className="text-[10px] text-amber-300 font-semibold leading-tight mt-0.5 truncate">
+            <p className="text-[10px] text-emerald-300 font-semibold leading-tight mt-0.5 truncate">
               {pengurus.nama}
             </p>
           </div>
@@ -1739,26 +1666,26 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 onClick={() => setActiveTab(tab.id)}
                 className={`group/item relative w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap select-none touch-manipulation transition-colors duration-150 ${
                   isActive
-                    ? 'group-hover:bg-emerald-900/45 text-white font-bold'
-                    : 'text-emerald-200/85 md:hover:bg-emerald-500/15 md:hover:text-white font-semibold'
+                    ? 'group-hover:bg-[#0B3F2E] text-emerald-50 font-bold'
+                    : 'text-emerald-200/85 md:hover:bg-[#06281D] md:hover:text-white font-semibold'
                 }`}
               >
                 {isActive && (
                   <span
-                    className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.75)] group-hover:hidden"
+                    className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.65)] group-hover:hidden"
                     aria-hidden="true"
                   />
                 )}
                 <span
                   className={`relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
                     isActive
-                      ? 'bg-amber-300 text-[#03150F] shadow-[0_0_14px_rgba(251,191,36,0.65)]'
-                      : 'bg-emerald-950/60 border border-emerald-400/15 text-emerald-300 md:group-hover/item:border-emerald-400/40 md:group-hover/item:text-white'
+                      ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                      : 'bg-[#02110C] border border-emerald-400/20 text-emerald-300 md:group-hover/item:border-emerald-300/40 md:group-hover/item:text-white'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
                   {tab.badge !== undefined && (
-                    <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-400 group-hover:hidden" />
+                    <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-400 group-hover:hidden" />
                   )}
                 </span>
                 <div className="hidden group-hover:flex group-focus-within:flex flex-1 items-center justify-between gap-2 pl-2.5 pr-1 min-w-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
@@ -1766,10 +1693,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   {tab.badge !== undefined && (
                     <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0 ${
                       tab.badgeTone === 'red'
-                        ? 'bg-red-600 text-white'
-                        : tab.badgeTone === 'amber'
-                        ? 'bg-amber-500 text-black'
-                        : 'bg-[#0b422a] border border-amber-400/40 text-amber-300'
+                        ? 'bg-rose-700 text-white'
+                        : 'bg-[#084230] border border-emerald-300/35 text-emerald-100'
                     }`}>
                       {tab.badge}
                     </span>
@@ -1781,7 +1706,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
         </nav>
 
         {/* 3 IKON DI DASAR KAPSUL (pb-3 pt-2 shrink-0, PROFIL + SETTING + KELUAR) */}
-        <div className="pb-3 pt-2 shrink-0 [display:flex] flex-col items-center gap-2.5 border-t border-emerald-400/20 w-full">
+        <div className="pb-3 pt-2 shrink-0 [display:flex] flex-col items-center gap-2.5 border-t border-emerald-300/20 w-full">
           <button
             type="button"
             title="Biodata & Profil Pengurus"
@@ -1789,21 +1714,21 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             onClick={() => setActiveTab('profil-saya')}
             className={`relative w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap select-none touch-manipulation transition-colors duration-150 ${
               activeTab === 'profil-saya'
-                ? 'group-hover:bg-emerald-900/45 text-white font-bold'
-                : 'text-[#f3e5ab] md:hover:bg-emerald-500/15 md:hover:text-white font-semibold'
+                ? 'group-hover:bg-[#0B3F2E] text-emerald-50 font-bold'
+                : 'text-emerald-200/85 md:hover:bg-[#06281D] md:hover:text-white font-semibold'
             }`}
           >
             {activeTab === 'profil-saya' && (
               <span
-                className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.75)] group-hover:hidden"
+                className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.65)] group-hover:hidden"
                 aria-hidden="true"
               />
             )}
             <div
               className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center border-2 ${
                 activeTab === 'profil-saya'
-                  ? 'border-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.65)]'
-                  : 'border-amber-400/50'
+                  ? 'border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.45)]'
+                  : 'border-emerald-400/35'
               }`}
             >
               <img
@@ -1822,9 +1747,9 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             title="Setting Profil & Akun"
             aria-label="Setting Profil & Akun"
             onClick={() => setShowEditModal(true)}
-            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-[#D1FAE5]/85 md:hover:bg-emerald-500/15 md:hover:text-white select-none touch-manipulation transition-colors duration-150"
+            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-[#D1FAE5]/85 md:hover:bg-[#06281D] md:hover:text-white select-none touch-manipulation transition-colors duration-150"
           >
-            <span className="w-8 h-8 shrink-0 rounded-full bg-emerald-950/80 border border-emerald-400/30 flex items-center justify-center text-amber-300">
+            <span className="w-8 h-8 shrink-0 rounded-full bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300">
               <Sliders className="w-4 h-4 shrink-0" />
             </span>
             <span className="hidden group-hover:inline group-focus-within:inline text-xs font-bold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
@@ -1837,9 +1762,9 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             title="Keluar Panel"
             aria-label="Keluar Panel"
             onClick={onLogout}
-            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-red-200 md:hover:bg-red-900/50 md:hover:text-white select-none touch-manipulation active:scale-95 transition-colors duration-150"
+            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-rose-100 md:hover:bg-rose-900/50 md:hover:text-white select-none touch-manipulation active:scale-95 transition-colors duration-150"
           >
-            <span className="w-8 h-8 shrink-0 rounded-full bg-red-950/80 border border-red-500/45 flex items-center justify-center">
+            <span className="w-8 h-8 shrink-0 rounded-full bg-gradient-to-b from-rose-900/80 to-rose-950 border-t border-rose-400/30 border-x border-rose-500/20 border-b-[2px] border-[#1a0208] flex items-center justify-center">
               <LogOut className="w-4 h-4 shrink-0" />
             </span>
             <span className="hidden group-hover:inline group-focus-within:inline text-xs font-bold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
@@ -1849,18 +1774,18 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA (md:ml-[6.25rem] memberi ruang kapsul 72px+margin, pb-28 di HP agar bebas dari Bottom Tab Bar) */}
+      {/* MAIN CONTENT AREA (rapat tanpa ruang kosong berlebih di latar belakang) */}
       <main
         ref={mainContentRef}
-        className={`${building ? 'build-sequence' : ''} relative z-10 flex-1 min-w-0 w-full max-w-full pl-3.5 pr-3.5 md:pl-6 md:pr-6 md:ml-[6.25rem] py-4 sm:py-5 md:py-6 pb-28 md:pb-6 space-y-4 sm:space-y-5 touch-pan-y md:touch-auto`}
+        className={`${building ? 'build-sequence' : ''} relative z-10 flex-1 min-w-0 w-full max-w-full box-border pt-2.5 sm:pt-3 pb-16 md:pb-3 space-y-3.5 sm:space-y-4 touch-pan-y md:touch-auto`}
       >
 
         {/* ===================== NOTIFIKASI REAL-TIME UPDATE MATERI SILABUS GURU (RINGKAS & JELAS) ===================== */}
         {unreadSilabusUpdates.length > 0 && (
-          <div data-pengurus-reveal className="card-3d-glass rounded-xl sm:rounded-2xl p-3 sm:p-3.5 border-t border-l border-amber-400/50 border-b-2 border-r border-black/60 bg-gradient-to-r from-[#2a1b05] via-[#1a1204] to-[#2a1b05] shadow-lg relative overflow-hidden">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-500/25">
+          <div data-pengurus-reveal className="card-3d rounded-xl sm:rounded-2xl p-3 sm:p-3.5 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] relative overflow-hidden">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-emerald-400/20">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-6 h-6 rounded-lg bg-amber-400 text-black flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 text-emerald-50 flex items-center justify-center shrink-0">
                   <BookOpen className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
@@ -1873,14 +1798,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('jadwal')}
-                  className="px-2.5 py-1 rounded-lg bg-amber-400 text-black text-[11px] font-extrabold hover:bg-amber-300 transition"
+                  className="px-2.5 py-1 rounded-lg bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D] shadow-[0_4px_10px_rgba(0,0,0,0.45)] active:translate-y-[1px] text-[11px] transition-[transform,colors] duration-150"
                 >
                   Buka
                 </button>
                 <button
                   type="button"
                   onClick={handleDismissAllSilabusAlerts}
-                  className="px-2 py-1 rounded-lg bg-black/60 hover:bg-black/90 text-slate-300 hover:text-white text-[11px] font-bold border border-amber-500/30 transition"
+                  className="px-2 py-1 rounded-lg bg-[#02110C] hover:bg-[#06281D] text-emerald-200 hover:text-white text-[11px] font-bold border border-emerald-400/20 transition-colors duration-150"
                 >
                   Tutup
                 </button>
@@ -1889,11 +1814,11 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
             <div className="space-y-1.5 mt-2">
               {(showAllSilabusNotifs ? unreadSilabusUpdates : unreadSilabusUpdates.slice(0, 2)).map((s, idx) => (
-                <div key={s.id || idx} className="bg-black/50 border border-amber-500/30 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 text-xs">
+                <div key={s.id || idx} className="bg-[#02110C] border border-emerald-400/20 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-[#d4af37] font-serif truncate">{s.namaKitab}</span>
-                      <span className="text-[10px] text-blue-300 font-semibold">• {s.kelas}</span>
+                      <span className="font-bold text-emerald-200 font-serif truncate">{s.namaKitab}</span>
+                      <span className="text-[10px] text-emerald-300 font-semibold">• {s.kelas}</span>
                     </div>
                     <p className="text-[11px] text-teal-200 truncate mt-0.5">
                       Materi: <span className="text-white font-semibold">{s.materiSaatIni || '-'}</span>
@@ -1902,7 +1827,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDismissSilabusAlert(s)}
-                    className="text-[10px] text-amber-300 hover:text-white font-bold px-2 py-1 rounded bg-amber-500/10 border border-amber-500/30 shrink-0"
+                    className="text-[10px] text-emerald-200 hover:text-white font-bold px-2 py-1 rounded bg-[#072E21] border border-emerald-400/30 shrink-0"
                   >
                     Dibaca ✓
                   </button>
@@ -1991,7 +1916,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             )}
 
             {/* FLEXIBLE MULTI-COLUMN DASHBOARD GRID (Vertikal di Mobile, Multi-Kolom di Desktop/Laptop) */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
             {/* 2. PRESENSI MANDIRI HARI INI DENGAN SISTEM GEOFENCING OTOMATIS & PENGGANTI RESMI */}
             <div data-pengurus-reveal className="xl:col-span-7 card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 bg-gradient-to-r from-[#031c12] via-[#05281b] to-[#031c12] shadow-2xl space-y-4 sm:space-y-5">
               {/* Header Info & Jam Server */}
@@ -2644,7 +2569,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => setSimulatedServerTime(null)}
-                      className="px-3 py-1.5 rounded-lg bg-[#d4af37] text-black font-extrabold text-[11px] hover:bg-[#f5e298] transition shadow"
+                      className="btn-3d-gold px-3 py-1.5 rounded-lg text-[11px] font-semibold"
                     >
                       🔄 Reset ke Jam Asli Server
                     </button>
@@ -2654,7 +2579,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
 
             {/* 3. PROFIL PENGURUS YANG BERSANGKUTAN (Sebelah Presensi di PC/Laptop, Stack di Mobile/Tablet) */}
-            <div data-pengurus-reveal className="xl:col-span-5 card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 relative overflow-hidden space-y-4 sm:space-y-5">
+            <div data-pengurus-reveal className="xl:col-span-5 h-full flex flex-col card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 relative overflow-hidden space-y-4 sm:space-y-5">
                 <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/20">
                   <div className="flex items-center space-x-2">
                     <Users className="w-4 h-4 text-[#d4af37]" />
@@ -2720,7 +2645,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[11px] text-emerald-200 italic leading-relaxed">
+                <div className="mt-auto p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[11px] text-emerald-200 italic leading-relaxed">
                   "{pengurus.catatan || 'Menjaga marwah salafiyah, mendampingi santri dengan ikhlas dan kesabaran demi ridho Allah SWT.'}"
                 </div>
               </div>
@@ -2780,7 +2705,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                     <span className="text-[#d4af37] font-mono text-[11px]">{todayStr}</span>
                   </div>
 
-                  <div className="table-container-3d overflow-x-auto rounded-xl border border-[#d4af37]/30">
+                  <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/30">
                     <table className="w-full text-xs text-left table-luxury-3d">
                       <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                         <tr>
@@ -2911,7 +2836,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 <span className="text-xs text-[#d4af37] font-mono">Total: {myIzinList.length} Pengajuan</span>
               </h3>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
                 <table className="w-full text-xs text-left table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -3067,7 +2992,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
                 <table className="w-full text-xs text-left table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -3110,12 +3035,12 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                                 <button
                                   key={st}
                                   onClick={() => setLocalSantriAbsensi({ ...localSantriAbsensi, [s.id]: st })}
-                                  className={`px-2 py-1 rounded text-[10px] font-bold transition ${
+                                  className={`px-2 py-1 rounded text-[10px] font-bold transition-colors duration-150 ${
                                     currentStatus === st
-                                      ? st === 'Hadir' ? 'bg-emerald-500 text-white' :
-                                        st === 'Izin' ? 'bg-amber-500 text-black' :
-                                        st === 'Sakit' ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'
-                                      : 'bg-[#03140c] text-slate-400 hover:text-white border border-[#d4af37]/20'
+                                      ? st === 'Hadir' ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/40' :
+                                        st === 'Izin' ? 'bg-gradient-to-b from-teal-700 to-teal-900 text-teal-50 border border-teal-300/40' :
+                                        st === 'Sakit' ? 'bg-gradient-to-b from-sky-800 to-sky-950 text-sky-100 border border-sky-400/35' : 'bg-gradient-to-b from-rose-900/90 to-rose-950 text-rose-100 border border-rose-400/35'
+                                      : 'bg-[#02110C] text-emerald-200/80 hover:text-white border border-emerald-400/20'
                                   }`}
                                 >
                                   {st}
@@ -3138,7 +3063,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 <span className="text-xs text-emerald-300 font-mono">Terkoneksi Database Admin</span>
               </h3>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
                 <table className="w-full text-xs text-left min-w-[650px] table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -3294,7 +3219,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
 
             {/* Tabel Input Presensi Santri Interaktif */}
-            <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+            <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
               <table className="w-full text-xs text-left min-w-[750px] table-luxury-3d">
                 <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                   <tr>
@@ -3459,7 +3384,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl">
                 <table className="w-full text-xs text-left min-w-[750px] table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -3579,7 +3504,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl">
                 <table className="w-full text-xs text-left min-w-[750px] table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -3722,7 +3647,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
                 <table className="w-full text-xs text-left min-w-[1050px] table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -3797,7 +3722,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                                     });
                                     setShowAddSilabusModal(true);
                                   }}
-                                  className="p-1.5 bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-black rounded-lg transition border border-amber-500/40"
+                                  className="p-1.5 bg-[#02110C] text-emerald-200 hover:bg-[#084230] hover:text-white rounded-lg transition-colors duration-150 border border-emerald-400/25"
                                   title="Edit Silabus"
                                 >
                                   <Sliders className="w-3.5 h-3.5" />
@@ -3813,8 +3738,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
               {/* MODAL FORM TAMBAH / EDIT SILABUS PENGURUS */}
               {showAddSilabusModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 md:backdrop-blur-sm">
-                  <div className="card-3d w-full max-w-2xl bg-[#03140c] border-2 border-[#d4af37]/60 rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+                  <div className="card-3d w-full max-w-2xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-3xl p-6 shadow-[0_24px_55px_rgba(0,0,0,0.85)] space-y-4 max-h-[90vh] overflow-y-auto">
                     <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                       <div className="flex items-center gap-2">
                         <BookOpen className="w-6 h-6 text-[#d4af37]" />
@@ -4019,7 +3944,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                         </button>
                         <button
                           type="submit"
-                          className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#d4af37] to-amber-500 text-black font-extrabold shadow-md transition-transform duration-75 active:scale-95 select-none touch-manipulation"
+                          className="btn-3d-gold px-5 py-2 rounded-xl font-semibold select-none touch-manipulation"
                         >
                           💾 Simpan Silabus
                         </button>
@@ -4095,14 +4020,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                         <button
                           key={kelasName}
                           onClick={() => setSelectedNadzhomKelas(kelasName)}
-                          className={`px-3 py-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
+                          className={`px-3 py-2 rounded-2xl text-xs font-bold transition-[transform,colors] duration-150 flex flex-col items-center justify-center gap-0.5 border ${
                             isSelected
-                              ? 'bg-gradient-to-r from-[#d4af37] via-[#f3e5ab] to-[#c59b27] text-black border-amber-300 shadow-lg scale-[1.02]'
-                              : 'bg-[#041a0f]/90 text-emerald-200 hover:bg-[#08351e] border-[#d4af37]/30 hover:border-[#d4af37]'
+                              ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                              : 'bg-[#02110C] text-emerald-200 hover:bg-[#06281D] border-emerald-400/20'
                           }`}
                         >
                           <span className="text-xs uppercase tracking-tight">{kelasName}</span>
-                          <span className={`text-[10px] ${isSelected ? 'text-black/80 font-bold' : 'text-emerald-400 font-medium'}`}>
+                          <span className={`text-[10px] ${isSelected ? 'text-emerald-200 font-bold' : 'text-emerald-400 font-medium'}`}>
                             {countSantri} santri
                           </span>
                         </button>
@@ -4147,7 +4072,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="table-container-3d overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
                 <table className="w-full text-xs text-left min-w-[850px] table-luxury-3d">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -4178,7 +4103,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleOpenAddNadzhom()}
-                                className="mt-3 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition"
+                                className="mt-3 px-3 py-1.5 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D] text-xs transition-colors duration-150"
                               >
                                 + Input Setoran Pertama
                               </button>
@@ -4188,18 +4113,18 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       }
 
                       return filtered.map((n, idx) => (
-                        <tr key={`p-ndz-${n.idSantri}-${idx}`} className="hover:bg-[#d4af37]/5 transition">
+                        <tr key={`p-ndz-${n.idSantri}-${idx}`} className="hover:bg-emerald-950/30 transition-colors duration-150">
                           <td className="p-3 font-mono text-emerald-300 font-bold whitespace-nowrap">
                             {n.tanggal || activeSession.todayIso}
                           </td>
                           <td className="p-3">
                             <span className="font-bold text-white block">{n.nama}</span>
-                            <span className="text-[10px] text-[#d4af37] font-mono">NIS: {n.idSantri}</span>
+                            <span className="text-[10px] text-emerald-300 font-mono">NIS: {n.idSantri}</span>
                           </td>
                           <td className="p-3 text-emerald-200">{n.kelas || '-'}</td>
-                          <td className="p-3 font-semibold text-[#fef08a]">{n.kitab}</td>
+                          <td className="p-3 font-semibold text-emerald-100">{n.kitab}</td>
                           <td className="p-3 text-center">
-                            <span className="px-2.5 py-1 rounded-xl bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#fef08a] font-mono font-black text-xs">
+                            <span className="px-2.5 py-1 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200 font-mono font-black text-xs">
                               {n.bait} Bait
                             </span>
                           </td>
@@ -4207,7 +4132,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               n.nilai === 'Mumtaz' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
                               n.nilai === 'Jayyid Jiddan' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' :
-                              n.nilai === 'Jayyid' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
+                              n.nilai === 'Jayyid' ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40' :
                               'bg-slate-700/50 text-slate-300 border border-slate-600'
                             }`}>
                               {n.nilai || 'Mumtaz'}
@@ -4220,7 +4145,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => handleEditNadzhom(n)}
-                              className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-bold inline-flex items-center gap-1 transition"
+                              className="px-2.5 py-1 rounded-lg bg-[#02110C] hover:bg-[#06281D] text-emerald-200 border border-emerald-400/25 text-[10px] font-bold inline-flex items-center gap-1 transition-colors duration-150"
                             >
                               <Edit3 className="w-3 h-3" />
                               <span>Edit</span>
@@ -4235,9 +4160,9 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
 
             {/* Quick action: Simak Santri dari Kelas Terpilih */}
-            <div data-pengurus-reveal className="card-3d rounded-3xl p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-3">
+            <div data-pengurus-reveal className="card-3d rounded-3xl p-6 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#d4af37]" />
+                <Users className="w-4 h-4 text-emerald-300" />
                 <span>Input Cepat Setoran per Santri ({selectedNadzhomKelas})</span>
               </h4>
               <p className="text-[11px] text-slate-300">
@@ -4249,7 +4174,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   .map(s => {
                     const lastSetor = liveNadzhomList.find(n => n.idSantri === s.id);
                     return (
-                      <div key={s.id} className="p-3 rounded-2xl bg-black/50 border border-[#d4af37]/25 flex items-center justify-between gap-2 hover:border-[#d4af37]/60 transition">
+                      <div key={s.id} className="p-3 rounded-2xl bg-[#02110C] border border-emerald-400/20 flex items-center justify-between gap-2 hover:border-emerald-300/45 transition-colors duration-150">
                         <div className="truncate">
                           <span className="font-bold text-white text-xs block truncate">{s.nama}</span>
                           <span className="text-[10px] text-emerald-400 font-mono block">
@@ -4259,7 +4184,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenAddNadzhom(s)}
-                          className="px-2.5 py-1 rounded-xl btn-3d-gold text-black font-extrabold text-[10px] shrink-0"
+                          className="px-2.5 py-1 rounded-xl btn-3d-gold font-semibold text-[10px] shrink-0"
                         >
                           + Simak
                         </button>
@@ -4271,11 +4196,11 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
             {/* Modal Form Input Setoran Nadzhom Santri */}
             {showAddNadzhomModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md">
-                <div className="card-3d rounded-3xl p-6 border-2 border-amber-500/60 max-w-lg w-full space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-                  <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
+                <div className="card-3d rounded-3xl p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 max-w-lg w-full space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in-95 duration-200">
+                  <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
                     <div className="flex items-center space-x-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-amber-300">
+                      <div className="w-8 h-8 rounded-lg bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300">
                         <BookOpen className="w-4 h-4" />
                       </div>
                       <div>
@@ -4462,7 +4387,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </p>
             </div>
 
-            <div data-pengurus-reveal className="table-container-3d card-3d rounded-2xl p-5 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 overflow-x-auto">
+            <div data-pengurus-reveal className="table-container-3d card-3d w-full max-w-full rounded-2xl p-5 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 overflow-x-auto">
               <table className="w-full text-xs text-left min-w-[850px] table-luxury-3d">
                 <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                   <tr>
@@ -4574,14 +4499,15 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           </div>
         )}
       </main>
+      </div>
 
       {/* MODAL 1: FORM PENGAJUAN IZIN TIDAK MENGAJAR */}
       {showIzinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md">
-          <div className="card-3d rounded-3xl p-6 border-2 border-amber-500/60 max-w-lg w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
+          <div className="card-3d rounded-3xl p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 max-w-lg w-full space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)]">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
               <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-amber-300">
+                <div className="w-8 h-8 rounded-lg bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300">
                   <Send className="w-4 h-4" />
                 </div>
                 <div>
@@ -4708,8 +4634,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* MODAL 2: EDIT PROFIL & BIODATA PENGURUS */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 md:backdrop-blur-sm">
-          <div className="card-3d rounded-3xl p-6 border-2 border-[#d4af37]/50 max-w-lg w-full space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+          <div className="card-3d rounded-3xl p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 max-w-lg w-full space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-[#d4af37]/20">
               <h3 className="text-base font-bold text-white text-gold-3d flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-[#d4af37]" />
@@ -4828,11 +4754,11 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* MODAL AJUKAN PENGGANTI USTADZ */}
       {showAjukanPenggantiModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="card-3d-glass rounded-3xl max-w-lg w-full p-6 border-2 border-amber-400 bg-[#041c12] text-white shadow-2xl space-y-4">
-            <div className="flex justify-between items-center pb-3 border-b border-amber-500/30">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="card-3d rounded-3xl max-w-lg w-full p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 text-white shadow-[0_24px_55px_rgba(0,0,0,0.85)] space-y-4">
+            <div className="flex justify-between items-center pb-3 border-b border-emerald-400/20">
               <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-xl bg-amber-500 text-black flex items-center justify-center font-bold">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 text-emerald-50 flex items-center justify-center font-bold">
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
@@ -4949,29 +4875,29 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
       {/* ===================== MODAL NOTIFIKASI VALIDASI PRESENSI (DI LUAR RADIUS / DI LUAR JAM / SUKSES) ===================== */}
       {validationAlertModal?.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md animate-fadeIn">
-          <div className="card-3d-glass max-w-lg w-full rounded-3xl p-6 sm:p-7 border-2 border-[#d4af37]/70 bg-gradient-to-b from-[#0c2419] via-[#05170f] to-[#020d08] shadow-2xl relative space-y-5 text-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 animate-fadeIn">
+          <div className="card-3d max-w-lg w-full rounded-3xl p-6 sm:p-7 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_24px_55px_rgba(0,0,0,0.85)] relative space-y-5 text-center">
             {/* Header Icon */}
             <div className="flex justify-center">
               {validationAlertModal.type === 'outside_radius' ? (
-                <div className="w-16 h-16 rounded-3xl bg-amber-500/20 border-2 border-amber-400/80 flex items-center justify-center text-[#fef08a] shadow-[0_0_25px_rgba(251,191,36,0.35)] animate-pulse">
-                  <MapPin className="w-8 h-8 text-[#fef08a]" />
+                <div className="w-16 h-16 rounded-3xl bg-[#02110C] border border-rose-400/45 flex items-center justify-center text-rose-300 shadow-[0_8px_20px_rgba(0,0,0,0.5)]">
+                  <MapPin className="w-8 h-8 text-rose-300" />
                 </div>
               ) : (validationAlertModal.type === 'gps_inaccurate' || validationAlertModal.type === 'gps_unavailable') ? (
-                <div className="w-16 h-16 rounded-3xl bg-amber-500/20 border-2 border-amber-400/80 flex items-center justify-center text-[#fef08a] shadow-[0_0_25px_rgba(251,191,36,0.35)] animate-pulse">
-                  <Compass className="w-8 h-8 text-[#fef08a]" />
+                <div className="w-16 h-16 rounded-3xl bg-[#02110C] border border-emerald-400/35 flex items-center justify-center text-emerald-300 shadow-[0_8px_20px_rgba(0,0,0,0.5)]">
+                  <Compass className="w-8 h-8 text-emerald-300" />
                 </div>
               ) : validationAlertModal.type === 'outside_hours' ? (
-                <div className="w-16 h-16 rounded-3xl bg-amber-500/20 border-2 border-amber-400/80 flex items-center justify-center text-[#fef08a] shadow-[0_0_25px_rgba(251,191,36,0.35)] animate-pulse">
-                  <Clock className="w-8 h-8 text-[#fef08a]" />
+                <div className="w-16 h-16 rounded-3xl bg-[#02110C] border border-emerald-400/35 flex items-center justify-center text-emerald-300 shadow-[0_8px_20px_rgba(0,0,0,0.5)]">
+                  <Clock className="w-8 h-8 text-emerald-300" />
                 </div>
               ) : validationAlertModal.type === 'success' ? (
-                <div className="w-16 h-16 rounded-3xl bg-emerald-500/20 border-2 border-emerald-400/80 flex items-center justify-center text-emerald-300 shadow-[0_0_25px_rgba(16,185,129,0.35)] animate-bounce">
+                <div className="w-16 h-16 rounded-3xl bg-[#072E21] border border-emerald-300/50 flex items-center justify-center text-emerald-300 shadow-[0_8px_20px_rgba(16,185,129,0.25)]">
                   <CheckCircle2 className="w-8 h-8 text-emerald-300" />
                 </div>
               ) : (
-                <div className="w-16 h-16 rounded-3xl bg-blue-500/20 border-2 border-blue-400/80 flex items-center justify-center text-blue-300 shadow">
-                  <AlertTriangle className="w-8 h-8 text-blue-300" />
+                <div className="w-16 h-16 rounded-3xl bg-[#02110C] border border-sky-400/40 flex items-center justify-center text-sky-300 shadow">
+                  <AlertTriangle className="w-8 h-8 text-sky-300" />
                 </div>
               )}
             </div>
@@ -5080,7 +5006,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
           willChange: 'transform, translate, scale, opacity',
         }}
-        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           (isMobileBarVisible || showRadialMenu || showMobileMenu)
             ? 'translate-y-0 opacity-100 scale-100 pointer-events-auto'
             : 'translate-y-[140%] opacity-0 scale-95 pointer-events-none'
@@ -5106,14 +5032,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 aria-hidden="true"
                 className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
                   isActive
-                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                    : 'translate-y-0 w-8 h-8 text-emerald-300/90 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
                 }`}
               >
                 <span className="relative flex items-center justify-center">
-                  <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]'} />
+                  <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
                   {tab.badge !== undefined && (
-                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-400" />
+                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-400" />
                   )}
                 </span>
               </span>
@@ -5122,7 +5048,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </span>
               <span
                 aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                className={`w-1.5 h-1.5 rounded-full bg-emerald-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
                   isActive ? 'opacity-100' : 'opacity-0'
                 }`}
               />
@@ -5154,7 +5080,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 icon: FileText,
                 x: -112,
                 y: -16,
-                circleClass: 'bg-gradient-to-tr from-emerald-800 to-emerald-500 border-emerald-300/70 text-white shadow-[0_6px_16px_rgba(16,185,129,0.5)]',
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setActiveTab('izin-mengajar');
                   setShowRadialMenu(false);
@@ -5167,7 +5093,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 icon: Calendar,
                 x: -64,
                 y: -72,
-                circleClass: 'bg-gradient-to-tr from-teal-800 to-cyan-500 border-cyan-200/70 text-white shadow-[0_6px_16px_rgba(34,211,238,0.45)]',
+                circleClass: 'bg-gradient-to-b from-[#0E5E4B] to-[#06382D] border-t border-teal-200/40 border-x border-teal-400/20 border-b-[3px] border-[#02120D] text-teal-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setActiveTab('kalender');
                   setShowRadialMenu(false);
@@ -5180,7 +5106,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 icon: Users,
                 x: 0,
                 y: -98,
-                circleClass: 'bg-gradient-to-tr from-amber-600 to-amber-300 border-amber-100/80 text-emerald-950 shadow-[0_6px_18px_rgba(251,191,36,0.55)]',
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setActiveTab('profil-saya');
                   setShowRadialMenu(false);
@@ -5193,7 +5119,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 icon: Menu,
                 x: 64,
                 y: -72,
-                circleClass: 'bg-gradient-to-tr from-emerald-700 to-lime-500 border-lime-200/70 text-white shadow-[0_6px_16px_rgba(132,204,22,0.45)]',
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setShowRadialMenu(false);
                   setShowMobileMenu(true);
@@ -5205,7 +5131,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 icon: LogOut,
                 x: 112,
                 y: -16,
-                circleClass: 'bg-gradient-to-tr from-red-800 to-rose-500 border-rose-200/70 text-white shadow-[0_6px_16px_rgba(244,63,94,0.5)]',
+                circleClass: 'bg-gradient-to-b from-rose-900/90 to-rose-950 border-t border-rose-400/30 border-x border-rose-500/20 border-b-[3px] border-[#1a0208] text-rose-100 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setShowRadialMenu(false);
                   onLogout();
@@ -5232,14 +5158,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   aria-label={item.label}
                 >
                   <span
-                    className={`w-11 h-11 rounded-full border flex items-center justify-center ${
+                    className={`w-11 h-11 rounded-full flex items-center justify-center ${
                       showRadialMenu ? 'radial-float-bubble' : ''
                     } ${item.circleClass}`}
                     style={showRadialMenu ? { animationDelay: `${idx * 180}ms` } : undefined}
                   >
                     <RIcon className="w-5 h-5" />
                   </span>
-                  <span className="text-[9px] font-bold text-white bg-[#03150F] border border-emerald-400/35 px-1.5 py-0.5 rounded-md whitespace-nowrap shadow">
+                  <span className="text-[9px] font-bold text-emerald-100 bg-[#02110C] border border-emerald-400/25 px-1.5 py-0.5 rounded-md whitespace-nowrap shadow">
                     {item.label}
                   </span>
                 </button>
@@ -5257,10 +5183,10 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           >
             <span
               aria-hidden="true"
-              className={`flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-14 h-14 bg-gradient-to-tr from-emerald-500 via-emerald-400 to-amber-300 text-[#03150F] border-2 border-amber-200 ring-4 ring-[#041A13] ${
+              className={`flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-14 h-14 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] ring-4 ring-[#042218] ${
                 showRadialMenu || isPengurusMoreActive
-                  ? '-translate-y-6 scale-105 shadow-[0_10px_28px_rgba(251,191,36,0.7),0_0_18px_rgba(16,185,129,0.6)]'
-                  : '-translate-y-4 scale-100 shadow-[0_8px_22px_rgba(251,191,36,0.5),0_0_14px_rgba(16,185,129,0.5)]'
+                  ? '-translate-y-6 scale-105 shadow-[0_10px_24px_rgba(0,0,0,0.65)]'
+                  : '-translate-y-4 scale-100 shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
               }`}
             >
               {showRadialMenu ? (
@@ -5291,14 +5217,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 aria-hidden="true"
                 className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
                   isActive
-                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                    : 'translate-y-0 w-8 h-8 text-emerald-300/90 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
                 }`}
               >
                 <span className="relative flex items-center justify-center">
-                  <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]'} />
+                  <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
                   {tab.badge !== undefined && (
-                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-400" />
+                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-400" />
                   )}
                 </span>
               </span>
@@ -5307,7 +5233,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </span>
               <span
                 aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                className={`w-1.5 h-1.5 rounded-full bg-emerald-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
                   isActive ? 'opacity-100' : 'opacity-0'
                 }`}
               />
@@ -5323,12 +5249,12 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           onClick={() => setShowMobileMenu(false)}
         >
           <div
-            className="w-full bg-gradient-to-b from-[#06241B] to-[#03150F] border-t-2 border-[#D4AF37]/45 rounded-t-3xl px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[82vh] overflow-y-auto shadow-[0_-12px_32px_rgba(0,0,0,0.8)] space-y-4"
+            className="w-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 rounded-t-3xl px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[82vh] overflow-y-auto shadow-[0_-12px_32px_rgba(0,0,0,0.85)] space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-emerald-500/20">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-emerald-400/20">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-full overflow-hidden bg-[#0b3824] border border-[#d4af37]/50 shrink-0">
+                <div className="w-9 h-9 rounded-full overflow-hidden bg-[#02110C] border border-emerald-300/40 shrink-0">
                   <img
                     src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'}
                     alt={pengurus.nama}
@@ -5337,7 +5263,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
                 <div className="min-w-0">
                   <span className="text-xs font-bold text-white block truncate">{pengurus.nama}</span>
-                  <span className="text-[10px] text-[#d4af37] block truncate">{pengurus.jabatan}</span>
+                  <span className="text-[10px] text-emerald-300 block truncate">{pengurus.jabatan}</span>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -5345,7 +5271,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   type="button"
                   onClick={() => { setShowEditModal(true); setShowMobileMenu(false); }}
                   style={{ touchAction: 'manipulation' }}
-                  className="px-3 min-h-[36px] rounded-xl bg-[#041A13] border border-[#d4af37]/40 text-[11px] font-bold text-[#d4af37] active:scale-95 transition-transform duration-75"
+                  className="px-3 min-h-[36px] rounded-xl bg-[#02110C] border border-emerald-400/20 hover:bg-[#06281D] text-[11px] font-bold text-emerald-200 active:scale-95 transition-[transform,colors] duration-150"
                 >
                   Edit Profil
                 </button>
@@ -5353,7 +5279,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   type="button"
                   onClick={() => setShowMobileMenu(false)}
                   style={{ touchAction: 'manipulation' }}
-                  className="min-w-[36px] min-h-[36px] rounded-xl bg-[#041A13] border border-emerald-400/25 text-emerald-200 flex items-center justify-center active:scale-95 transition-transform duration-75"
+                  className="min-w-[36px] min-h-[36px] rounded-xl bg-[#02110C] border border-emerald-400/20 hover:bg-[#06281D] text-emerald-200 flex items-center justify-center active:scale-95 transition-[transform,colors] duration-150"
                   aria-label="Tutup Menu Lainnya"
                 >
                   <X className="w-4 h-4" />
@@ -5374,18 +5300,18 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       setShowMobileMenu(false);
                     }}
                     style={{ touchAction: 'manipulation' }}
-                    className={`min-h-[52px] px-3 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 select-none active:scale-95 transition-transform duration-75 ${
+                    className={`min-h-[52px] px-3 py-2.5 rounded-2xl text-left flex items-center justify-between gap-2 select-none active:scale-95 transition-[transform,colors] duration-150 ${
                       isActive
-                        ? 'bg-gradient-to-r from-[#D4AF37]/25 to-emerald-900/50 border-[#D4AF37] text-white font-bold shadow-sm'
-                        : 'bg-[#041A13] border-emerald-500/20 text-[#D1FAE5] font-semibold'
+                        ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                        : 'bg-[#02110C] border border-emerald-400/20 text-[#D1FAE5] hover:bg-[#06281D] font-semibold'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D4AF37]' : 'text-emerald-400'}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-100' : 'text-emerald-400'}`} />
                       <span className="text-[11px] leading-tight line-clamp-2">{tab.label}</span>
                     </div>
                     {tab.badge !== undefined && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-red-600 text-white font-mono shrink-0">
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-700 text-white font-mono shrink-0">
                         {tab.badge}
                       </span>
                     )}
@@ -5394,12 +5320,12 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               })}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-500/20">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-400/20">
               <button
                 type="button"
                 onClick={() => { setShowIzinModal(true); setShowMobileMenu(false); }}
                 style={{ touchAction: 'manipulation' }}
-                className="min-h-[46px] py-2 rounded-xl bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border border-amber-700/60 text-black font-bold text-xs flex items-center justify-center gap-1.5 select-none active:scale-95 transition-transform duration-75"
+                className="min-h-[46px] py-2 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)] active:translate-y-[2px] active:border-b text-xs flex items-center justify-center gap-1.5 select-none transition-[transform,colors] duration-150"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Ajukan Izin</span>
@@ -5408,7 +5334,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 type="button"
                 onClick={() => { setShowMobileMenu(false); onLogout(); }}
                 style={{ touchAction: 'manipulation' }}
-                className="min-h-[46px] py-2 rounded-xl bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5 select-none active:scale-95 transition-transform duration-75"
+                className="min-h-[46px] py-2 rounded-xl bg-gradient-to-b from-rose-900/80 to-rose-950 border-t border-rose-400/30 border-x border-rose-500/20 border-b-[3px] border-[#1a0208] text-rose-100 text-xs font-bold flex items-center justify-center gap-1.5 select-none active:translate-y-[2px] active:border-b transition-[transform,colors] duration-150"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Keluar Panel</span>

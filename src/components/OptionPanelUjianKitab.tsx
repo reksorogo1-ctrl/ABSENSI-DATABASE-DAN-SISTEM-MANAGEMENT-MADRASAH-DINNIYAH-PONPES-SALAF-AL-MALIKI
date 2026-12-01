@@ -241,7 +241,7 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
             type="button"
             disabled={isSaving}
             onClick={() => handleSaveConfigToFirestore(draft)}
-            className="px-4 py-1.5 rounded-xl bg-[#d4af37] hover:bg-[#e5c14b] text-black text-xs font-black inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow"
+            className="btn-3d-gold px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{isSaving ? 'Menyimpan...' : 'Simpan Semua ke Firestore'}</span>
@@ -261,10 +261,10 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('muhafadzoh')}
-          className={`px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition ${
+          className={`px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150 ${
             subTab === 'muhafadzoh'
-              ? 'bg-[#d4af37] text-black'
-              : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+              ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+              : 'text-emerald-200/80 hover:bg-[#06281D] hover:text-white'
           }`}
         >
           <Award className="w-3.5 h-3.5" />
@@ -274,10 +274,10 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('baca_kitab')}
-          className={`px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition ${
+          className={`px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150 ${
             subTab === 'baca_kitab'
-              ? 'bg-blue-500 text-white'
-              : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+              ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+              : 'text-emerald-200/80 hover:bg-[#06281D] hover:text-white'
           }`}
         >
           <BookOpen className="w-3.5 h-3.5" />
@@ -287,10 +287,10 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('koreksian')}
-          className={`px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition ${
+          className={`px-3 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150 ${
             subTab === 'koreksian'
-              ? 'bg-amber-500 text-black'
-              : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+              ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+              : 'text-emerald-200/80 hover:bg-[#06281D] hover:text-white'
           }`}
         >
           <CheckSquare className="w-3.5 h-3.5" />
@@ -870,10 +870,10 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
                 key={kelasName}
                 type="button"
                 onClick={() => setSelectedKoreksianKelas(kelasName)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors duration-150 ${
                   selectedKoreksianKelas === kelasName
-                    ? 'bg-amber-500 text-black'
-                    : 'bg-black/40 text-zinc-300 border border-white/10 hover:text-white'
+                    ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+                    : 'bg-[#02110C] text-emerald-200/80 border border-emerald-400/20 hover:bg-[#06281D] hover:text-white'
                 }`}
               >
                 {kelasName}

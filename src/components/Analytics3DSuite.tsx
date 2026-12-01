@@ -32,40 +32,40 @@ const THEME_STYLES: Record<
   }
 > = {
   emerald: {
-    topGlow: 'from-transparent via-emerald-400/90 to-transparent',
-    gradientText: 'from-white via-emerald-200 to-emerald-400',
+    topGlow: 'from-transparent via-emerald-300/60 to-transparent',
+    gradientText: 'from-white via-emerald-100 to-emerald-300',
     extrudeShadow:
       '0 1px 0 #065f46, 0 2px 0 #064e3b, 0 3px 0 #022c22, 0 6px 14px rgba(0,0,0,0.65)',
-    iconWrap: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300',
-    borderAccent: 'hover:border-emerald-400/50',
-    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(16,185,129,0.28)]',
+    iconWrap: 'bg-[#02110C] border-emerald-400/20 text-emerald-200',
+    borderAccent: 'hover:border-emerald-300/45',
+    hoverShadow: 'hover:shadow-[0_22px_50px_-12px_rgba(0,0,0,0.85),0_10px_24px_-6px_rgba(16,185,129,0.18)]',
   },
   gold: {
-    topGlow: 'from-transparent via-[#D4AF37] to-transparent',
-    gradientText: 'from-[#FFF9DB] via-[#F5D76E] to-[#D4AF37]',
+    topGlow: 'from-transparent via-emerald-200/55 to-transparent',
+    gradientText: 'from-emerald-50 via-emerald-200 to-teal-300',
     extrudeShadow:
-      '0 1px 0 #b8921f, 0 2px 0 #8a6a10, 0 3px 0 #5c4508, 0 6px 14px rgba(0,0,0,0.65)',
-    iconWrap: 'bg-[#D4AF37]/15 border-[#D4AF37]/45 text-[#F5D76E]',
-    borderAccent: 'hover:border-[#D4AF37]/60',
-    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(212,175,55,0.28)]',
+      '0 1px 0 #065f46, 0 2px 0 #064e3b, 0 3px 0 #022c22, 0 6px 14px rgba(0,0,0,0.65)',
+    iconWrap: 'bg-[#02110C] border-emerald-400/20 text-emerald-200',
+    borderAccent: 'hover:border-emerald-300/45',
+    hoverShadow: 'hover:shadow-[0_22px_50px_-12px_rgba(0,0,0,0.85),0_10px_24px_-6px_rgba(16,185,129,0.18)]',
   },
   cyan: {
-    topGlow: 'from-transparent via-teal-300/90 to-transparent',
+    topGlow: 'from-transparent via-teal-300/60 to-transparent',
     gradientText: 'from-white via-teal-100 to-emerald-300',
     extrudeShadow:
       '0 1px 0 #0f766e, 0 2px 0 #115e59, 0 3px 0 #134e4a, 0 6px 14px rgba(0,0,0,0.65)',
-    iconWrap: 'bg-teal-500/15 border-teal-400/40 text-teal-200',
-    borderAccent: 'hover:border-teal-400/50',
-    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(45,212,191,0.26)]',
+    iconWrap: 'bg-[#02110C] border-emerald-400/20 text-teal-200',
+    borderAccent: 'hover:border-teal-300/45',
+    hoverShadow: 'hover:shadow-[0_22px_50px_-12px_rgba(0,0,0,0.85),0_10px_24px_-6px_rgba(45,212,191,0.18)]',
   },
   amber: {
-    topGlow: 'from-transparent via-amber-300/90 to-transparent',
-    gradientText: 'from-amber-100 via-amber-300 to-[#D4AF37]',
+    topGlow: 'from-transparent via-emerald-300/60 to-transparent',
+    gradientText: 'from-white via-emerald-100 to-teal-200',
     extrudeShadow:
-      '0 1px 0 #b45309, 0 2px 0 #92400e, 0 3px 0 #78350f, 0 6px 14px rgba(0,0,0,0.65)',
-    iconWrap: 'bg-amber-500/15 border-amber-400/40 text-amber-300',
-    borderAccent: 'hover:border-amber-400/50',
-    hoverShadow: 'hover:shadow-[0_16px_34px_-8px_rgba(0,0,0,0.72),0_0_24px_rgba(251,191,36,0.26)]',
+      '0 1px 0 #065f46, 0 2px 0 #064e3b, 0 3px 0 #022c22, 0 6px 14px rgba(0,0,0,0.65)',
+    iconWrap: 'bg-[#02110C] border-emerald-400/20 text-emerald-200',
+    borderAccent: 'hover:border-emerald-300/45',
+    hoverShadow: 'hover:shadow-[0_22px_50px_-12px_rgba(0,0,0,0.85),0_10px_24px_-6px_rgba(16,185,129,0.18)]',
   },
 };
 
@@ -119,7 +119,7 @@ export const Kpi3DCard: React.FC<Kpi3DCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, delay: index * 0.04, ease: [0.16, 1, 0.3, 1] }}
       onClick={onClick}
-      className={`cyber-kpi-card group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#082E22] via-[#052017] to-[#03140E] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md ${style.borderAccent} ${style.hoverShadow} hover:scale-102 hover:-translate-y-1 active:scale-95 active:duration-75 transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none touch-manipulation p-5 ${
+      className={`cyber-kpi-card group relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] ${style.borderAccent} ${style.hoverShadow} hover:-translate-y-1 active:scale-95 active:duration-75 transition-[transform,opacity,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none touch-manipulation p-5 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
@@ -314,7 +314,7 @@ export const Pie3DChart: React.FC<Pie3DChartProps> = ({ data, unitLabel = '' }) 
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.95 }}
             transition={{ duration: 0.18 }}
-            className="absolute top-0 right-1 z-20 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#093426] via-[#052017] to-[#03140E] border-t border-l border-amber-400/40 border-b-2 border-r border-black/65 shadow-[0_12px_26px_-5px_rgba(0,0,0,0.72),0_4px_10px_-2px_rgba(16,185,129,0.14)] pointer-events-none"
+            className="absolute top-0 right-1 z-20 px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] pointer-events-none"
           >
             <div className="flex items-center gap-2 text-xs font-bold text-white">
               <span
@@ -587,7 +587,7 @@ export const Line3DChart: React.FC<Line3DChartProps> = ({ data }) => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.16 }}
-            className="absolute top-1 left-2 z-20 px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#093426] via-[#052017] to-[#03140E] border-t border-l border-amber-400/40 border-b-2 border-r border-black/65 shadow-[0_12px_26px_-5px_rgba(0,0,0,0.72),0_4px_10px_-2px_rgba(16,185,129,0.14)] pointer-events-none text-xs"
+            className="absolute top-1 left-2 z-20 px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] pointer-events-none text-xs"
           >
             <div className="font-bold text-[#D4AF37] pb-1 mb-1 border-b border-emerald-500/20">
               {activePoint.tanggal}
@@ -616,8 +616,8 @@ export const Line3DChart: React.FC<Line3DChartProps> = ({ data }) => {
         )}
       </AnimatePresence>
 
-      <div className="w-full overflow-x-auto no-scrollbar">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto min-w-[320px] overflow-visible">
+      <div className="w-full max-w-full overflow-x-auto no-scrollbar">
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-full h-auto overflow-visible">
           <defs>
             {/* Glowing Translucent Area Gradients */}
             <linearGradient id={`${uid}-area-santri`} x1="0" y1="0" x2="0" y2="1">
@@ -1082,7 +1082,7 @@ export const Bar3DIsometricChart: React.FC<Bar3DIsometricChartProps> = ({ data }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.16 }}
-            className="absolute top-0 right-1 z-20 px-3 py-2 rounded-xl bg-gradient-to-br from-[#093426] via-[#052017] to-[#03140E] border-t border-l border-amber-400/40 border-b-2 border-r border-black/65 shadow-[0_12px_26px_-5px_rgba(0,0,0,0.72),0_4px_10px_-2px_rgba(16,185,129,0.14)] pointer-events-none text-xs"
+            className="absolute top-0 right-1 z-20 px-3 py-2 rounded-xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] pointer-events-none text-xs"
           >
             <div className="font-bold text-[#D4AF37] mb-1">{activeCategory.name}</div>
             <div className="flex items-center justify-between gap-3 text-[#D1FAE5] tabular-nums">

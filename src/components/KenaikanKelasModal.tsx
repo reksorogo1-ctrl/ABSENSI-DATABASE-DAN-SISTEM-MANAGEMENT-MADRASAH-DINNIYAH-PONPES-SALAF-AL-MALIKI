@@ -160,18 +160,18 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/85 md:backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl bg-[#041c12] border-2 border-[#d4af37]/60 shadow-[0_20px_70px_rgba(0,0,0,0.9)] text-white overflow-hidden my-auto">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/85 overflow-y-auto">
+      <div className="relative w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_24px_55px_rgba(0,0,0,0.85)] text-white overflow-hidden my-auto">
         
         {/* HEADER MODAL */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-5 border-b border-[#d4af37]/30 bg-gradient-to-r from-[#02130b] via-[#052618] to-[#02130b] gap-4 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-5 border-b border-emerald-400/20 bg-gradient-to-b from-[#072E21] to-[#031811] gap-4 shrink-0">
           <div className="flex items-center space-x-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#f5e298] via-[#d4af37] to-[#7a5410] flex items-center justify-center shadow-lg text-black shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center shadow-lg text-emerald-50 shrink-0">
               <GraduationCap className="w-6 h-6 stroke-[2.2]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black text-[#f5e298] text-gold-3d tracking-wide">
+                <h2 className="text-base sm:text-lg font-black text-white tracking-wide">
                   SISTEM KENAIKAN KELAS OTOMATIS
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#f5e298]">
@@ -492,7 +492,7 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setSelectedSantriForHistory(originalSantri)}
-                                  className="p-1.5 rounded-lg bg-[#0b3824] hover:bg-[#d4af37] text-[#d4af37] hover:text-black border border-[#d4af37]/40 transition"
+                                  className="p-1.5 rounded-lg bg-[#02110C] hover:bg-[#084230] text-emerald-200 hover:text-white border border-emerald-400/25 transition-colors duration-150"
                                   title="Lihat riwayat perjalanan kelas santri ini"
                                 >
                                   <History className="w-3.5 h-3.5" />
@@ -555,8 +555,8 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
 
       {/* MODAL KONFIRMASI AKHIR SEBELUM EKSEKUSI */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 md:backdrop-blur-md">
-          <div className="relative w-full max-w-lg rounded-3xl bg-[#041d13] border-2 border-[#d4af37] p-6 text-white shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90">
+          <div className="relative w-full max-w-lg rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 p-6 text-white shadow-[0_24px_55px_rgba(0,0,0,0.85)] space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center space-x-3 text-[#f5e298]">
               <div className="w-12 h-12 rounded-2xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-[#d4af37]">
                 <AlertTriangle className="w-7 h-7" />
@@ -620,8 +620,8 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
 
       {/* MODAL RIWAYAT PERJALANAN KELAS SANTRI INDIVIDUAL */}
       {selectedSantriForHistory && (
-        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90 md:backdrop-blur-md">
-          <div className="relative w-full max-w-xl rounded-3xl bg-[#041d13] border-2 border-[#d4af37] p-6 text-white shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90">
+          <div className="relative w-full max-w-xl rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 p-6 text-white shadow-[0_24px_55px_rgba(0,0,0,0.85)] space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-14 rounded-xl overflow-hidden bg-black border border-[#d4af37] shrink-0">
@@ -656,11 +656,11 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
               </span>
 
               {/* TIMELINE RIWAYAT: TAHUN AJARAN → KELAS → STATUS SANTRI */}
-              <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#d4af37]/40">
+              <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-emerald-400/35">
                 {getOrCreateSantriHistory(selectedSantriForHistory, currentAcademicYear).map((item, idx) => (
                   <div key={idx} className="relative group">
                     {/* Bullet icon */}
-                    <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-[#d4af37] border-2 border-black shadow" />
+                    <div className="absolute -left-6 top-1 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#02110C] shadow" />
                     
                     <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/25 space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -703,7 +703,7 @@ export const KenaikanKelasModal: React.FC<KenaikanKelasModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedSantriForHistory(null)}
-                className="px-4 py-1.5 rounded-xl bg-[#0a301f] border border-[#d4af37]/40 text-xs font-bold text-white hover:bg-[#d4af37] hover:text-black transition"
+                className="px-4 py-1.5 rounded-xl bg-[#02110C] border border-emerald-400/25 text-xs font-bold text-emerald-200 hover:bg-[#06281D] hover:text-white transition-colors duration-150"
               >
                 Tutup Riwayat
               </button>

@@ -132,21 +132,21 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[10003] flex items-center justify-center p-3 sm:p-5 bg-black/85 md:backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-gradient-to-b from-[#062417] via-[#041a10] to-[#020d08] border-2 border-[#d4af37]/60 shadow-[0_20px_60px_rgba(0,0,0,0.9)] text-white overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[10003] flex items-center justify-center p-3 sm:p-5 bg-black/85 overflow-y-auto">
+      <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_24px_55px_rgba(0,0,0,0.85)] text-white overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* MODAL HEADER */}
-        <div className="relative px-6 py-4 bg-gradient-to-r from-[#0b3320] via-[#062417] to-[#0b3320] border-b border-[#d4af37]/30 flex items-center justify-between">
+        <div className="relative px-6 py-4 bg-gradient-to-b from-[#072E21] to-[#031811] border-b border-emerald-400/20 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#f5e298] via-[#d4af37] to-[#7a5410] flex items-center justify-center text-black shadow-lg">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shadow-lg">
               <Award className="w-5 h-5 stroke-[2.4]" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black text-[#f5e298] text-gold-3d tracking-wide">
+              <h3 className="text-base sm:text-lg font-black text-white tracking-wide">
                 Input / Edit Nilai Ujian Santri
               </h3>
               <p className="text-xs text-emerald-300 font-mono">
-                {santri.nama} • NIS: <span className="font-bold text-[#d4af37]">{santri.id}</span> ({santri.kelas})
+                {santri.nama} • NIS: <span className="font-bold text-emerald-200">{santri.id}</span> ({santri.kelas})
               </p>
             </div>
           </div>
@@ -154,7 +154,7 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-black/50 border border-white/20 text-zinc-400 hover:text-white flex items-center justify-center hover:bg-red-950 hover:border-red-500/50 transition cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-[#02110C] border border-emerald-400/20 text-emerald-200 hover:text-white flex items-center justify-center hover:bg-rose-950 hover:border-rose-500/50 transition-colors duration-150 cursor-pointer"
             title="Tutup Form"
           >
             <X className="w-4 h-4" />
@@ -162,14 +162,14 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
         </div>
 
         {/* TAB SWITCHER DI DALAM MODAL */}
-        <div className="flex border-b border-[#d4af37]/25 bg-[#03150c] p-2 gap-2">
+        <div className="flex border-b border-emerald-400/20 bg-[#02110C] p-2 gap-2">
           <button
             type="button"
             onClick={() => setActiveTabType('muhafadzoh')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-colors duration-150 flex items-center justify-center gap-1.5 ${
               activeTabType === 'muhafadzoh' || activeTabType === 'all'
-                ? 'bg-[#d4af37] text-black shadow'
-                : 'text-zinc-400 hover:text-white bg-black/40'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+                : 'text-emerald-200/80 hover:text-white bg-[#031811]'
             }`}
           >
             <Award className="w-3.5 h-3.5" />
@@ -179,10 +179,10 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
           <button
             type="button"
             onClick={() => setActiveTabType('baca')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-colors duration-150 flex items-center justify-center gap-1.5 ${
               activeTabType === 'baca'
-                ? 'bg-blue-500 text-white shadow'
-                : 'text-zinc-400 hover:text-white bg-black/40'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+                : 'text-emerald-200/80 hover:text-white bg-[#031811]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -192,10 +192,10 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
           <button
             type="button"
             onClick={() => setActiveTabType('koreksian')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-colors duration-150 flex items-center justify-center gap-1.5 ${
               activeTabType === 'koreksian'
-                ? 'bg-amber-600 text-white shadow'
-                : 'text-zinc-400 hover:text-white bg-black/40'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+                : 'text-emerald-200/80 hover:text-white bg-[#031811]'
             }`}
           >
             <CheckSquare className="w-3.5 h-3.5" />

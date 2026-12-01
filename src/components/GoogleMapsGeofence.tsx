@@ -177,7 +177,7 @@ export const GoogleMapsGeofence: React.FC<GoogleMapsGeofenceProps> = ({
         <div className="flex items-center gap-2">
           <Shield className="w-4 h-4 text-[#d4af37]" />
           <span className="font-bold text-white truncate max-w-[220px] sm:max-w-xs">{zoneName}</span>
-          <span className="px-2 py-0.5 rounded-md bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#f3e5ab] font-mono text-[10px] font-extrabold">
+          <span className="px-2 py-0.5 rounded-md bg-[#02110C] border border-emerald-400/25 text-emerald-200 font-mono text-[10px] font-extrabold">
             Radius: {radiusMeters}m
           </span>
         </div>
@@ -187,7 +187,7 @@ export const GoogleMapsGeofence: React.FC<GoogleMapsGeofenceProps> = ({
           <button
             type="button"
             onClick={() => setMapType(m => (m === 'roadmap' ? 'hybrid' : 'roadmap'))}
-            className="px-2 py-1 bg-[#093d25] hover:bg-[#0c4e30] text-emerald-200 border border-emerald-500/40 rounded-lg text-[10px] font-bold flex items-center gap-1 transition"
+            className="px-2 py-1 bg-[#02110C] hover:bg-[#06281D] text-emerald-200 border border-emerald-400/25 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors duration-150"
             title="Ganti Tampilan Peta Satelit / Peta Jalan"
           >
             <Layers className="w-3 h-3" />
@@ -199,7 +199,7 @@ export const GoogleMapsGeofence: React.FC<GoogleMapsGeofenceProps> = ({
               type="button"
               onClick={handleGetCurrentLocation}
               disabled={isLocating}
-              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-black font-extrabold rounded-lg text-[10px] flex items-center gap-1 transition shadow disabled:opacity-50"
+              className="btn-3d-gold px-2.5 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1 disabled:opacity-50"
               title="Gunakan Titik Koordinat GPS Saat Ini Sebagai Pusat Zona"
             >
               <Crosshair className={`w-3 h-3 ${isLocating ? 'animate-spin' : ''}`} />

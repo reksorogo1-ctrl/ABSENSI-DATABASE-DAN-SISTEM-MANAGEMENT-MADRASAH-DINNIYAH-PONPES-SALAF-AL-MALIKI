@@ -472,7 +472,7 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="w-full max-w-full overflow-x-auto">
                   <table className="w-full text-xs text-left min-w-[920px]">
                     <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/20">
                       <tr>
@@ -542,7 +542,7 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
                                 type="button"
                                 disabled={isPrintingBusy}
                                 onClick={() => handlePrintSuratTakziran(row)}
-                                className="px-3 py-1.5 rounded-lg bg-[#d4af37] hover:bg-[#e5c14b] text-black text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
+                                className="btn-3d-gold px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                               >
                                 <Printer className="w-3.5 h-3.5" />
                                 <span>
@@ -608,7 +608,7 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
                     {rows.length} Santri Terlambat
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full max-w-full overflow-x-auto">
                   <table className="w-full text-xs text-left min-w-[900px]">
                     <thead className="bg-[#210909] text-red-200 border-b border-red-500/20">
                       <tr>
@@ -685,18 +685,18 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
 
       {/* MODAL PREVIEW & CETAK SURAT TAKZIRAN */}
       {printPreviewRecord && (
-        <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-zinc-900 border border-[#d4af37]/50 rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-6">
-            <div className="flex items-center justify-between px-5 py-3.5 bg-[#041d11] border-b border-[#d4af37]/30">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#f5e298]">
-                <Printer className="w-4 h-4 text-[#d4af37]" />
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-2xl max-w-3xl w-full shadow-[0_24px_55px_rgba(0,0,0,0.85)] overflow-hidden my-6">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-b from-[#072E21] to-[#031811] border-b border-emerald-400/20">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-100">
+                <Printer className="w-4 h-4 text-emerald-300" />
                 <span>Pratinjau & Cetak Surat Takziran Ujian ({printPreviewRecord.nomorSurat})</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={triggerDocumentPrint}
-                  className="px-4 py-1.5 rounded-lg bg-[#d4af37] hover:bg-[#e7c44b] text-black text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                  className="btn-3d-gold px-4 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Cetak / Print Sekarang</span>

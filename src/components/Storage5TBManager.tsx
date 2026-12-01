@@ -205,14 +205,12 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
   return (
     <div className="space-y-6">
       {/* HEADER BANNER 5 TB ARCHITECTURE */}
-      <div className="p-6 rounded-3xl bg-gradient-to-r from-[#041d11] via-[#052c1b] to-[#03190e] border-2 border-[#d4af37]/45 shadow-2xl relative overflow-hidden">
-        <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-[#d4af37]/10 rounded-full blur-3xl pointer-events-none" />
-        
+      <div className="p-6 rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] relative overflow-hidden">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#d4af37] to-[#f5e298] text-black flex items-center justify-center font-black shadow-lg">
-                <HardDrive className="w-5 h-5 text-black" />
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 text-emerald-50 flex items-center justify-center font-black shadow-lg">
+                <HardDrive className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -296,7 +294,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
           <div className="space-y-1">
             <div className="w-full h-2.5 rounded-full bg-black/60 overflow-hidden p-0.5 border border-[#d4af37]/30">
               <div 
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-[#d4af37] transition-transform duration-150 shadow-sm"
+                className="h-full rounded-full bg-gradient-to-r from-[#084230] to-emerald-400 transition-transform duration-150 shadow-sm"
                 style={{ width: `${Math.min(100, Math.max(2, usedPercentage))}%` }}
               />
             </div>
@@ -502,7 +500,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
             </div>
             <div className="w-full h-3 rounded-full bg-zinc-800 overflow-hidden">
               <div 
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-[#d4af37] transition-transform duration-150"
+                className="h-full rounded-full bg-gradient-to-r from-[#084230] to-emerald-400 transition-transform duration-150"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -564,7 +562,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
             ))}
           </div>
 
-          <div className="relative min-w-[240px]">
+          <div className="relative w-full sm:w-auto sm:min-w-[240px]">
             <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -580,7 +578,7 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
         </div>
 
         {/* OBJECT TABLE WITH LAZY PAGINATION */}
-        <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25">
+        <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
           <table className="w-full text-xs text-left">
             <thead className="bg-[#03170d] text-[#d4af37] border-b border-[#d4af37]/30">
               <tr>
@@ -755,8 +753,8 @@ export const Storage5TBManager: React.FC<Storage5TBManagerProps> = ({
 
       {/* PREVIEW MODAL */}
       {previewItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#041a10] border-2 border-[#d4af37] rounded-3xl p-5 sm:p-6 max-w-2xl w-full flex flex-col space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 animate-fadeIn">
+          <div className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-3xl p-5 sm:p-6 max-w-2xl w-full flex flex-col space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between border-b border-[#d4af37]/20 pb-3">
               <div className="flex items-center gap-2 truncate">
                 <Eye className="w-4 h-4 text-[#d4af37]" />

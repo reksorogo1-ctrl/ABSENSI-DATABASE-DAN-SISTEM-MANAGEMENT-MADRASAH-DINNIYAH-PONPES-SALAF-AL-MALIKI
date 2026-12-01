@@ -159,21 +159,21 @@ export const EditSantriModal: React.FC<EditSantriModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[10002] flex items-center justify-center p-3 sm:p-5 bg-black/85 md:backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-gradient-to-b from-[#062417] via-[#041a10] to-[#020d08] border-2 border-[#d4af37]/60 shadow-[0_20px_60px_rgba(0,0,0,0.9)] text-white overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[10002] flex items-center justify-center p-3 sm:p-5 bg-black/85 overflow-y-auto">
+      <div className="relative w-full max-w-2xl my-auto rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_24px_55px_rgba(0,0,0,0.85)] text-white overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* MODAL HEADER */}
-        <div className="relative px-6 py-4 bg-gradient-to-r from-[#0b3320] via-[#062417] to-[#0b3320] border-b border-[#d4af37]/30 flex items-center justify-between">
+        <div className="relative px-6 py-4 bg-gradient-to-b from-[#072E21] to-[#031811] border-b border-emerald-400/20 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#f5e298] via-[#d4af37] to-[#7a5410] flex items-center justify-center text-black shadow-lg">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shadow-lg">
               <User className="w-5 h-5 stroke-[2.4]" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black text-[#f5e298] text-gold-3d tracking-wide">
+              <h3 className="text-base sm:text-lg font-black text-white tracking-wide">
                 Edit & Pengaturan Data Santri
               </h3>
               <p className="text-xs text-emerald-300/90 font-mono">
-                NIS Awal: <span className="font-bold text-[#d4af37]">{originalId}</span> • {santri.nama}
+                NIS Awal: <span className="font-bold text-emerald-200">{originalId}</span> • {santri.nama}
               </p>
             </div>
           </div>
@@ -280,7 +280,7 @@ export const EditSantriModal: React.FC<EditSantriModalProps> = ({
                     <button
                       type="button"
                       onClick={handleApplyCustomUrl}
-                      className="px-3 py-1.5 rounded-xl bg-[#d4af37] text-black font-bold text-xs hover:bg-[#f5e298] transition cursor-pointer"
+                      className="btn-3d-gold px-3 py-1.5 rounded-xl font-semibold text-xs cursor-pointer"
                     >
                       Terapkan
                     </button>

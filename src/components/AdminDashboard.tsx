@@ -3201,16 +3201,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div 
-      className="min-h-[100dvh] h-auto overflow-y-auto overflow-x-hidden md:overflow-x-clip bg-[#041A13] bg-cyber-emerald-grid bg-cover bg-center text-[#D1FAE5] flex flex-col w-full max-w-full"
-      style={settings.background_url ? { backgroundImage: `linear-gradient(rgba(4, 26, 19, 0.92), rgba(4, 26, 19, 0.96)), url(${settings.background_url})` } : undefined}
+      className="relative min-h-[100dvh] h-auto overflow-x-hidden bg-[#042218] text-[#D1FAE5] flex flex-col w-full max-w-full box-border"
+      style={settings.background_url ? { backgroundImage: `linear-gradient(rgba(4, 34, 24, 0.92), rgba(4, 34, 24, 0.96)), url(${settings.background_url})` } : undefined}
     >
+      {/* STATIS RADIAL GLOW + TEKSTUR MIKRO-GRID HALUS (60 FPS TANPA DELAY SCROLL) */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(16,185,129,0.14),transparent_65%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.04]"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(110, 231, 183, 0.85) 1px, transparent 1px), linear-gradient(to right, rgba(16, 185, 129, 0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(16, 185, 129, 0.35) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+      </div>
+
+      {/* KONTENER UTAMA SEBELAH KANAN KAPSUL NAVBAR (Mobile: w-full px-3, Tablet/PC: sisa lebar presisi calc(100%-74px)) */}
+      <div className="relative z-10 flex-1 flex flex-col w-full max-w-full ml-0 px-3 md:ml-[74px] md:w-[calc(100%-74px)] md:max-w-[calc(100vw-74px)] md:px-5 box-border min-w-0">
       {/* CARD HEADER MELENGKUNG BESAR & GAGAH (bersebelahan dengan Kapsul Rail di desktop) */}
-      <header className="sticky top-3 sm:top-4 z-30 shrink-0 mx-3 mt-3 sm:mx-5 sm:mt-4 md:ml-[6.5rem] md:mr-5 px-5 py-4 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-r from-[#06241B] via-[#041A13] to-[#06241B] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 shadow-md flex items-center justify-between gap-3 max-w-full">
+      <header className="sticky top-3 sm:top-4 z-30 shrink-0 w-full max-w-full box-border mt-3 sm:mt-4 px-4 py-3.5 sm:px-7 sm:py-5 rounded-3xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <img
             src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
             alt="Logo Pondok Pesantren Salaf Al Maliki"
-            className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-contain shrink-0 border-2 border-amber-400/50 p-1 bg-emerald-950"
+            className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-contain shrink-0 border-2 border-emerald-300/45 p-1 bg-[#02110C]"
           />
           <div className="min-w-0 flex-1">
             <h1 className="!text-xs sm:!text-sm md:!text-base font-bold leading-snug text-white uppercase tracking-wide font-serif whitespace-normal line-clamp-2">
@@ -3229,8 +3243,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div
             className={`inline-flex min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 rounded-full border text-[10px] sm:text-[11px] font-bold items-center gap-1.5 select-none whitespace-nowrap ${
               isCloudOnline
-                ? 'bg-emerald-950/90 border-emerald-400/30 text-emerald-200'
-                : 'bg-amber-950/90 border-amber-500/40 text-amber-200'
+                ? 'bg-[#02110C] border-emerald-400/25 text-emerald-200'
+                : 'bg-[#02110C] border-amber-400/35 text-amber-200'
             }`}
             title={isCloudOnline ? 'Cloud Sync Supabase Aktif & Terhubung' : 'Mode Offline (Menunggu Jaringan)'}
           >
@@ -3246,29 +3260,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             type="button"
             onClick={() => setShowResetConfirmModal(true)}
-            className="hidden sm:inline-flex min-h-[36px] px-3 py-1 rounded-full bg-red-950/90 border border-red-500/50 text-red-200 md:hover:text-white md:hover:bg-red-900 font-bold text-[11px] items-center gap-1.5 select-none touch-manipulation active:scale-95 transition-transform duration-75 shadow-sm whitespace-nowrap"
+            className="hidden sm:inline-flex min-h-[36px] px-3 py-1 rounded-full bg-gradient-to-b from-rose-900/80 to-rose-950 border-t border-rose-400/30 border-x border-rose-500/20 border-b-[3px] border-[#1a0208] text-rose-100 md:hover:text-white md:hover:brightness-110 font-semibold text-[11px] items-center gap-1.5 select-none touch-manipulation active:translate-y-[2px] active:border-b transition-[transform,colors] duration-150 shadow-[0_6px_15px_rgba(0,0,0,0.5)] whitespace-nowrap"
             title="Reset seluruh rekapan dan kembalikan angka ke nol (0)"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <RotateCcw className="w-3.5 h-3.5 text-rose-200 shrink-0" />
             <span className="hidden lg:inline">Reset (0)</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('pengaturan')}
-            className="min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border border-amber-700/60 text-black font-extrabold text-[11px] flex items-center gap-1.5 select-none touch-manipulation active:scale-95 transition-transform duration-75 shadow-sm whitespace-nowrap"
+            className="min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 font-semibold text-[11px] flex items-center gap-1.5 select-none touch-manipulation active:translate-y-[2px] active:border-b transition-[transform,colors] duration-150 shadow-[0_6px_15px_rgba(0,0,0,0.5)] whitespace-nowrap"
             title="Buka Option Panel"
           >
-            <Sliders className="w-3.5 h-3.5 shrink-0" />
+            <Sliders className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
             <span className="hidden sm:inline">Option Panel</span>
           </button>
         </div>
       </header>
 
       {/* ICON RAIL SIDEBAR RAMPING FULL-HEIGHT (PC, Laptop & Tablet: w-[56px] rounded-full -> hover:w-60 rounded-[2rem], overflow-visible) */}
-      <aside className="hidden md:flex fixed top-2 bottom-2 left-2 z-40 w-[56px] hover:w-60 focus-within:w-60 group group-hover:w-60 rounded-full hover:rounded-[2rem] focus-within:rounded-[2rem] transition-[width,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-visible bg-gradient-to-b from-[#072B20] to-[#03150F] border border-emerald-400/25 shadow-lg flex-col justify-between items-center">
-        {/* PUNCAK ATAS: LOGO PONDOK LINGKARAN AKSEN EMAS */}
+      <aside className="hidden md:flex fixed top-2 bottom-2 left-2 z-40 w-[56px] hover:w-60 focus-within:w-60 group group-hover:w-60 rounded-full hover:rounded-[2rem] focus-within:rounded-[2rem] transition-[width,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-visible bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] flex-col justify-between items-center">
+        {/* PUNCAK ATAS: LOGO PONDOK LINGKARAN */}
         <div className="pt-2.5 shrink-0 w-full px-[9px] group-hover:px-3 group-focus-within:px-3 flex items-center">
-          <div className="w-9 h-9 rounded-full mx-auto group-hover:mx-0 group-focus-within:mx-0 shrink-0 bg-gradient-to-br from-amber-400/35 via-amber-500/20 to-emerald-950 border border-amber-400/75 p-0.5 shadow-[0_0_12px_rgba(251,191,36,0.35)] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-full mx-auto group-hover:mx-0 group-focus-within:mx-0 shrink-0 bg-[#02110C] border border-emerald-300/40 p-0.5 shadow-[0_4px_12px_rgba(0,0,0,0.5)] flex items-center justify-center">
             <img
               src={resolveLogos(settings).pondok || resolveLogos(settings).madrasah}
               alt="Logo Madrasah Diniyah Al Maliki"
@@ -3279,7 +3293,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <p className="text-xs font-extrabold text-white tracking-wide font-serif leading-tight">
               Madrasah Al Maliki
             </p>
-            <p className="text-[10px] text-amber-300 font-semibold leading-tight mt-0.5">
+            <p className="text-[10px] text-emerald-300 font-semibold leading-tight mt-0.5">
               Panel Admin Pusat
             </p>
           </div>
@@ -3299,21 +3313,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onClick={() => setActiveTab(tab.id)}
                 className={`group/item relative w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap select-none touch-manipulation transition-colors duration-150 ${
                   isActive
-                    ? 'group-hover:bg-emerald-900/45 text-white font-bold'
-                    : 'text-emerald-200/85 md:hover:bg-emerald-500/15 md:hover:text-white font-semibold'
+                    ? 'group-hover:bg-[#106B4E]/35 text-emerald-50 font-semibold'
+                    : 'text-emerald-200/85 md:hover:bg-[#06281D] md:hover:text-white font-semibold'
                 }`}
               >
                 {isActive && (
                   <span
-                    className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.75)] group-hover:hidden"
+                    className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.75)] group-hover:hidden"
                     aria-hidden="true"
                   />
                 )}
                 <span
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-[transform,colors] duration-150 ${
                     isActive
-                      ? 'bg-amber-300 text-[#03150F] shadow-[0_0_14px_rgba(251,191,36,0.65)]'
-                      : 'bg-emerald-950/60 border border-emerald-400/15 text-emerald-300 md:group-hover/item:border-emerald-400/40 md:group-hover/item:text-white'
+                      ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-2 border-[#02120D] shadow-[0_4px_12px_rgba(0,0,0,0.5)]'
+                      : 'bg-[#02110C] border border-emerald-400/20 text-emerald-200 md:group-hover/item:border-emerald-300/40 md:group-hover/item:text-white'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -3321,7 +3335,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="hidden group-hover:flex group-focus-within:flex flex-1 items-center justify-between gap-2 pl-2.5 pr-1 min-w-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
                   <span className="text-xs truncate whitespace-nowrap">{tab.label}</span>
                   {tab.badge && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#0b422a] border border-amber-400/40 text-amber-300 font-mono shrink-0">
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#02110C] border border-emerald-400/30 text-emerald-200 font-mono shrink-0">
                       {tab.badge}
                     </span>
                   )}
@@ -3340,26 +3354,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onClick={() => setActiveTab('pengaturan')}
             className={`relative w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap select-none touch-manipulation transition-colors duration-150 ${
               activeTab === 'pengaturan' && activeControlSection !== 'visual_branding'
-                ? 'group-hover:bg-emerald-900/45 text-white font-bold'
-                : 'text-[#f3e5ab] md:hover:bg-emerald-500/15 md:hover:text-white font-semibold'
+                ? 'group-hover:bg-[#106B4E]/35 text-emerald-50 font-semibold'
+                : 'text-emerald-200 md:hover:bg-[#06281D] md:hover:text-white font-semibold'
             }`}
           >
             {activeTab === 'pengaturan' && activeControlSection !== 'visual_branding' && (
               <span
-                className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.75)] group-hover:hidden"
+                className="absolute right-0 translate-x-[5px] top-1/2 -translate-y-1/2 w-1.5 h-2.5 rounded-r-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.75)] group-hover:hidden"
                 aria-hidden="true"
               />
             )}
             <span
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
+              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-[transform,colors] duration-150 ${
                 activeTab === 'pengaturan' && activeControlSection !== 'visual_branding'
-                  ? 'bg-amber-300 text-[#03150F] shadow-[0_0_14px_rgba(251,191,36,0.65)]'
-                  : 'bg-emerald-950/80 border border-amber-400/35 text-amber-300'
+                  ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-2 border-[#02120D] shadow-[0_4px_12px_rgba(0,0,0,0.5)]'
+                  : 'bg-[#02110C] border border-emerald-400/20 text-emerald-200'
               }`}
             >
               <Sliders className="w-4 h-4 shrink-0" />
             </span>
-            <span className="hidden group-hover:inline group-focus-within:inline text-xs font-bold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
+            <span className="hidden group-hover:inline group-focus-within:inline text-xs font-semibold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
               Option Panel
             </span>
           </button>
@@ -3369,20 +3383,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             title="Keluar Admin"
             aria-label="Keluar Admin"
             onClick={onLogout}
-            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-red-200 md:hover:bg-red-900/50 md:hover:text-white select-none touch-manipulation active:scale-95 transition-colors duration-150"
+            className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-rose-200 md:hover:bg-rose-950/60 md:hover:text-white select-none touch-manipulation active:scale-95 transition-colors duration-150"
           >
-            <span className="w-8 h-8 rounded-full bg-red-950/80 border border-red-500/45 flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-gradient-to-b from-rose-900/80 to-rose-950 border-t border-rose-400/30 border-x border-rose-500/20 border-b-2 border-[#1a0208] flex items-center justify-center shrink-0">
               <LogOut className="w-4 h-4 shrink-0" />
             </span>
-            <span className="hidden group-hover:inline group-focus-within:inline text-xs font-bold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
+            <span className="hidden group-hover:inline group-focus-within:inline text-xs font-semibold pl-2.5 pr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap">
               Keluar
             </span>
           </button>
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA (md:ml-[6.25rem] memberi ruang kapsul 72px+margin, pb-28 di HP agar bebas dari Bottom Tab Bar) */}
-      <main className="flex-1 min-w-0 w-full max-w-full pl-3.5 pr-3.5 md:pl-6 md:pr-6 md:ml-[6.25rem] py-4 sm:py-5 md:py-6 pb-28 md:pb-6 space-y-6 touch-pan-y md:touch-auto">
+      {/* MAIN CONTENT AREA (w-full max-w-full box-border di dalam wadah sisa ruang kanan kapsul, pb-28 di HP agar bebas dari Bottom Tab Bar) */}
+      <main className="flex-1 min-w-0 w-full max-w-full box-border py-4 sm:py-5 md:py-6 pb-28 md:pb-6 space-y-6 touch-pan-y md:touch-auto">
         {/* BANNER NOTIFIKASI PRESENSI REAL-TIME DARI PENGURUS */}
         {realtimeAlert && (
           <div className="card-3d-glass rounded-2xl p-4 border-2 border-emerald-400 bg-gradient-to-r from-emerald-950/95 via-[#062417] to-emerald-950/95 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -3449,7 +3463,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-black/80 via-black/40 to-transparent flex items-end p-4">
-                    <span className="px-3 py-1 rounded-full bg-[#d4af37] text-black font-black text-[10px] tracking-wider uppercase shadow-lg border border-[#f5e298]">
+                    <span className="px-3 py-1 rounded-full bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold text-[10px] tracking-wider uppercase shadow-[0_6px_15px_rgba(0,0,0,0.5)] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-2 border-[#02120D]">
                       Layar Berita Terkini
                     </span>
                   </div>
@@ -3568,7 +3582,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               ].map((chip) => (
                 <div
                   key={chip.label}
-                  className="bg-gradient-to-br from-[#082E22] via-[#052017] to-[#03140E] border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 rounded-2xl p-3 text-center shadow-md hover:scale-102 hover:-translate-y-1 hover:border-emerald-300/45 hover:shadow-[0_14px_28px_-6px_rgba(0,0,0,0.68),0_0_18px_rgba(16,185,129,0.24)] active:scale-95 active:duration-75 transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none touch-manipulation"
+                  className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-2xl p-3 text-center shadow-[0_12px_25px_-8px_rgba(0,0,0,0.75),0_4px_12px_-4px_rgba(16,185,129,0.1)] hover:border-emerald-300/50 transition-colors duration-150 select-none touch-manipulation"
                 >
                   <div className="text-[10px] font-bold text-[#D1FAE5] tracking-wider">{chip.label}</div>
                   <div className={`text-xl font-extrabold mt-0.5 font-mono tabular-nums ${chip.color}`}>
@@ -3739,17 +3753,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* ========================================================================= */}
             {/* 1. PANEL PERSETUJUAN PERIZINAN TIDAK MENGAJAR USTADZ (REAL-TIME)          */}
             {/* ========================================================================= */}
-            <div className="card-3d rounded-3xl p-6 border-2 border-amber-500/50 bg-gradient-to-r from-[#170e04] via-[#241706] to-[#170e04] shadow-2xl space-y-4">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-amber-500/30">
+            <div className="card-3d rounded-3xl p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-emerald-400/20">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/60 flex items-center justify-center text-amber-300 shadow shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shadow shrink-0">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm sm:text-base font-extrabold text-white text-gold-3d flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-extrabold text-white flex flex-wrap items-center gap-2">
                       <span>Persetujuan Izin Tidak Mengajar Ustadz / Ustadzah</span>
                       {allGuruIzinList.filter(i => i.status === 'Menunggu').length > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500 text-black font-mono font-black text-[10px] animate-pulse">
+                        <span className="px-2 py-0.5 rounded-full bg-[#02110C] border border-amber-400/40 text-amber-200 font-mono font-bold text-[10px]">
                           {allGuruIzinList.filter(i => i.status === 'Menunggu').length} Menunggu Persetujuan
                         </span>
                       )}
@@ -3757,7 +3771,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {allGuruIzinList.filter(i => i.status === 'Disetujui').length} Disetujui
                       </span>
                     </h3>
-                    <p className="text-xs text-amber-200/90 mt-0.5">
+                    <p className="text-xs text-emerald-200/85 mt-0.5">
                       Data izin terhubung langsung secara real-time dengan presensi para guru. Ketika Admin menyetujui, kehadiran langsung menjadi <b>IZIN</b> dan tercantum nama <b>Ustadz Penggantinya</b>.
                     </p>
                   </div>
@@ -3780,13 +3794,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       });
                       setShowAddIzinModal(true);
                     }}
-                    className="btn-3d-gold px-3.5 py-1.5 text-black font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow"
+                    className="btn-3d-gold px-3.5 py-1.5 text-xs rounded-xl flex items-center gap-1.5"
                     title="Tambah / Catat Permohonan Izin Guru Baru"
                   >
-                    <Plus className="w-3.5 h-3.5 text-black" />
+                    <Plus className="w-3.5 h-3.5" />
                     <span>+ Catat Izin Ustadz</span>
                   </button>
-                  <span className="text-xs text-amber-300 font-mono px-2 py-1 rounded-lg bg-[#070502] border border-amber-500/40">
+                  <span className="text-xs text-emerald-300 font-mono px-2 py-1 rounded-lg bg-[#02110C] border border-emerald-400/25">
                     Total: {allGuruIzinList.length}
                   </span>
                 </div>
@@ -3794,16 +3808,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Filter Status & Pencarian Izin Guru */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-1.5 bg-[#070502]/90 border border-amber-500/40 rounded-xl p-1 shrink-0">
+                <div className="flex items-center gap-1.5 bg-[#02110C] border border-emerald-400/20 rounded-xl p-1 shrink-0">
                   {['SEMUA', 'Menunggu', 'Disetujui', 'Ditolak'].map(st => (
                     <button
                       key={st}
                       type="button"
                       onClick={() => setFilterIzinStatus(st)}
-                      className={`px-3 py-1 rounded-lg font-bold transition text-xs ${
+                      className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
                         filterIzinStatus === st
-                          ? 'bg-amber-400 text-black shadow'
-                          : 'text-amber-200 hover:text-white'
+                          ? 'btn-pill-gold-3d'
+                          : 'text-emerald-200 hover:text-white font-semibold'
                       }`}
                     >
                       {st}
@@ -3829,7 +3843,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Tabel Permohonan Izin yang Masuk */}
-              <div className="overflow-x-auto rounded-2xl border border-amber-500/30 bg-[#070502]/80">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-amber-500/30 bg-[#070502]/80">
                 <table className="w-full text-xs text-left min-w-[780px]">
                   <thead className="bg-[#1a1207] text-amber-300 border-b border-amber-500/30">
                     <tr>
@@ -4021,11 +4035,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL INPUT PERMOHONAN IZIN TIDAK MENGAJAR USTADZ (ADMIN DIRECT) */}
             {showAddIzinModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-                <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-xl w-full border-2 border-amber-500 bg-gradient-to-b from-[#1c1206] to-[#0c0702] space-y-4 shadow-2xl">
-                  <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4">
+                <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-xl w-full space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-amber-300 shadow">
+                      <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shadow">
                         <FileText className="w-5 h-5" />
                       </div>
                       <div>
@@ -4286,19 +4300,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </button>
 
                   {/* Tab Switcher */}
-                  <div className="flex bg-[#042013] border border-[#d4af37]/40 rounded-xl p-1">
+                  <div className="flex bg-[#02110C] border border-emerald-400/25 rounded-xl p-1 gap-1">
                     <button
                       onClick={() => setDashboardRekapTab('santri')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                        dashboardRekapTab === 'santri' ? 'bg-[#d4af37] text-black shadow' : 'text-emerald-200 hover:text-white'
+                      className={`px-3 py-1.5 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                        dashboardRekapTab === 'santri' ? 'btn-pill-gold-3d' : 'text-emerald-200 hover:text-white font-semibold'
                       }`}
                     >
                       Rekapan Santri
                     </button>
                     <button
                       onClick={() => setDashboardRekapTab('guru')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                        dashboardRekapTab === 'guru' ? 'bg-[#d4af37] text-black shadow' : 'text-emerald-200 hover:text-white'
+                      className={`px-3 py-1.5 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                        dashboardRekapTab === 'guru' ? 'btn-pill-gold-3d' : 'text-emerald-200 hover:text-white font-semibold'
                       }`}
                     >
                       Rekapan Ustadz/Guru
@@ -4421,9 +4435,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setManageMonthLogsTab(dashboardRekapTab);
                         setShowManageMonthLogsModal(true);
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/50 text-[#f3e5ab] hover:bg-amber-400/30 text-xs font-bold transition flex items-center gap-1.5 self-end sm:self-center"
+                      className="btn-pill-dark-3d px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 self-end sm:self-center"
                     >
-                      <Clock className="w-3.5 h-3.5 text-[#d4af37]" />
+                      <Clock className="w-3.5 h-3.5 text-emerald-300" />
                       <span>Kelola & Edit Log Presensi ({totalMonthEntries})</span>
                     </button>
                   </div>
@@ -4432,7 +4446,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Tampilan Tabel Rekap Santri */}
               {dashboardRekapTab === 'santri' && (
-                <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/25">
+                <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/25">
                   <table className="w-full text-xs text-left min-w-[820px]">
                     <thead className="bg-[#042013] text-[#d4af37]">
                       <tr>
@@ -4484,7 +4498,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 sakit: s.sakit,
                                 alpha: s.alpha
                               })}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 mx-auto transition shadow hover:scale-105"
+                              className="btn-pill-dark-3d px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-center gap-1.5 mx-auto"
                               title={`Atur / Revisi Rekap Kehadiran ${s.nama}`}
                             >
                               <Settings className="w-3.5 h-3.5" />
@@ -4500,7 +4514,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Tampilan Tabel Rekap Guru */}
               {dashboardRekapTab === 'guru' && (
-                <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/25">
+                <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/25">
                   <table className="w-full text-xs text-left min-w-[840px]">
                     <thead className="bg-[#042013] text-[#d4af37]">
                       <tr>
@@ -4559,7 +4573,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 sakitTelat: g.telat,
                                 alpha: g.alpha
                               })}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 mx-auto transition shadow hover:scale-105"
+                              className="btn-pill-dark-3d px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-center gap-1.5 mx-auto"
                               title={`Atur / Revisi Rekap Mengajar ${g.nama}`}
                             >
                               <Settings className="w-3.5 h-3.5" />
@@ -4576,16 +4590,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL KELOLA & EDIT LOG ABSENSI BULAN INI (REAL-TIME SINKRONISASI KE REKAPAN) */}
             {showManageMonthLogsModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-                <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-4xl w-full border-2 border-[#d4af37] bg-gradient-to-b from-[#062d1c] to-[#02140c] space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4">
+                <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-4xl w-full space-y-4 max-h-[90vh] flex flex-col">
                   {/* Modal Header */}
-                  <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30 shrink-0">
+                  <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20 shrink-0">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-[#d4af37] shadow">
+                      <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shadow">
                         <Clock className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="text-base font-extrabold text-white text-gold-3d">
+                        <h4 className="text-base font-extrabold text-white">
                           Kelola & Edit Log Presensi ({manageMonthLogsTab === 'santri' ? selectedBulanSantri : selectedBulanGuru})
                         </h4>
                         <p className="text-xs text-emerald-300">
@@ -4595,7 +4609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <button
                       onClick={() => setShowManageMonthLogsModal(false)}
-                      className="p-1.5 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 hover:bg-red-900 transition"
+                      className="btn-luxury-danger p-1.5 rounded-xl"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -4603,19 +4617,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Tab Selector & Controls */}
                   <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                    <div className="flex bg-[#042013] border border-[#d4af37]/40 rounded-xl p-1">
+                    <div className="flex bg-[#02110C] border border-emerald-400/25 rounded-xl p-1 gap-1">
                       <button
                         onClick={() => setManageMonthLogsTab('santri')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                          manageMonthLogsTab === 'santri' ? 'bg-[#d4af37] text-black shadow' : 'text-emerald-200 hover:text-white'
+                        className={`px-3 py-1.5 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                          manageMonthLogsTab === 'santri' ? 'btn-pill-gold-3d' : 'text-emerald-200 hover:text-white font-semibold'
                         }`}
                       >
                         Log Santri ({combinedSantriLog.filter(a => isDateInSelectedMonth(a.tanggal, selectedBulanSantri)).length})
                       </button>
                       <button
                         onClick={() => setManageMonthLogsTab('guru')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                          manageMonthLogsTab === 'guru' ? 'bg-[#d4af37] text-black shadow' : 'text-emerald-200 hover:text-white'
+                        className={`px-3 py-1.5 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                          manageMonthLogsTab === 'guru' ? 'btn-pill-gold-3d' : 'text-emerald-200 hover:text-white font-semibold'
                         }`}
                       >
                         Log Ustadz/Guru ({combinedGuruLog.filter(l => isDateInSelectedMonth(l.tanggal, selectedBulanGuru)).length})
@@ -4735,7 +4749,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Daftar Catatan Absensi Bulan Terpilih */}
-                  <div className="flex-1 w-full overflow-x-auto overflow-y-auto rounded-2xl border border-[#d4af37]/25 bg-[#020e08]">
+                  <div className="flex-1 w-full max-w-full overflow-x-auto overflow-y-auto rounded-2xl border border-[#d4af37]/25 bg-[#020e08]">
                     {manageMonthLogsTab === 'santri' ? (
                       (() => {
                         const monthRecords = combinedSantriLog.filter(a => isDateInSelectedMonth(a.tanggal, selectedBulanSantri));
@@ -4880,18 +4894,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL KONFIRMASI RESET REKAPAN KE NOL (0) */}
             {showResetConfirmModal && (
-              <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-                <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full border-2 border-red-500/70 bg-gradient-to-b from-[#1c0808] via-[#120505] to-[#080202] space-y-5 shadow-2xl">
-                  <div className="flex items-center justify-between pb-3 border-b border-red-500/30">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4">
+                <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full space-y-5">
+                  <div className="flex items-center justify-between pb-3 border-b border-rose-400/25">
                     <div className="flex items-center space-x-3">
-                      <div className="w-11 h-11 rounded-2xl bg-red-500/20 border border-red-500/60 flex items-center justify-center text-red-300 shadow">
-                        <RotateCcw className="w-6 h-6 text-red-400" />
+                      <div className="w-11 h-11 rounded-2xl bg-rose-950/80 border border-rose-400/35 flex items-center justify-center text-rose-200 shadow">
+                        <RotateCcw className="w-6 h-6 text-rose-300" />
                       </div>
                       <div>
-                        <h4 className="text-base font-extrabold text-white text-gold-3d">
+                        <h4 className="text-base font-extrabold text-white">
                           Reset Rekapan & Statistik ke Nol (0)
                         </h4>
-                        <p className="text-xs text-red-200/80">
+                        <p className="text-xs text-rose-200/80">
                           Kembalikan seluruh perhitungan kehadiran menjadi 0 awal mula
                         </p>
                       </div>
@@ -4899,52 +4913,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowResetConfirmModal(false)}
-                      className="p-1.5 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 hover:bg-red-900 transition"
+                      className="btn-luxury-danger p-1.5 rounded-xl"
                     >
                       <X className="w-5 h-5" />
                     </button>
                   </div>
 
-                  <div className="space-y-3 text-xs text-slate-300">
+                  <div className="space-y-3 text-xs text-emerald-100">
                     <p>
                       Pilih metode reset rekapan presensi yang Anda inginkan:
                     </p>
 
-                    <div className="p-3.5 rounded-2xl bg-amber-950/40 border border-amber-500/40 space-y-1.5">
-                      <span className="font-extrabold text-[#f3e5ab] text-xs flex items-center gap-2">
+                    <div className="p-3.5 rounded-2xl bg-[#02110C] border border-emerald-400/25 space-y-1.5">
+                      <span className="font-extrabold text-emerald-200 text-xs flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-emerald-400" />
                         1. Simpan & Reset Presensi Berjalan ke Nol (Rekomendasi)
                       </span>
-                      <p className="text-[11px] text-amber-200/80 leading-relaxed">
+                      <p className="text-[11px] text-emerald-200/80 leading-relaxed">
                         Data absensi santri & ustadz yang ada saat ini akan diamankan ke arsip riwayat rekapan. Seluruh angka di kartu dashboard (Hadir, Izin, Sakit, Alpha, dan Persentase) seketika kembali ke <b>0</b> untuk sesi perhitungan berikutnya.
                       </p>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-red-950/40 border border-red-500/40 space-y-1.5">
-                      <span className="font-extrabold text-red-300 text-xs flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-red-400" />
+                    <div className="p-3.5 rounded-2xl bg-rose-950/40 border border-rose-500/35 space-y-1.5">
+                      <span className="font-extrabold text-rose-200 text-xs flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-rose-400" />
                         2. Reset Total Seluruh Rekapan & Arsip ke Nol
                       </span>
-                      <p className="text-[11px] text-red-200/80 leading-relaxed">
+                      <p className="text-[11px] text-rose-200/80 leading-relaxed">
                         Mengosongkan data presensi berjalan DAN menghapus seluruh riwayat log rekapan bulanan. Semua perhitungan santri & guru benar-benar kembali bersih bernilai <b>0 total</b>.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-3 border-t border-red-500/30">
+                  <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-3 border-t border-emerald-400/20">
                     <button
                       type="button"
                       onClick={() => setShowResetConfirmModal(false)}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition"
+                      className="btn-pill-dark-3d w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs"
                     >
                       Batal
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExecuteReset(false)}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-800 to-amber-700 hover:from-emerald-700 hover:to-amber-600 border border-emerald-400/60 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5 transition"
+                      className="btn-3d-gold w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
                     >
-                      <Save className="w-3.5 h-3.5 text-amber-300" />
+                      <Save className="w-3.5 h-3.5" />
                       <span>Simpan & Reset ke 0</span>
                     </button>
                     <button
@@ -4954,9 +4968,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           handleExecuteReset(true);
                         }
                       }}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-800 to-rose-950 hover:from-red-700 hover:to-rose-900 border border-red-500/70 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5 transition"
+                      className="btn-luxury-danger w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5"
                     >
-                      <Trash2 className="w-3.5 h-3.5 text-red-300" />
+                      <Trash2 className="w-3.5 h-3.5" />
                       <span>Reset Total ke 0</span>
                     </button>
                   </div>
@@ -4966,11 +4980,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING / REVISI REKAP BULANAN SANTRI */}
             {editingRevisiSantri && (
-              <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-                <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full border-2 border-amber-500/80 bg-gradient-to-b from-[#18251b] via-[#0d1a10] to-[#051108] space-y-4 shadow-2xl">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4">
+                <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow">
+                      <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shadow">
                         <Settings className="w-5 h-5" />
                       </div>
                       <div>
@@ -5114,11 +5128,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING / REVISI REKAP BULANAN GURU */}
             {editingRevisiGuru && (
-              <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-                <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full border-2 border-amber-500/80 bg-gradient-to-b from-[#18251b] via-[#0d1a10] to-[#051108] space-y-4 shadow-2xl">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4">
+                <div className="card-3d rounded-3xl p-6 sm:p-7 max-w-lg w-full space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow">
+                      <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shadow">
                         <Settings className="w-5 h-5" />
                       </div>
                       <div>
@@ -5485,35 +5499,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* TAB PEMISAH: SEMUA, SANTRI JAYYID, SANTRI RODI, MUTAWASIT */}
-                <div className="flex bg-[#042014] border border-[#d4af37]/40 rounded-xl p-1">
+                <div className="flex flex-wrap bg-[#02110C] border border-emerald-400/25 rounded-xl p-1 gap-1">
                   <button
                     onClick={() => setMuhafadzohTab('semua')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                      muhafadzohTab === 'semua' ? 'bg-[#d4af37] text-black shadow' : 'text-slate-300 hover:text-white'
+                    className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                      muhafadzohTab === 'semua' ? 'btn-pill-gold-3d' : 'text-emerald-200 hover:text-white font-semibold'
                     }`}
                   >
                     Semua ({filteredSantriMuhafadzoh.length})
                   </button>
                   <button
                     onClick={() => setMuhafadzohTab('jayyid')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                      muhafadzohTab === 'jayyid' ? 'bg-emerald-600 text-white shadow' : 'text-emerald-300 hover:text-white'
+                    className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                      muhafadzohTab === 'jayyid' ? 'btn-pill-gold-3d' : 'text-emerald-300 hover:text-white font-semibold'
                     }`}
                   >
                     Tabel Jayyid ({filteredSantriMuhafadzoh.filter(s => s.kategoriMhf === 'JAYYID').length})
                   </button>
                   <button
                     onClick={() => setMuhafadzohTab('rodi')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                      muhafadzohTab === 'rodi' ? 'bg-red-600 text-white shadow' : 'text-red-300 hover:text-white'
+                    className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                      muhafadzohTab === 'rodi' ? 'bg-gradient-to-b from-rose-900/80 to-rose-950 border-t border-rose-400/30 border-b-2 border-[#1a0208] text-rose-100 font-semibold' : 'text-rose-300 hover:text-white font-semibold'
                     }`}
                   >
                     Tabel Rodi ({filteredSantriMuhafadzoh.filter(s => s.kategoriMhf === 'RODI').length})
                   </button>
                   <button
                     onClick={() => setMuhafadzohTab('mutawasit')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                      muhafadzohTab === 'mutawasit' ? 'bg-amber-600 text-black shadow' : 'text-amber-300 hover:text-white'
+                    className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
+                      muhafadzohTab === 'mutawasit' ? 'btn-pill-gold-3d' : 'text-emerald-200 hover:text-white font-semibold'
                     }`}
                   >
                     Mutawasit ({filteredSantriMuhafadzoh.filter(s => s.kategoriMhf === 'MUTAWASIT').length})
@@ -5522,7 +5536,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* TABEL DATA MUHAFADZOH DENGAN PERINGKAT ANGKATAN */}
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/25">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/25">
                 <table className="w-full text-xs text-left min-w-[850px]">
                   <thead className="bg-[#03170e] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -5547,10 +5561,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <tr key={`${s.id}-${idx}`} className="hover:bg-[#d4af37]/5 transition">
                           <td className="p-3 text-center">
                             <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full font-bold font-mono text-xs ${
-                              idx === 0 ? 'bg-[#d4af37] text-black shadow-lg shadow-[#d4af37]/40 ring-2 ring-[#f5e298]' :
+                              idx === 0 ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-b-2 border-[#02120D] shadow-[0_4px_12px_rgba(0,0,0,0.5)]' :
                               idx === 1 ? 'bg-slate-300 text-black shadow' :
-                              idx === 2 ? 'bg-amber-700 text-white shadow' :
-                              'bg-[#0b3824] text-emerald-300 border border-[#d4af37]/30'
+                              idx === 2 ? 'bg-emerald-900 text-emerald-100 border border-emerald-400/30 shadow' :
+                              'bg-[#02110C] text-emerald-300 border border-emerald-400/25'
                             }`}>
                               {idx + 1}
                             </span>
@@ -5654,7 +5668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/25">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/25">
                 <table className="w-full text-xs text-left min-w-[800px]">
                   <thead className="bg-[#03170e] text-[#d4af37] border-b border-[#d4af37]/30">
                     <tr>
@@ -5935,7 +5949,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Tabel Feed Real-Time Santri Terbaru */}
               {(absensiSantriList && absensiSantriList.length > 0) ? (
-                <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                   <table className="w-full min-w-[700px] text-left text-xs">
                     <thead className="bg-[#052216] text-[#d4af37]">
                       <tr>
@@ -6123,7 +6137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Tabel Ringkasan Rekap Bulanan Santri */}
-              <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+              <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                 <table className="w-full min-w-[760px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
@@ -6188,7 +6202,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               sakit: s.sakit,
                               alpha: s.alpha
                             })}
-                            className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 mx-auto transition shadow hover:scale-105"
+                            className="btn-pill-dark-3d px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-center gap-1.5 mx-auto"
                             title={`Atur / Revisi Rekap Kehadiran ${s.nama}`}
                           >
                             <Settings className="w-3.5 h-3.5" />
@@ -6307,10 +6321,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     key={flt.id}
                     type="button"
                     onClick={() => setFilterGuruAbsensiTipe(flt.id as any)}
-                    className={`px-4 py-2 rounded-xl text-xs font-black tracking-wide transition border shadow ${
+                    className={`px-4 py-2 rounded-xl text-xs tracking-wide transition-[transform,colors] duration-150 ${
                       filterGuruAbsensiTipe === flt.id
-                        ? 'bg-amber-400 text-black border-amber-200/80 shadow-lg scale-102 font-extrabold'
-                        : 'bg-[#052216] text-[#f3e5ab] border-[#d4af37]/30 hover:border-[#d4af37]'
+                        ? 'btn-pill-gold-3d'
+                        : 'btn-pill-dark-3d'
                     }`}
                   >
                     {flt.label}
@@ -6337,7 +6351,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl bg-[#020e08]/90">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl bg-[#020e08]/90">
                 <table className="w-full min-w-[1050px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37] uppercase tracking-wider font-bold border-b border-[#d4af37]/30">
                     <tr>
@@ -6487,10 +6501,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       key={kls}
                       type="button"
                       onClick={() => handleSelectGuruClass(kls)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition border ${
+                      className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
                         guruSelectedClass === kls
-                          ? 'bg-amber-400 text-black border-amber-200/80 font-black shadow'
-                          : 'bg-[#052216] text-[#f3e5ab] border-[#d4af37]/30'
+                          ? 'btn-pill-gold-3d'
+                          : 'btn-pill-dark-3d'
                       }`}
                     >
                       {kls}
@@ -6505,10 +6519,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     key={day}
                     type="button"
                     onClick={() => setGuruSelectedDay(day)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition border ${
+                    className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
                       guruSelectedDay.toUpperCase() === day.toUpperCase()
-                        ? 'bg-amber-400 text-black border-amber-200/80 font-black shadow'
-                        : 'bg-[#02130b] text-emerald-200 border-[#d4af37]/30'
+                        ? 'btn-pill-gold-3d'
+                        : 'btn-pill-dark-3d'
                     }`}
                   >
                     {day}
@@ -6516,7 +6530,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 ))}
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20 mt-3">
+              <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20 mt-3">
                 <table className="w-full min-w-[760px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
@@ -6619,7 +6633,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Tabel Ringkasan Rekapan Bulanan Ustadz / Guru */}
-              <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+              <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                 <table className="w-full min-w-[800px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
@@ -6689,7 +6703,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               sakitTelat: g.telat,
                               alpha: g.alpha
                             })}
-                            className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 mx-auto transition shadow hover:scale-105"
+                            className="btn-pill-dark-3d px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-center gap-1.5 mx-auto"
                             title={`Atur / Revisi Rekap Mengajar ${g.nama}`}
                           >
                             <Settings className="w-3.5 h-3.5" />
@@ -6720,7 +6734,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/20">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/20">
                 <table className="w-full min-w-[850px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
@@ -6782,16 +6796,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'jadwal' && (
           <div className="space-y-8">
             {/* 1. KONTROL UTAMA: HEADER JADWAL & TOMBOL AKSI */}
-            <div className="card-3d rounded-3xl p-6 space-y-4 border border-emerald-500/25 shadow-md bg-emerald-950/90">
+            <div className="card-3d rounded-3xl p-6 space-y-4">
               <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div className="flex items-center space-x-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-[#0b422a] border-2 border-[#d4af37] flex items-center justify-center text-[#d4af37] shadow-xl">
+                  <div className="w-12 h-12 rounded-2xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shadow">
                     <Calendar className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-black text-white text-gold-3d flex items-center gap-2">
+                    <h3 className="text-xl font-black text-white flex items-center gap-2">
                       <span>{settings.text_jadwal_title || 'Jadwal Pelajaran Madrasah Diniyah'}</span>
-                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#d4af37] text-black font-extrabold uppercase font-sans">
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/30 font-semibold uppercase font-sans">
                         Salafiyah
                       </span>
                     </h3>
@@ -6930,7 +6944,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Tabel Tsanawiyah */}
-              <div className="overflow-x-auto rounded-2xl border border-emerald-500/30 shadow-xl">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-500/30 shadow-xl">
                 <table className="w-full min-w-[950px] text-left text-xs">
                   <thead className="bg-[#031d11] text-[#d4af37] uppercase tracking-wider font-semibold border-b border-emerald-500/30">
                     <tr>
@@ -6994,7 +7008,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 });
                                 setShowAddJadwalModal(true);
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-600/30 md:hover:from-[#d4af37] md:hover:to-amber-400 text-amber-300 md:hover:text-black font-extrabold border border-amber-400/50 flex items-center justify-center gap-1.5 transition-transform duration-150 active:scale-95 select-none touch-manipulation shadow-md md:hover:scale-105 mx-auto text-xs"
+                              className="btn-pill-dark-3d px-3 py-1.5 rounded-xl flex items-center justify-center gap-1.5 select-none touch-manipulation mx-auto text-xs"
                               title="Setting / Revisi Jadwal Ini"
                             >
                               <Settings2 className="w-3.5 h-3.5" />
@@ -7020,20 +7034,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* TABEL 2: TINGKATAN ALIYAH (KELAS 1 - 3 ALIYAH | MALAM SABTU S/D MALAM KAMIS) */}
-            <div className="card-3d rounded-3xl p-5 sm:p-6 space-y-5 border border-amber-500/40 shadow-md bg-[#140b02]">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-amber-500/30">
+            <div className="card-3d rounded-3xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-emerald-400/20">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-950 border border-[#d4af37] flex items-center justify-center text-[#d4af37] font-bold shadow">
+                  <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 font-bold shadow">
                     <BookOpen className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-base sm:text-lg font-black text-white text-gold-3d flex items-center gap-2">
+                    <h4 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
                       <span>Tabel 2: Tingkatan Aliyah (Kelas 1 s/d 3 Aliyah)</span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 text-[10px] font-bold font-mono">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#02110C] text-emerald-300 border border-emerald-400/25 text-[10px] font-bold font-mono">
                         Hari: Malam Sabtu – Malam Kamis
                       </span>
                     </h4>
-                    <p className="text-xs text-amber-200">
+                    <p className="text-xs text-emerald-200/80">
                       Jadwal pembelajaran malam hari santri jenjang tingkat atas (Wustha/Ulya) ba&apos;da Maghrib & Isya&apos;.
                     </p>
                   </div>
@@ -7123,7 +7137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Tabel Aliyah */}
-              <div className="overflow-x-auto rounded-2xl border border-amber-500/30 shadow-xl">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-amber-500/30 shadow-xl">
                 <table className="w-full min-w-[950px] text-left text-xs">
                   <thead className="bg-[#1f1103] text-[#d4af37] uppercase tracking-wider font-semibold border-b border-amber-500/30">
                     <tr>
@@ -7194,7 +7208,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 });
                                 setShowAddJadwalModal(true);
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-yellow-600/30 md:hover:from-[#d4af37] md:hover:to-amber-400 text-amber-300 md:hover:text-black font-extrabold border border-amber-400/50 flex items-center justify-center gap-1.5 transition-transform duration-150 active:scale-95 select-none touch-manipulation shadow-md md:hover:scale-105 mx-auto text-xs"
+                              className="btn-pill-dark-3d px-3 py-1.5 rounded-xl flex items-center justify-center gap-1.5 select-none touch-manipulation mx-auto text-xs"
                               title="Setting / Revisi Jadwal Ini"
                             >
                               <Settings2 className="w-3.5 h-3.5" />
@@ -7319,7 +7333,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Tabel Silabus Memaknai */}
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-2xl">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-2xl">
                 <table className="w-full min-w-[1100px] text-left text-xs">
                   <thead className="bg-[#031d11] text-[#d4af37] uppercase tracking-wider font-bold border-b border-[#d4af37]/30">
                     <tr>
@@ -7422,7 +7436,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     });
                                     setShowAddSilabusModal(true);
                                   }}
-                                  className="p-1.5 bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-black rounded-lg transition border border-amber-500/40"
+                                  className="btn-pill-dark-3d p-1.5 rounded-lg"
                                   title="Edit Silabus"
                                 >
                                   <Sliders className="w-3.5 h-3.5" />
@@ -7463,12 +7477,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL INPUT & EDIT JADWAL PELAJARAN SECARA MANUAL */}
             {showAddJadwalModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="card-3d rounded-3xl p-6 max-w-xl w-full border-2 border-[#d4af37] bg-gradient-to-b from-[#062d1c] to-[#02140c] space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+                <div className="card-3d rounded-3xl p-6 max-w-xl w-full space-y-5 max-h-[90vh] overflow-y-auto">
+                  <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
                     <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-[#d4af37]">
-                        {editingJadwal ? <Settings2 className="w-5 h-5 text-[#d4af37]" /> : <Calendar className="w-5 h-5 text-[#d4af37]" />}
+                      <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300">
+                        {editingJadwal ? <Settings2 className="w-5 h-5" /> : <Calendar className="w-5 h-5" />}
                       </div>
                       <div>
                         <h4 className="text-base font-extrabold text-white text-gold-3d">
@@ -7689,8 +7703,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
             {showAddSilabusModal && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="card-3d rounded-3xl p-6 max-w-2xl w-full border-2 border-[#d4af37] bg-gradient-to-b from-[#062d1c] to-[#02140c] space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+                <div className="card-3d rounded-3xl p-6 max-w-2xl w-full space-y-5 max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
                     <div className="flex items-center space-x-3">
                       <BookOpen className="w-6 h-6 text-[#d4af37]" />
@@ -8013,7 +8027,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
@@ -8216,7 +8230,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/20">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/20">
                 <table className="w-full min-w-[950px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
@@ -8293,10 +8307,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditingSantri(s)}
-                              className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-amber-600/30 hover:from-amber-500/40 hover:to-amber-600/50 border border-[#d4af37]/60 text-[#f5e298] hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow active:scale-95 cursor-pointer"
+                              className="btn-pill-dark-3d px-2.5 py-1.5 rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
                               title="Edit data santri: nama, NIS, foto, alamat, kamar, wali, dsb."
                             >
-                              <Sliders className="w-3.5 h-3.5 text-[#d4af37]" />
+                              <Sliders className="w-3.5 h-3.5 text-emerald-300" />
                               <span>Edit / Setting</span>
                             </button>
 
@@ -8370,8 +8384,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL PREVIEW FOTO RESOLUSI PENUH (CLOUD OBJECT STORAGE) */}
             {santriHighResPreview && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-sm animate-fadeIn">
-                <div className="bg-[#041a10] border-2 border-[#d4af37] rounded-3xl p-5 sm:p-6 max-w-md w-full flex flex-col items-center space-y-4 shadow-2xl">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
+                <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-md w-full flex flex-col items-center space-y-4">
                   <div className="flex items-center justify-between w-full border-b border-[#d4af37]/20 pb-3">
                     <div className="flex items-center gap-2">
                       <Image className="w-4 h-4 text-[#d4af37]" />
@@ -8491,14 +8505,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             setSelectedNadzhomKelas(kelasName);
                             setNadzhomSaveSuccess(false);
                           }}
-                          className={`px-3 py-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
+                          className={`px-3 py-2 rounded-2xl text-xs transition-[transform,colors] duration-150 flex flex-col items-center justify-center gap-0.5 ${
                             isSelected
-                              ? 'bg-gradient-to-r from-[#d4af37] via-[#f3e5ab] to-[#c59b27] text-black border-amber-300 shadow-lg scale-[1.02]'
-                              : 'bg-[#041a0f]/90 text-emerald-200 hover:bg-[#08351e] border-[#d4af37]/30 hover:border-[#d4af37]'
+                              ? 'btn-pill-gold-3d'
+                              : 'btn-pill-dark-3d'
                           }`}
                         >
                           <span className="text-xs uppercase tracking-tight">{kelasName}</span>
-                          <span className={`text-[10px] ${isSelected ? 'text-black/80 font-bold' : 'text-emerald-400 font-medium'}`}>
+                          <span className={`text-[10px] ${isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-400 font-medium'}`}>
                             {countSantri} santri
                           </span>
                         </button>
@@ -8511,23 +8525,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3 pt-2">
                   <div className="flex flex-wrap items-center gap-2.5">
                     {/* View Switcher: Ringkasan Santri vs Riwayat Log */}
-                    <div className="flex items-center bg-[#03150d] p-1 rounded-xl border border-[#d4af37]/40">
+                    <div className="flex items-center bg-[#02110C] p-1 rounded-xl border border-emerald-400/25 gap-1">
                       <button
                         onClick={() => setActiveNadzhomView('ringkasan')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
                           activeNadzhomView === 'ringkasan'
-                            ? 'bg-[#d4af37] text-black shadow'
-                            : 'text-stone-300 hover:text-white'
+                            ? 'btn-pill-gold-3d'
+                            : 'text-emerald-200 hover:text-white font-semibold'
                         }`}
                       >
                         Tabel Hafalan Santri
                       </button>
                       <button
                         onClick={() => setActiveNadzhomView('riwayat')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        className={`px-3 py-1 rounded-lg text-xs transition-[transform,colors] duration-150 ${
                           activeNadzhomView === 'riwayat'
-                            ? 'bg-[#d4af37] text-black shadow'
-                            : 'text-stone-300 hover:text-white'
+                            ? 'btn-pill-gold-3d'
+                            : 'text-emerald-200 hover:text-white font-semibold'
                         }`}
                       >
                         Log Riwayat ({nadzhomList.length})
@@ -8732,7 +8746,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Table Container Sederhana, Ringkas & Ergonomis (Tanpa Tombol Cepat Menumpuk & Tanpa Kolom Target/Progres) */}
-                <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[640px] overflow-y-auto">
+                <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[640px] overflow-y-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead className="bg-[#02130a] text-[#d4af37] sticky top-0 z-10 shadow-md">
                       <tr>
@@ -9015,7 +9029,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </button>
                 </div>
 
-                <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[500px] overflow-y-auto">
+                <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[500px] overflow-y-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[#052216] text-[#d4af37] sticky top-0">
                       <tr>
@@ -9093,8 +9107,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING TARGET BAIT & DAFTAR KITAB NADZHOM */}
             {isNadzhomSettingOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-                <div className="card-3d-glass rounded-3xl p-6 border-2 border-[#d4af37] max-w-3xl w-full space-y-5 shadow-2xl relative my-8">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+                <div className="card-3d-glass rounded-3xl p-6 max-w-3xl w-full space-y-5 relative my-8">
                   <div className="flex justify-between items-start pb-3 border-b border-[#d4af37]/20">
                     <div>
                       <h3 className="text-lg font-bold font-serif text-[#d4af37] text-gold-3d flex items-center gap-2">
@@ -9114,7 +9128,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* Tabel Daftar Kitab & Target Bait */}
-                  <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-72 overflow-y-auto">
+                  <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-72 overflow-y-auto">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-[#02130a] text-[#d4af37] sticky top-0 z-10">
                         <tr>
@@ -9234,7 +9248,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           />
                           <button
                             type="submit"
-                            className="px-3 py-1.5 rounded-lg bg-[#d4af37] text-black font-bold text-xs whitespace-nowrap hover:brightness-110"
+                            className="btn-3d-gold px-3 py-1.5 rounded-lg text-xs whitespace-nowrap"
                           >
                             + Tambah
                           </button>
@@ -9243,14 +9257,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </form>
 
-                  <div className="flex flex-col sm:flex-row justify-between items-center gap-2 pt-2 border-t border-[#d4af37]/20">
-                    <span className="text-[11px] text-stone-400">
+                  <div className="flex flex-col sm:flex-row justify-between items-center gap-2 pt-2 border-t border-emerald-400/20">
+                    <span className="text-[11px] text-emerald-200/80">
                       Total kitab terdaftar: <b className="text-white">{nadzhomBooksList.length} kitab</b>
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsNadzhomSettingOpen(false)}
-                      className="px-5 py-2 rounded-xl bg-[#d4af37] hover:brightness-110 text-black font-bold text-xs transition"
+                      className="btn-3d-gold px-5 py-2 rounded-xl text-xs"
                     >
                       Selesai & Terapkan
                     </button>
@@ -9261,8 +9275,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL INPUT SETORAN SANTRI BARU */}
             {isAddNadzhomModalOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-                <div className="card-3d-glass rounded-3xl p-6 border-2 border-[#d4af37] max-w-xl w-full space-y-5 shadow-2xl relative my-8">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+                <div className="card-3d-glass rounded-3xl p-6 max-w-xl w-full space-y-5 relative my-8">
                   <div className="flex justify-between items-start pb-3 border-b border-[#d4af37]/20">
                     <div>
                       <h3 className="text-lg font-bold font-serif text-[#d4af37] text-gold-3d flex items-center gap-2">
@@ -9477,19 +9491,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             setSelectedNilaiKelas(kelasName);
                             setNilaiSaveSuccess(false);
                           }}
-                          className={`px-3 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 border ${
+                          className={`px-3 py-2.5 rounded-2xl text-xs transition-[transform,colors] duration-150 flex flex-col items-center justify-center gap-1 ${
                             isSelected
-                              ? 'bg-gradient-to-r from-[#d4af37] via-[#f3e5ab] to-[#c59b27] text-black border-amber-300 shadow-lg scale-[1.02]'
-                              : 'bg-[#041a0f]/90 text-emerald-200 hover:bg-[#08351e] border-[#d4af37]/30 hover:border-[#d4af37]'
+                              ? 'btn-pill-gold-3d'
+                              : 'btn-pill-dark-3d'
                           }`}
                         >
                           <span className="text-xs uppercase tracking-tight">{kelasName}</span>
                           <div className="flex items-center gap-1.5 text-[10px] opacity-90">
-                            <span className={isSelected ? 'text-black/80 font-bold' : 'text-emerald-400 font-medium'}>
+                            <span className={isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-400 font-medium'}>
                               {countSantri} santri
                             </span>
                             <span>•</span>
-                            <span className={isSelected ? 'text-black/80 font-bold' : 'text-[#d4af37] font-medium'}>
+                            <span className={isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-300 font-medium'}>
                               {countMapel} mapel
                             </span>
                           </div>
@@ -9677,7 +9691,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Editable Matrix Table - Lebih Singkat, Sederhana & Nama Santri Bebas Menumpuk Saat Digeser */}
-              <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[620px] overflow-y-auto">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[620px] overflow-y-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-[#02130a] text-[#d4af37] sticky top-0 z-20 shadow-md">
                     <tr>
@@ -9838,9 +9852,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {/* Peringkat / Rank */}
                             <td className="p-1 text-center font-mono font-bold border-[#d4af37]/15 w-12 min-w-[40px]">
                               <span className={`px-1.5 py-0.2 rounded-full text-[10px] inline-flex items-center gap-0.5 ${
-                                rank === 1 ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-black font-extrabold shadow' :
+                                rank === 1 ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/35 font-bold shadow' :
                                 rank === 2 ? 'bg-slate-300 text-black font-extrabold shadow' :
-                                rank === 3 ? 'bg-amber-700 text-white font-bold shadow' :
+                                rank === 3 ? 'bg-emerald-900 text-emerald-100 border border-emerald-400/30 font-bold shadow' :
                                 'text-stone-300 font-semibold'
                               }`}>
                                 #{rank}
@@ -9855,7 +9869,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Bottom Legend & Instructions */}
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 text-[11px] text-stone-400 border-t border-[#d4af37]/15">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 text-[11px] text-stone-400 border-t border-emerald-400/15">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-bold text-stone-300">Keterangan Nilai:</span>
                   <span className="flex items-center gap-1 text-emerald-300">
@@ -9879,8 +9893,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* MODAL SETTING MATA PELAJARAN KURIKULUM (9 - 10 MAPEL REAL-TIME) */}
             {isKurikulumSettingOpen && (
-              <div className="fixed inset-0 z-50 bg-black/80 md:backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-                <div className="card-3d-glass rounded-3xl p-6 border-2 border-[#d4af37] max-w-3xl w-full space-y-6 shadow-2xl relative my-8">
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+                <div className="card-3d-glass rounded-3xl p-6 max-w-3xl w-full space-y-6 relative my-8">
                   {/* Modal Header */}
                   <div className="flex justify-between items-start pb-4 border-b border-[#d4af37]/20">
                     <div>
@@ -9920,7 +9934,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                       Daftar Mata Pelajaran Terdaftar ({kurikulumForSelectedKelas.length} Mapel):
                     </h4>
-                    <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-72 overflow-y-auto">
+                    <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-72 overflow-y-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#02130a] text-[#d4af37] sticky top-0">
                           <tr>
@@ -10236,10 +10250,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         key={sec.id}
                         type="button"
                         onClick={() => setActiveControlSection(sec.id as any)}
-                        className={`p-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition text-center ${
+                        className={`p-2.5 rounded-xl text-xs flex flex-col items-center justify-center gap-1.5 transition-[transform,colors] duration-150 text-center ${
                           isSecActive
-                            ? 'bg-amber-400 text-black border border-amber-200 shadow-lg scale-102 font-extrabold'
-                            : 'bg-[#052216] text-[#f3e5ab] border border-[#d4af37]/30 hover:text-white hover:border-[#d4af37]'
+                            ? 'btn-pill-gold-3d'
+                            : 'btn-pill-dark-3d'
                         }`}
                       >
                         <SecIcon className="w-4 h-4 shrink-0" />
@@ -10388,13 +10402,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {/* SECTION 0: PENGATURAN GEOFENCING, GOOGLE MAPS, DAN USTADZ PENGGANTI */}
                 {activeControlSection === 'geofencing_absensi' && (
                   <div className="bg-[#052216]/90 border-2 border-[#d4af37]/40 rounded-2xl p-5 sm:p-6 space-y-6">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-[#d4af37]/30">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-emerald-400/20">
                       <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-xl bg-amber-400 text-black flex items-center justify-center font-bold shadow-lg shrink-0">
-                          <MapPin className="w-5 h-5 text-black" />
+                        <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-300 flex items-center justify-center font-bold shadow shrink-0">
+                          <MapPin className="w-5 h-5" />
                         </div>
                         <div>
-                          <h4 className="text-sm sm:text-base font-extrabold text-white text-gold-3d">
+                          <h4 className="text-sm sm:text-base font-extrabold text-white">
                             Pusat Kontrol Geofencing Google Maps & Ustadz Pengganti
                           </h4>
                           <p className="text-[11px] text-emerald-300">
@@ -10409,7 +10423,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           onSaveSettings(visualForm);
                           alert('Pengaturan Geofencing, Google Maps, Toleransi Absensi, dan Pengganti berhasil disimpan ke Database!');
                         }}
-                        className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs flex items-center gap-2 border border-amber-200/80 shadow transition"
+                        className="btn-3d-gold px-5 py-2.5 rounded-xl text-xs flex items-center gap-2"
                       >
                         <Save className="w-4 h-4" />
                         <span>Simpan Pengaturan Geofencing</span>
@@ -10417,13 +10431,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     {/* KARTU KONTROL KUNCI LOKASI OTOMATIS */}
-                    <div className="bg-[#031c10] border-2 border-emerald-500/50 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-emerald-500/30">
+                    <div className="bg-[#02110C] border border-emerald-400/25 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-emerald-400/20">
                         <div className="flex items-center gap-3">
                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold shadow ${
                             visualForm.geofencing_locked !== false
-                              ? 'bg-emerald-500 text-black'
-                              : 'bg-amber-500 text-black'
+                              ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/35'
+                              : 'bg-rose-950/80 text-rose-200 border border-rose-400/35'
                           }`}>
                             {visualForm.geofencing_locked !== false ? (
                               <Lock className="w-5 h-5" />
@@ -10776,10 +10790,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setVisualForm(prev => ({ ...prev, pengganti_require_admin_approval: !prev.pengganti_require_admin_approval }))}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                            className={`px-3.5 py-1.5 rounded-xl text-xs transition-[transform,colors] duration-150 ${
                               visualForm.pengganti_require_admin_approval
-                                ? 'bg-amber-600 text-white shadow ring-2 ring-amber-400'
-                                : 'bg-emerald-700 text-white shadow'
+                                ? 'btn-pill-dark-3d'
+                                : 'btn-pill-gold-3d'
                             }`}
                           >
                             {visualForm.pengganti_require_admin_approval ? 'Butuh Persetujuan Admin' : 'Disetujui Langsung Pengurus'}
@@ -10800,7 +10814,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </span>
                       </div>
 
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/30 bg-[#020e08]">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/30 bg-[#020e08]">
                         <table className="w-full text-xs text-left">
                           <thead className="bg-[#052216] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
@@ -10937,7 +10951,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </button>
                       </div>
 
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                         <table className="w-full min-w-[720px] text-left text-xs">
                           <thead className="bg-[#03180f] text-[#d4af37]">
                             <tr>
@@ -11492,14 +11506,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </h5>
                           </div>
 
-                          <div className="flex items-center gap-1.5 p-0.5 bg-[#052216] rounded-xl border border-[#d4af37]/30 text-xs">
+                          <div className="flex items-center gap-1.5 p-1 bg-[#02110C] rounded-xl border border-emerald-400/25 text-xs">
                             <button
                               type="button"
                               onClick={() => setSelectedBulanGuru('rekap_guru')}
-                              className={`px-3 py-1 rounded-lg font-bold transition ${
+                              className={`px-3 py-1 rounded-lg transition-[transform,colors] duration-150 ${
                                 selectedBulanGuru === 'rekap_guru' || selectedBulanGuru !== 'rekap_santri'
-                                  ? 'bg-[#d4af37] text-black font-extrabold shadow'
-                                  : 'text-emerald-300 hover:text-white'
+                                  ? 'btn-pill-gold-3d'
+                                  : 'text-emerald-200 hover:text-white font-semibold'
                               }`}
                             >
                               Riwayat Ustadz ({rekapGuruLog.length})
@@ -11507,10 +11521,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedBulanGuru('rekap_santri')}
-                              className={`px-3 py-1 rounded-lg font-bold transition ${
+                              className={`px-3 py-1 rounded-lg transition-[transform,colors] duration-150 ${
                                 selectedBulanGuru === 'rekap_santri'
-                                  ? 'bg-[#d4af37] text-black font-extrabold shadow'
-                                  : 'text-emerald-300 hover:text-white'
+                                  ? 'btn-pill-gold-3d'
+                                  : 'text-emerald-200 hover:text-white font-semibold'
                               }`}
                             >
                               Riwayat Santri ({rekapSantriLog.length})
@@ -11519,7 +11533,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
 
                         {selectedBulanGuru !== 'rekap_santri' ? (
-                          <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                          <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                             <table className="w-full text-left text-xs min-w-[750px]">
                               <thead className="bg-[#03180f] text-[#d4af37]">
                                 <tr>
@@ -11564,7 +11578,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </table>
                           </div>
                         ) : (
-                          <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                          <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                             <table className="w-full text-left text-xs min-w-[750px]">
                               <thead className="bg-[#03180f] text-[#d4af37]">
                                 <tr>
@@ -11646,7 +11660,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           />
                         </div>
                         <div className="md:col-span-7 p-4 space-y-2">
-                          <span className="px-2 py-0.5 rounded-full bg-[#d4af37] text-black font-extrabold text-[9px] uppercase">
+                          <span className="px-2 py-0.5 rounded-full bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/30 font-semibold text-[9px] uppercase">
                             Layar Berita Terkini
                           </span>
                           <h5 className="font-extrabold text-white text-sm">
@@ -11938,7 +11952,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Live Auto-Sync: 1 Guru = 1 Akun Pengurus
                         </span>
                       </div>
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
                         <table className="w-full text-xs text-left min-w-[850px]">
                           <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
@@ -11972,7 +11986,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setSelectedPengurusId(p.id)}
-                                    className="px-2.5 py-1 bg-[#d4af37]/20 hover:bg-[#d4af37] text-[#d4af37] hover:text-black font-bold rounded-lg border border-[#d4af37]/40 transition text-[11px]"
+                                    className="btn-pill-dark-3d px-2.5 py-1 rounded-lg text-[11px]"
                                   >
                                     Edit Sandi
                                   </button>
@@ -12166,7 +12180,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span className="text-xs text-[#d4af37] font-bold block">
                         Daftar Agenda & Event Madrasah Terjadwal
                       </span>
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
                         <table className="w-full text-xs text-left min-w-[700px]">
                           <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
@@ -12321,7 +12335,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <form onSubmit={handleAddSantriSubmit} className="card-3d rounded-2xl p-5 sm:p-6 space-y-6">
                         <div className="flex items-center justify-between border-b border-[#d4af37]/20 pb-3">
                           <div className="flex items-center space-x-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-amber-400 text-black flex items-center justify-center font-bold shadow">
+                            <div className="w-8 h-8 rounded-lg bg-[#02110C] border border-emerald-400/25 text-emerald-300 flex items-center justify-center font-bold shadow">
                               <Users className="w-4 h-4" />
                             </div>
                             <div>
@@ -12380,7 +12394,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </span>
                                 )}
                                 {singlePhotoOrigin === 'folder' && (
-                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500 text-black shadow border border-amber-300">
+                                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#02110C] text-emerald-200 shadow border border-emerald-400/35">
                                     ✓ Dari Folder
                                   </span>
                                 )}
@@ -12618,7 +12632,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <p className="text-[11px] text-emerald-300 mt-1">
                               Memilih satu folder di komputer/laptop yang berisi banyak foto santri sekaligus.
                             </p>
-                            <span className="inline-block mt-3 px-3 py-1 rounded-lg text-xs font-bold bg-[#d4af37] text-black">
+                            <span className="btn-3d-gold inline-block mt-3 px-3 py-1 rounded-lg text-xs">
                               📂 Buka Folder Foto
                             </span>
                           </div>
@@ -12762,7 +12776,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
 
                             {/* TABEL SANTRI TERDETEKSI */}
-                            <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-96 overflow-y-auto">
+                            <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-96 overflow-y-auto">
                               <table className="w-full text-xs text-left">
                                 <thead className="bg-[#03170d] text-[#d4af37] sticky top-0 z-10 border-b border-[#d4af37]/30">
                                   <tr>
@@ -12871,8 +12885,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     {/* MODAL PEMILIH FOTO DARI FOLDER (Jika folder berisi banyak foto pada saat input satuan) */}
                     {folderPhotoPickerModal.isOpen && (
-                      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-sm animate-fadeIn">
-                        <div className="bg-[#052216] border-2 border-[#d4af37] rounded-3xl p-5 sm:p-6 max-w-3xl w-full max-h-[90vh] flex flex-col space-y-4 shadow-2xl">
+                      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
+                        <div className="card-3d rounded-3xl p-5 sm:p-6 max-w-3xl w-full max-h-[90vh] flex flex-col space-y-4">
                           <div className="flex items-center justify-between border-b border-[#d4af37]/25 pb-3">
                             <div className="flex items-center gap-2">
                               <FolderOpen className="w-5 h-5 text-[#d4af37]" />
@@ -13019,7 +13033,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
 
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-80 overflow-y-auto">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25 max-h-80 overflow-y-auto">
                         <table className="w-full text-xs text-left">
                           <thead className="bg-[#03170d] text-[#d4af37] sticky top-0 z-10 border-b border-[#d4af37]/30">
                             <tr>
@@ -13966,7 +13980,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           href={visualForm.link_instagram || '#'}
                           target="_blank"
                           rel="noreferrer"
-                          className="w-10 h-10 rounded-full border-2 border-[#d4af37]/70 bg-[#031d12] text-[#faebaa] hover:bg-[#d4af37] hover:text-black flex items-center justify-center transition shadow"
+                          className="btn-pill-dark-3d w-10 h-10 !p-0 rounded-full flex items-center justify-center"
                           title="Instagram"
                         >
                           <Instagram className="w-4 h-4" />
@@ -13975,7 +13989,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           href={visualForm.link_youtube || '#'}
                           target="_blank"
                           rel="noreferrer"
-                          className="w-10 h-10 rounded-full border-2 border-[#d4af37]/70 bg-[#031d12] text-[#faebaa] hover:bg-[#d4af37] hover:text-black flex items-center justify-center transition shadow"
+                          className="btn-pill-dark-3d w-10 h-10 !p-0 rounded-full flex items-center justify-center"
                           title="YouTube"
                         >
                           <Youtube className="w-4 h-4" />
@@ -13984,7 +13998,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           href={visualForm.link_tiktok || '#'}
                           target="_blank"
                           rel="noreferrer"
-                          className="w-10 h-10 rounded-full border-2 border-[#d4af37]/70 bg-[#031d12] text-[#faebaa] hover:bg-[#d4af37] hover:text-black flex items-center justify-center transition shadow"
+                          className="btn-pill-dark-3d w-10 h-10 !p-0 rounded-full flex items-center justify-center"
                           title="TikTok"
                         >
                           <Music2 className="w-4 h-4" />
@@ -13993,7 +14007,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           href={visualForm.link_wa || '#'}
                           target="_blank"
                           rel="noreferrer"
-                          className="w-10 h-10 rounded-full border-2 border-[#d4af37]/70 bg-[#031d12] text-[#faebaa] hover:bg-[#d4af37] hover:text-black flex items-center justify-center transition shadow"
+                          className="btn-pill-dark-3d w-10 h-10 !p-0 rounded-full flex items-center justify-center"
                           title="WhatsApp"
                         >
                           <MessageCircle className="w-4 h-4" />
@@ -14595,7 +14609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span>Daftar Riwayat Syahriyah Seluruh Santri</span>
                         <span className="text-emerald-300 font-normal">{syahriyahList.length} Catatan Pembayaran</span>
                       </div>
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                         <table className="w-full text-left text-xs min-w-[700px]">
                           <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
@@ -14765,7 +14779,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {/* Riwayat Mutasi Uang Saku */}
                     <div className="space-y-2">
                       <span className="text-xs text-[#d4af37] font-bold block">Riwayat Transaksi Uang Saku Terkini</span>
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                         <table className="w-full text-left text-xs min-w-[700px]">
                           <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
@@ -14941,7 +14955,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {/* Tabel Kurikulum yang sudah tersimpan */}
                     <div className="space-y-2">
                       <span className="text-xs text-[#d4af37] font-bold block">Daftar Kurikulum & Kitab per Angkatan yang Terdaftar</span>
-                      <div className="overflow-x-auto rounded-xl border border-[#d4af37]/20">
+                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                         <table className="w-full text-left text-xs min-w-[800px]">
                           <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
@@ -14992,13 +15006,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
       </main>
+      </div>
 
       {/* =========================================================================
           MODAL: ATUR JADWAL & MATERI EVALUASI RAPAT PLENO DEWAN PENGURUS
           ========================================================================= */}
       {showRapatPlenoModal && (
-        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md animate-fadeIn">
-          <div className="w-full max-w-2xl card-3d rounded-3xl p-6 sm:p-7 border-2 border-red-500/60 shadow-[0_25px_60px_rgba(0,0,0,0.95)] bg-[#02180e] relative text-left max-h-[90vh] overflow-y-auto space-y-5">
+        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-black/85">
+          <div className="w-full max-w-2xl card-3d rounded-3xl p-6 sm:p-7 relative text-left max-h-[90vh] overflow-y-auto space-y-5">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-red-500/30 pb-4">
               <div className="flex items-center gap-3">
@@ -15190,11 +15205,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* MODAL RIWAYAT PERJALANAN KELAS SANTRI (TAHUN AJARAN → KELAS → STATUS SANTRI) */}
       {santriDetailHistory && (
-        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/90 md:backdrop-blur-md">
-          <div className="relative w-full max-w-xl rounded-3xl bg-[#041d13] border-2 border-[#d4af37] p-6 text-white shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/30">
+        <div className="fixed inset-0 z-[10001] flex items-center justify-center p-4 bg-black/85">
+          <div className="relative w-full max-w-xl card-3d rounded-3xl p-6 text-white space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-14 rounded-xl overflow-hidden bg-black border border-[#d4af37] shrink-0">
+                <div className="w-12 h-14 rounded-xl overflow-hidden bg-black border border-emerald-400/35 shrink-0">
                   <img
                     src={(santriDetailHistory.fotoThumbnail && santriDetailHistory.fotoThumbnail.trim()) || (santriDetailHistory.foto && santriDetailHistory.foto.trim()) || 'https://via.placeholder.com/60x80?text=Foto'}
                     alt={santriDetailHistory.nama}
@@ -15202,13 +15217,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
                 <div>
-                  <h4 className="text-base font-extrabold text-[#f5e298]">
+                  <h4 className="text-base font-extrabold text-white">
                     {santriDetailHistory.nama}
                   </h4>
                   <span className="text-xs font-mono text-emerald-300 block">
                     NIS: {santriDetailHistory.id} • Kelas Saat Ini: {santriDetailHistory.kelas}
                   </span>
-                  <span className="text-[11px] text-zinc-400 block">
+                  <span className="text-[11px] text-emerald-200/75 block">
                     Kamar: {santriDetailHistory.kamar || '-'} • Asal: {santriDetailHistory.alamat || '-'}
                   </span>
                 </div>
@@ -15217,7 +15232,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setSantriDetailHistory(null)}
-                className="w-8 h-8 rounded-lg bg-black/40 border border-white/20 text-zinc-400 hover:text-white flex items-center justify-center"
+                className="btn-pill-dark-3d w-8 h-8 !p-0 rounded-lg flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -15225,31 +15240,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#f5e298] uppercase tracking-wider flex items-center gap-1.5">
-                  <History className="w-4 h-4 text-[#d4af37]" />
+                <span className="text-xs font-bold text-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-emerald-300" />
                   <span>Riwayat Perjalanan Santri dari Tahun ke Tahun:</span>
                 </span>
-                <span className="text-[10px] text-zinc-400 font-mono">
+                <span className="text-[10px] text-emerald-300/70 font-mono">
                   TAHUN AJARAN → KELAS → STATUS
                 </span>
               </div>
 
               {/* TIMELINE RIWAYAT: TAHUN AJARAN → KELAS → STATUS SANTRI */}
-              <div className="relative pl-6 space-y-3 max-h-72 overflow-y-auto before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#d4af37]/40">
+              <div className="relative pl-6 space-y-3 max-h-72 overflow-y-auto before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-emerald-400/30">
                 {getOrCreateSantriHistory(santriDetailHistory, settings.tahun_ajaran || '2026/2027').map((item, idx) => (
                   <div key={idx} className="relative group">
-                    <div className="absolute -left-6 top-1.5 w-3.5 h-3.5 rounded-full bg-[#d4af37] border-2 border-black shadow" />
+                    <div className="absolute -left-6 top-1.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#02110C] shadow" />
                     
-                    <div className="p-3 rounded-xl bg-[#020e08] border border-[#d4af37]/25 space-y-1">
+                    <div className="p-3 rounded-xl bg-[#02110C] border border-emerald-400/20 space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-xs text-[#f5e298]">
+                        <span className="font-mono font-bold text-xs text-emerald-200">
                           Tahun Ajaran: {item.tahunAjaran}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           item.status === 'Naik Kelas'
                             ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
                             : item.status === 'Lulus'
-                            ? 'bg-amber-950 text-[#f5e298] border border-amber-500/40'
+                            ? 'bg-emerald-900/60 text-emerald-200 border border-emerald-400/40'
                             : item.status === 'Tetap di Kelas'
                             ? 'bg-orange-950 text-orange-300 border border-orange-500/40'
                             : 'bg-blue-950 text-blue-300 border border-blue-500/40'
@@ -15263,12 +15278,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
 
                       {item.keterangan && (
-                        <p className="text-[11px] text-zinc-400">
+                        <p className="text-[11px] text-emerald-200/70">
                           {item.keterangan}
                         </p>
                       )}
 
-                      <div className="text-[10px] text-zinc-500 font-mono pt-0.5">
+                      <div className="text-[10px] text-emerald-300/60 font-mono pt-0.5">
                         Tercatat: {item.tanggalProses}
                       </div>
                     </div>
@@ -15277,11 +15292,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            <div className="text-right pt-2 border-t border-[#d4af37]/20">
+            <div className="text-right pt-2 border-t border-emerald-400/20">
               <button
                 type="button"
                 onClick={() => setSantriDetailHistory(null)}
-                className="px-4 py-2 rounded-xl bg-[#0a301f] border border-[#d4af37]/40 text-xs font-bold text-white hover:bg-[#d4af37] hover:text-black transition"
+                className="btn-pill-dark-3d px-4 py-2 rounded-xl text-xs"
               >
                 Tutup Riwayat
               </button>
@@ -15378,7 +15393,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
           willChange: 'transform, translate, scale, opacity',
         }}
-        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-r from-[#072B20] via-[#041A13] to-[#072B20] border border-emerald-400/30 shadow-xl mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+        className={`fixed bottom-3 inset-x-3 z-50 grid md:hidden grid-cols-5 items-center h-14 px-2 rounded-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.85),0_8px_20px_-6px_rgba(16,185,129,0.12)] mb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
           (isMobileBarVisible || showRadialMenu || showMoreMenuSheet)
             ? 'translate-y-0 opacity-100 scale-100 pointer-events-auto'
             : 'translate-y-[140%] opacity-0 scale-95 pointer-events-none'
@@ -15404,18 +15419,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 aria-hidden="true"
                 className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
                   isActive
-                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                    : 'translate-y-0 w-8 h-8 text-emerald-300/90 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_8px_20px_rgba(0,0,0,0.65)]'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
                 }`}
               >
-                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]'} />
+                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
               </span>
               <span className={`text-[9.5px] sm:text-[10px] tracking-tight leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
                 {tab.shortLabel}
               </span>
               <span
                 aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                className={`w-1.5 h-1.5 rounded-full bg-emerald-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
                   isActive ? 'opacity-100' : 'opacity-0'
                 }`}
               />
@@ -15447,7 +15462,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 icon: Users,
                 x: -118,
                 y: -16,
-                circleClass: 'bg-gradient-to-tr from-emerald-800 to-teal-500 border-emerald-200/70 text-white shadow-[0_6px_16px_rgba(20,184,166,0.5)]',
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-emerald-200/45 text-emerald-50 shadow-[0_6px_16px_rgba(0,0,0,0.55)]',
                 onClick: () => {
                   setActiveTab('santri');
                   setShowRadialMenu(false);
@@ -15460,7 +15475,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 icon: Award,
                 x: -86,
                 y: -72,
-                circleClass: 'bg-gradient-to-tr from-emerald-800 to-emerald-500 border-emerald-300/70 text-white shadow-[0_6px_16px_rgba(16,185,129,0.5)]',
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-emerald-200/45 text-emerald-50 shadow-[0_6px_16px_rgba(0,0,0,0.55)]',
                 onClick: () => {
                   setActiveTab('guru');
                   setShowRadialMenu(false);
@@ -15473,7 +15488,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 icon: MapPin,
                 x: -32,
                 y: -106,
-                circleClass: 'bg-gradient-to-tr from-teal-800 to-cyan-500 border-cyan-200/70 text-white shadow-[0_6px_16px_rgba(34,211,238,0.45)]',
+                circleClass: 'bg-gradient-to-b from-teal-700 to-teal-900 border-teal-200/45 text-emerald-50 shadow-[0_6px_16px_rgba(0,0,0,0.55)]',
                 onClick: () => {
                   setActiveTab('pengaturan');
                   setActiveControlSection('geofencing_absensi' as any);
@@ -15487,7 +15502,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 icon: Sliders,
                 x: 32,
                 y: -106,
-                circleClass: 'bg-gradient-to-tr from-amber-600 to-amber-300 border-amber-100/80 text-emerald-950 shadow-[0_6px_18px_rgba(251,191,36,0.55)]',
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-emerald-200/45 text-emerald-50 shadow-[0_6px_16px_rgba(0,0,0,0.55)]',
                 onClick: () => {
                   setActiveTab('pengaturan');
                   setShowRadialMenu(false);
@@ -15500,7 +15515,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 icon: Menu,
                 x: 86,
                 y: -72,
-                circleClass: 'bg-gradient-to-tr from-emerald-700 to-lime-500 border-lime-200/70 text-white shadow-[0_6px_16px_rgba(132,204,22,0.45)]',
+                circleClass: 'bg-gradient-to-b from-[#072E21] to-[#031811] border-emerald-300/35 text-emerald-100 shadow-[0_6px_16px_rgba(0,0,0,0.55)]',
                 onClick: () => {
                   setShowRadialMenu(false);
                   setShowMoreMenuSheet(true);
@@ -15512,7 +15527,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 icon: LogOut,
                 x: 118,
                 y: -16,
-                circleClass: 'bg-gradient-to-tr from-red-800 to-rose-500 border-rose-200/70 text-white shadow-[0_6px_16px_rgba(244,63,94,0.5)]',
+                circleClass: 'bg-gradient-to-b from-rose-900/90 to-rose-950 border-rose-400/35 text-rose-100 shadow-[0_6px_16px_rgba(0,0,0,0.55)]',
                 onClick: () => {
                   setShowRadialMenu(false);
                   onLogout();
@@ -15546,7 +15561,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   >
                     <RIcon className="w-5 h-5" />
                   </span>
-                  <span className="text-[9px] font-bold text-white bg-[#03150F] border border-emerald-400/35 px-1.5 py-0.5 rounded-md whitespace-nowrap shadow">
+                  <span className="text-[9px] font-bold text-white bg-[#031811] border border-emerald-300/30 px-1.5 py-0.5 rounded-md whitespace-nowrap shadow">
                     {item.label}
                   </span>
                 </button>
@@ -15564,10 +15579,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <span
               aria-hidden="true"
-              className={`flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-14 h-14 bg-gradient-to-tr from-emerald-500 via-emerald-400 to-amber-300 text-[#03150F] border-2 border-amber-200 ring-4 ring-[#041A13] ${
+              className={`flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-14 h-14 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] ring-4 ring-[#042218] ${
                 showRadialMenu || isMoreTabActive
-                  ? '-translate-y-6 scale-105 shadow-[0_10px_28px_rgba(251,191,36,0.7),0_0_18px_rgba(16,185,129,0.6)]'
-                  : '-translate-y-4 scale-100 shadow-[0_8px_22px_rgba(251,191,36,0.5),0_0_14px_rgba(16,185,129,0.5)]'
+                  ? '-translate-y-6 scale-105 shadow-[0_10px_28px_rgba(0,0,0,0.75),0_0_18px_rgba(16,185,129,0.45)]'
+                  : '-translate-y-4 scale-100 shadow-[0_8px_22px_rgba(0,0,0,0.65),0_0_14px_rgba(16,185,129,0.3)]'
               }`}
             >
               {showRadialMenu ? (
@@ -15598,18 +15613,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 aria-hidden="true"
                 className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
                   isActive
-                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-tr from-emerald-500 to-amber-300 text-[#03150F] border-2 border-amber-200/80 shadow-[0_8px_20px_rgba(251,191,36,0.45)]'
-                    : 'translate-y-0 w-8 h-8 text-emerald-300/90 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                    ? '-translate-y-7 w-12 h-12 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_8px_20px_rgba(0,0,0,0.65)]'
+                    : 'translate-y-0 w-8 h-8 text-emerald-300/90'
                 }`}
               >
-                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]'} />
+                <Icon className={isActive ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
               </span>
               <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
                 {tab.shortLabel}
               </span>
               <span
                 aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full bg-amber-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+                className={`w-1.5 h-1.5 rounded-full bg-emerald-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
                   isActive ? 'opacity-100' : 'opacity-0'
                 }`}
               />
@@ -15625,12 +15640,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClick={() => setShowMoreMenuSheet(false)}
         >
           <div
-            className="w-full bg-gradient-to-b from-[#06241B] to-[#03150F] border-t-2 border-[#D4AF37]/45 rounded-t-3xl px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[82vh] overflow-y-auto shadow-[0_-12px_32px_rgba(0,0,0,0.8)] space-y-4"
+            className="w-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 rounded-t-3xl px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[82vh] overflow-y-auto shadow-[0_-12px_32px_rgba(0,0,0,0.8)] space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2.5">
+            <div className="flex items-center justify-between border-b border-emerald-400/20 pb-2.5">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-5 rounded-full bg-[#D4AF37]" />
+                <span className="w-1.5 h-5 rounded-full bg-emerald-400" />
                 <div>
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-white">
                     Menu Lainnya Admin
@@ -15644,7 +15659,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type="button"
                 onClick={() => setShowMoreMenuSheet(false)}
                 style={{ touchAction: 'manipulation' }}
-                className="min-w-[38px] min-h-[38px] rounded-xl bg-[#041A13] border border-emerald-400/25 text-emerald-200 flex items-center justify-center active:scale-95 transition-transform duration-75"
+                className="btn-pill-dark-3d min-w-[38px] min-h-[38px] !p-0 rounded-xl flex items-center justify-center"
                 aria-label="Tutup Menu Lainnya"
               >
                 <X className="w-4 h-4" />
@@ -15664,14 +15679,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       setShowMoreMenuSheet(false);
                     }}
                     style={{ touchAction: 'manipulation' }}
-                    className={`min-h-[52px] px-3 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 select-none active:scale-95 transition-transform duration-75 ${
+                    className={`min-h-[52px] px-3 py-2.5 rounded-2xl text-left flex items-center justify-between gap-2 select-none transition-[transform,colors] duration-150 ${
                       isActive
-                        ? 'bg-gradient-to-r from-[#D4AF37]/25 to-emerald-900/50 border-[#D4AF37] text-white font-bold shadow-sm'
-                        : 'bg-[#041A13] border-emerald-500/20 text-[#D1FAE5] font-semibold'
+                        ? 'btn-pill-gold-3d'
+                        : 'btn-pill-dark-3d'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#D4AF37]' : 'text-emerald-400'}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-100' : 'text-emerald-300'}`} />
                       <span className="text-[11px] leading-tight line-clamp-2">{tab.label}</span>
                     </div>
                   </button>
@@ -15679,7 +15694,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               })}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-500/20">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-400/20">
               <button
                 type="button"
                 onClick={() => {
@@ -15687,9 +15702,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setShowResetConfirmModal(true);
                 }}
                 style={{ touchAction: 'manipulation' }}
-                className="min-h-[46px] rounded-xl bg-amber-950/70 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 select-none active:scale-95 transition-transform duration-75"
+                className="btn-luxury-danger min-h-[46px] rounded-xl text-xs flex items-center justify-center gap-1.5 select-none"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Rekapan (0)</span>
               </button>
               <button
@@ -15699,7 +15714,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onLogout();
                 }}
                 style={{ touchAction: 'manipulation' }}
-                className="min-h-[46px] rounded-xl bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5 select-none active:scale-95 transition-transform duration-75"
+                className="btn-luxury-danger min-h-[46px] rounded-xl text-xs flex items-center justify-center gap-1.5 select-none"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Keluar Admin</span>

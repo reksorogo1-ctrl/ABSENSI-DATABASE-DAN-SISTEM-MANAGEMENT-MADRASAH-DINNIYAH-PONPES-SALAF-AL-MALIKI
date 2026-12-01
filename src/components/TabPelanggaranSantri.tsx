@@ -394,19 +394,19 @@ export const SuratTakziranPrintModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex flex-col items-center justify-start overflow-y-auto p-3 sm:p-6">
+    <div className="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-start overflow-y-auto p-3 sm:p-6">
       {/* Top Action Bar (Hidden on Print) */}
-      <div className="w-full max-w-4xl card-3d rounded-2xl p-4 mb-4 border-2 border-[#d4af37] bg-[#041f13] flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-2xl">
+      <div className="w-full max-w-4xl card-3d rounded-2xl p-4 mb-4 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811] flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-[0_24px_55px_rgba(0,0,0,0.85)]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#d4af37]/20 border border-[#d4af37]/50 flex items-center justify-center text-[#d4af37]">
+          <div className="w-10 h-10 rounded-xl bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300">
             <Printer className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-white text-gold-3d">
+            <h3 className="text-sm sm:text-base font-extrabold text-white">
               Pratinjau & Cetak Surat Takziran Resmi (Ukuran {mergedTemplate.ukuranKertas})
             </h3>
             <p className="text-[11px] text-emerald-300 font-mono">
-              No. Surat: <b className="text-[#f3e5ab]">{record.nomorSurat || '-'}</b> • Santri: <b className="text-white">{record.namaSantri}</b>
+              No. Surat: <b className="text-emerald-100">{record.nomorSurat || '-'}</b> • Santri: <b className="text-white">{record.namaSantri}</b>
             </p>
           </div>
         </div>
@@ -415,29 +415,29 @@ export const SuratTakziranPrintModal: React.FC<{
           <button
             type="button"
             onClick={handleTriggerBrowserPrint}
-            className="btn-3d-gold px-4 py-2 rounded-xl text-black font-extrabold text-xs flex items-center gap-1.5 shadow-lg hover:brightness-105 transition"
+            className="btn-3d-gold px-4 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5"
           >
-            <Printer className="w-4 h-4 text-black" />
+            <Printer className="w-4 h-4" />
             <span>Cetak Surat</span>
           </button>
 
           <button
             type="button"
             onClick={handleTriggerBrowserPrint}
-            className="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-400/60 text-white font-bold text-xs flex items-center gap-1.5 shadow transition"
+            className="px-3.5 py-2 rounded-xl bg-[#02110C] hover:bg-[#06281D] border border-emerald-400/25 text-emerald-200 font-bold text-xs flex items-center gap-1.5 transition-colors duration-150"
             title="Pilih 'Save as PDF' / 'Simpan sebagai PDF' pada dialog cetak browser"
           >
-            <Download className="w-4 h-4 text-emerald-200" />
+            <Download className="w-4 h-4 text-emerald-300" />
             <span>Simpan PDF</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsEditingLetter(!isEditingLetter)}
-            className={`px-3.5 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition ${
+            className={`px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors duration-150 ${
               isEditingLetter
-                ? 'bg-amber-500 text-black border-amber-300'
-                : 'bg-[#083321] border-[#d4af37]/50 text-[#f3e5ab] hover:text-white'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+                : 'bg-[#02110C] border border-emerald-400/25 text-emerald-200 hover:bg-[#06281D] hover:text-white'
             }`}
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -1315,10 +1315,10 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
           <button
             type="button"
             onClick={() => setActiveIndikatorSubTab('santri')}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition border flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-colors duration-150 flex items-center gap-2 ${
               activeIndikatorSubTab === 'santri'
-                ? 'bg-amber-400 text-black border-amber-200 shadow-lg'
-                : 'bg-[#03150d] text-[#f3e5ab] border-[#d4af37]/35 hover:border-[#d4af37]'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                : 'bg-[#02110C] text-emerald-200 border border-emerald-400/20 hover:bg-[#06281D]'
             }`}
           >
             <UserCheck className="w-4 h-4" />
@@ -1328,10 +1328,10 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
           <button
             type="button"
             onClick={() => setActiveIndikatorSubTab('guru')}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition border flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-colors duration-150 flex items-center gap-2 ${
               activeIndikatorSubTab === 'guru'
-                ? 'bg-amber-400 text-black border-amber-200 shadow-lg'
-                : 'bg-[#03150d] text-[#f3e5ab] border-[#d4af37]/35 hover:border-[#d4af37]'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                : 'bg-[#02110C] text-emerald-200 border border-emerald-400/20 hover:bg-[#06281D]'
             }`}
           >
             <Award className="w-4 h-4" />
@@ -1490,7 +1490,7 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-[#d4af37]/30">
+        <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
           <table className="w-full min-w-[1250px] text-left text-xs">
             <thead className="bg-[#052216] text-[#d4af37] uppercase border-b border-[#d4af37]/30">
               <tr>
@@ -1728,8 +1728,8 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
       {/* MODAL KONFIRMASI PENGUMPULAN TAKZIRAN */}
       {confirmingCollectionRecord && (
-        <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-4">
-          <div className="card-3d rounded-3xl p-6 max-w-md w-full border-2 border-emerald-400 bg-[#041d12] space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="card-3d rounded-3xl p-6 max-w-md w-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)]">
             <div className="flex items-center justify-between border-b border-emerald-500/30 pb-3">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-6 h-6 text-emerald-400" />
@@ -1799,8 +1799,8 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
       {/* MODAL DETAIL & RIWAYAT PELANGGARAN SANTRI */}
       {historyModalRecord && (
-        <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-4">
-          <div className="card-3d rounded-3xl p-6 max-w-xl w-full border-2 border-[#d4af37] bg-[#041d12] space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="card-3d rounded-3xl p-6 max-w-xl w-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)] max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#d4af37]/30 pb-3">
               <div>
                 <h4 className="text-base font-extrabold text-white text-gold-3d">
@@ -1868,8 +1868,8 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
       {/* MODAL LOG AUDIT KEAMANAN */}
       {showAuditModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 md:backdrop-blur-md flex items-center justify-center p-4">
-          <div className="card-3d rounded-3xl p-6 max-w-2xl w-full border-2 border-[#d4af37] bg-[#041d12] space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="card-3d rounded-3xl p-6 max-w-2xl w-full bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)] max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#d4af37]/30 pb-3">
               <div>
                 <h4 className="text-base font-extrabold text-white text-gold-3d">
@@ -2085,16 +2085,16 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
 
   return (
     <div className="space-y-6">
-      <div className="card-3d rounded-3xl p-5 sm:p-6 border-2 border-[#d4af37]/50 bg-[#03180f] space-y-6 shadow-2xl">
+      <div className="card-3d rounded-3xl p-5 sm:p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-6 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)]">
         {/* Sub-Tab Pilihan: Indikator Santri vs Peringatan Guru */}
-        <div className="flex flex-wrap gap-2 pb-3 border-b border-[#d4af37]/25">
+        <div className="flex flex-wrap gap-2 pb-3 border-b border-emerald-400/20">
           <button
             type="button"
             onClick={() => setOptionSubTab('santri')}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition border flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-colors duration-150 flex items-center gap-2 ${
               optionSubTab === 'santri'
-                ? 'bg-amber-400 text-black border-amber-200 shadow'
-                : 'bg-[#02100a] text-[#f3e5ab] border-[#d4af37]/30'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                : 'bg-[#02110C] text-emerald-200 border border-emerald-400/20 hover:bg-[#06281D]'
             }`}
           >
             <UserCheck className="w-4 h-4" />
@@ -2104,10 +2104,10 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
           <button
             type="button"
             onClick={() => setOptionSubTab('guru')}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition border flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-colors duration-150 flex items-center gap-2 ${
               optionSubTab === 'guru'
-                ? 'bg-amber-400 text-black border-amber-200 shadow'
-                : 'bg-[#02100a] text-[#f3e5ab] border-[#d4af37]/30'
+                ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                : 'bg-[#02110C] text-emerald-200 border border-emerald-400/20 hover:bg-[#06281D]'
             }`}
           >
             <Award className="w-4 h-4" />
@@ -2125,9 +2125,9 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
         ) : (
           <>
         {/* Header Option Panel Tab */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#d4af37]/30">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-emerald-400/20">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#d4af37]/20 border border-[#d4af37]/60 flex items-center justify-center text-[#d4af37] shadow">
+            <div className="w-11 h-11 rounded-2xl bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300 shadow">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <div>

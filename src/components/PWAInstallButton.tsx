@@ -43,14 +43,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     <>
       {variant === 'banner' ? (
         <div
-          className={`flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#031d11]/95 to-[#0b2918]/95 border border-[#d4af37]/40 shadow-xl ${className}`}
+          className={`flex items-center justify-between p-3 rounded-2xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] ${className}`}
         >
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-[#d4af37]/20 border border-[#d4af37]/40 flex items-center justify-center text-[#d4af37] shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#02110C] border border-emerald-400/20 flex items-center justify-center text-emerald-300 shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-white text-gold-3d">
+              <p className="text-xs font-bold text-white">
                 Instal Aplikasi SIM Al-Maliki
               </p>
               <p className="text-[11px] text-emerald-300">
@@ -61,7 +61,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <button
             onClick={handleInstallClick}
             disabled={isInstalling}
-            className="btn-3d-gold flex items-center space-x-1.5 text-black font-extrabold text-xs"
+            className="btn-3d-gold flex items-center space-x-1.5 font-semibold text-xs"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{isInstalling ? 'Memasang...' : 'Instal Aplikasi'}</span>
@@ -71,7 +71,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           onClick={handleInstallClick}
           disabled={isInstalling}
-          className={`btn-3d-gold flex items-center space-x-1.5 text-black font-extrabold text-xs ${className}`}
+          className={`btn-3d-gold flex items-center space-x-1.5 font-semibold text-xs ${className}`}
           title="Instal Aplikasi SIM Salaf Al-Maliki ke Perangkat"
         >
           <Download className="w-3.5 h-3.5" />
@@ -81,7 +81,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <button
           onClick={handleInstallClick}
           disabled={isInstalling}
-          className={`btn-3d-gold flex items-center space-x-1 text-black font-bold text-[11px] px-2.5 py-1.5 ${className}`}
+          className={`btn-3d-gold flex items-center space-x-1 font-semibold text-[11px] px-2.5 py-1.5 ${className}`}
           title="Instal Aplikasi ke HP/Desktop"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
@@ -92,21 +92,21 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {/* iOS Safari Guide Modal */}
       {showIOSModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 md:backdrop-blur-sm animate-fadeIn">
-          <div className="card-3d-glass rounded-3xl p-6 max-w-sm w-full space-y-4 border border-[#d4af37]/50 text-center relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fadeIn">
+          <div className="card-3d-glass rounded-3xl p-6 max-w-sm w-full space-y-4 text-center relative">
             <button
               onClick={() => setShowIOSModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white bg-black/40 border border-white/10"
+              className="absolute top-4 right-4 p-1.5 rounded-full text-emerald-300 hover:text-white bg-[#02110C] border border-emerald-400/20"
               aria-label="Tutup"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#d4af37]/20 border border-[#d4af37]/40 flex items-center justify-center text-[#d4af37]">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300">
               <Smartphone className="w-7 h-7" />
             </div>
 
-            <h3 className="text-base font-bold text-white text-gold-3d">
+            <h3 className="text-base font-bold text-white">
               Cara Instal di iPhone / iPad
             </h3>
 
@@ -136,7 +136,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
             <button
               onClick={() => setShowIOSModal(false)}
-              className="w-full btn-3d-gold text-black font-bold text-xs py-2"
+              className="w-full btn-3d-gold font-semibold text-xs py-2"
             >
               Saya Mengerti
             </button>

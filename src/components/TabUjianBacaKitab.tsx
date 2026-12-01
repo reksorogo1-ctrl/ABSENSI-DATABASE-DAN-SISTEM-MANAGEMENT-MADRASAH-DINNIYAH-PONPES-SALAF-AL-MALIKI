@@ -422,7 +422,7 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
                 </button>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="w-full max-w-full overflow-x-auto">
                 <table className="w-full text-xs text-left min-w-[880px]">
                   <thead className="bg-[#031520] text-blue-200 border-b border-blue-500/25">
                     <tr>

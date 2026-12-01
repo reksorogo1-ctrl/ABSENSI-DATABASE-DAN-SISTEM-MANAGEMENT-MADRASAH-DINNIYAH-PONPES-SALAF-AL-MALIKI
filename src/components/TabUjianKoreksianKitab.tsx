@@ -242,16 +242,16 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
   return (
     <div className="space-y-6">
       {/* HEADER STANDALONE: TAB KOREKSIAN KITAB */}
-      <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-amber-500/40 bg-gradient-to-r from-[#211504] via-[#150d02] to-[#2e1c05]">
+      <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811]">
         <div className="flex items-center space-x-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-amber-800 flex items-center justify-center text-black shadow">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shadow">
             <CheckSquare className="w-5 h-5 stroke-[2.4]" />
           </div>
           <div>
             <h2 className="text-lg font-black text-white">
               TAB KOREKSIAN KITAB (TAM / NAQISH & BATAS MATERI KURIKULUM)
             </h2>
-            <p className="text-xs text-amber-200/85 mt-0.5">
+            <p className="text-xs text-emerald-200/85 mt-0.5">
               Pemeriksaan makna kitab per kelas (Tam / Naqish), tabel batas materi terkoneksi Kurikulum, Her Koreksian, dan Surat Takziran otomatis.
             </p>
           </div>
@@ -407,7 +407,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
                   {rows.length} Pelajaran / Kitab
                 </span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="w-full max-w-full overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-[#140d02] text-amber-200 border-b border-amber-500/20">
                     <tr>
@@ -463,7 +463,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="w-full max-w-full overflow-x-auto">
               <table className="w-full text-xs text-left min-w-[920px]">
                 <thead className="bg-[#140d02] text-amber-200 border-b border-amber-500/20">
                   <tr>
@@ -583,7 +583,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
                     {rows.length} Santri Naqish
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full max-w-full overflow-x-auto">
                   <table className="w-full text-xs text-left min-w-[780px]">
                     <thead className="bg-[#1b0803] text-amber-200 border-b border-red-500/20">
                       <tr>

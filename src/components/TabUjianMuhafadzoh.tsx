@@ -426,10 +426,10 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                 key={val}
                 type="button"
                 onClick={() => setSemesterView(val)}
-                className={`px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition ${
+                className={`px-3 py-1 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
                   semesterView === val
-                    ? 'bg-[#d4af37] text-black'
-                    : 'text-zinc-300 hover:text-white'
+                    ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[2px] border-[#02120D]'
+                    : 'text-emerald-200/80 hover:text-white'
                 }`}
               >
                 {label}
@@ -553,7 +553,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                 </button>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="w-full max-w-full overflow-x-auto">
                 <table className="w-full text-xs text-left min-w-[920px]">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/20">
                     <tr>
@@ -711,7 +711,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                     {rows.length} Santri
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="w-full max-w-full overflow-x-auto">
                   <table className="w-full text-xs text-left min-w-[820px]">
                     <thead className="bg-[#1e1203] text-amber-200 border-b border-amber-500/20">
                       <tr>
@@ -820,7 +820,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
           </button>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25">
+        <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
           <table className="w-full text-xs text-left min-w-[820px]">
             <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/25">
               <tr>
@@ -966,7 +966,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
 
                 <div className="w-full h-1.5 rounded-full bg-black/50 overflow-hidden">
                   <div
-                    className="h-full bg-[#d4af37]"
+                    className="h-full bg-gradient-to-r from-[#084230] to-emerald-400"
                     style={{ width: `${Math.min(100, Math.max(5, item.persentaseCapaian))}%` }}
                   />
                 </div>
@@ -989,7 +989,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
         )}
 
         {/* Tabel Lengkap Peringkat Angkatan */}
-        <div className="overflow-x-auto rounded-xl border border-[#d4af37]/25">
+        <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
           <table className="w-full text-xs text-left min-w-[820px]">
             <thead className="bg-[#020e08] text-[#d4af37] border-b border-[#d4af37]/25">
               <tr>
