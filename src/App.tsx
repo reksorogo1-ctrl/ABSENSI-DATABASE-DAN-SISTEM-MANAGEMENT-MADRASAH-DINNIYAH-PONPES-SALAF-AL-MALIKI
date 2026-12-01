@@ -44,6 +44,9 @@ import { PengurusDashboard } from './components/PengurusDashboard';
 import { DoorTransition } from './components/DoorTransition';
 import { LoginScreen } from './components/LoginScreen';
 import { motion, AnimatePresence } from 'motion/react';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import firebaseConfig from '../firebase-applet-config.json';
 
 function deduplicateSantriList(list: Santri[]): Santri[] {
   if (!Array.isArray(list)) return [];
@@ -412,6 +415,7 @@ export default function App() {
   const [adminUsername, setAdminUsername] = useState<string>('');
   const [adminPassword, setAdminPassword] = useState<string>('');
   const [loginError, setLoginError] = useState<string>('');
+  const [googleLoading, setGoogleLoading] = useState<boolean>(false);
 
   const refreshAllDataFromSupabase = async () => {
     await Promise.all([
@@ -815,40 +819,34 @@ export default function App() {
     }
   };
 
-  // LOGIN VIA PIN 6 DIGIT (RBAC: Admin, Pengurus, Walisantri)
-  const handlePinLogin = (pin: string, mode: 'wali' | 'pengurus' | 'admin'): { ok: boolean; error?: string } => {
+  // LOGIN VIA PIN 6 DIGIT (RBAC: Auto-deteksi Admin, Pengurus, atau Walisantri)
+  const handlePinLogin = (pin: string, _mode?: 'wali' | 'pengurus' | 'admin'): { ok: boolean; error?: string } => {
     const cleanPin = pin.replace(/\D/g, '').slice(0, 6);
     if (cleanPin.length !== 6) {
       return { ok: false, error: 'Masukkan tepat 6 digit angka PIN.' };
     }
 
-    if (mode === 'admin') {
-      const validAdminPin = (settings.pin_admin || '123456').trim();
-      if (cleanPin === validAdminPin) {
-        setLoginError('');
-        setShowDoors(true);
-        setSession({
-          role: 'admin',
-          identifier: 'admin'
-        });
-        return { ok: true };
-      }
-      return { ok: false, error: 'PIN Admin 6 digit tidak sesuai.' };
+    const validAdminPin = (settings.pin_admin || '123456').trim();
+    if (cleanPin === validAdminPin) {
+      setLoginError('');
+      setShowDoors(true);
+      setSession({
+        role: 'admin',
+        identifier: 'admin'
+      });
+      return { ok: true };
     }
 
-    if (mode === 'pengurus') {
-      const foundPengurus = pengurusList.find(p => (p.pin || '').trim() === cleanPin);
-      if (foundPengurus) {
-        setLoginError('');
-        setShowDoors(true);
-        setSession({
-          role: 'pengurus',
-          identifier: foundPengurus.id,
-          pengurusData: foundPengurus
-        });
-        return { ok: true };
-      }
-      return { ok: false, error: 'PIN Pengurus 6 digit tidak valid atau belum terdaftar.' };
+    const foundPengurus = pengurusList.find(p => (p.pin || '').trim() === cleanPin);
+    if (foundPengurus) {
+      setLoginError('');
+      setShowDoors(true);
+      setSession({
+        role: 'pengurus',
+        identifier: foundPengurus.id,
+        pengurusData: foundPengurus
+      });
+      return { ok: true };
     }
 
     const foundSantri = santriList.find(s => (s.pin || '').trim() === cleanPin);
@@ -862,94 +860,147 @@ export default function App() {
       });
       return { ok: true };
     }
-    return { ok: false, error: 'PIN Walisantri 6 digit tidak valid atau belum diatur oleh Admin.' };
+
+    return { ok: false, error: 'PIN 6 digit tidak valid atau belum terdaftar.' };
   };
 
-  // LOGIN LOGIC:
-  // Wali Santri: Username = NAMA SANTRI, Password = NIS SANTRI (bisa diatur via Option Panel)
+  // LOGIN LOGIC (Auto-deteksi Admin, Pengurus, dan Wali Santri):
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
 
-    if (loginMode === 'wali') {
-      const cleanName = santriNamaInput.trim().toLowerCase();
-      const cleanPass = santriPasswordInput.trim();
+    const rawUser =
+      (loginMode === 'admin'
+        ? adminUsername
+        : loginMode === 'pengurus'
+        ? pengurusNamaInput
+        : santriNamaInput) ||
+      santriNamaInput ||
+      pengurusNamaInput ||
+      adminUsername;
+    const rawPass =
+      (loginMode === 'admin'
+        ? adminPassword
+        : loginMode === 'pengurus'
+        ? pengurusPasswordInput
+        : santriPasswordInput) ||
+      santriPasswordInput ||
+      pengurusPasswordInput ||
+      adminPassword;
 
-      // Find santri by name (or NIS if entered in name field)
-      const found = santriList.find(s => 
-        s.nama.toLowerCase().trim() === cleanName || 
-        s.id.toLowerCase().trim() === cleanName
-      );
+    const cleanUser = rawUser.trim();
+    const cleanUserLower = cleanUser.toLowerCase();
+    const cleanPass = rawPass.trim();
 
-      if (!found) {
-        setLoginError('Nama santri atau kata sandi tidak sesuai. Pastikan penulisan nama lengkap benar.');
-        return;
-      }
+    if (!cleanUser || !cleanPass) {
+      setLoginError('Masukkan username/nama/NIS dan kata sandi Anda.');
+      return;
+    }
 
-      // Check password: match santri.password (custom) or default to santri.id (NIS)
-      const expectedPassword = (found.password || found.id).trim();
-      const cleanExpected = expectedPassword.toLowerCase();
-      const cleanInput = cleanPass.toLowerCase();
-
-      const isPasswordMatch = 
-        cleanInput === cleanExpected ||
-        cleanInput === found.id.toLowerCase() ||
-        cleanInput === cleanExpected.replace(/^s-/, '') ||
-        cleanInput === found.id.toLowerCase().replace(/^s-/, '');
-
-      if (!isPasswordMatch) {
-        setLoginError('Kata sandi / NIS santri tidak sesuai. Hubungi Admin jika lupa kata sandi.');
-        return;
-      }
-
-      // Logged in as Wali Santri with strict Row-Level Security
-      setShowDoors(true);
-      setSession({
-        role: 'wali_santri',
-        identifier: found.id,
-        santriData: found
-      });
-    } else if (loginMode === 'pengurus') {
-      // Pengurus Login
-      const cleanName = pengurusNamaInput.trim().toLowerCase();
-      const cleanPass = pengurusPasswordInput.trim();
-
-      const found = pengurusList.find(p => 
-        p.nama.toLowerCase().trim() === cleanName || 
-        p.id.toLowerCase().trim() === cleanName ||
-        p.nama.toLowerCase().includes(cleanName)
-      );
-
-      if (!found) {
-        setLoginError('Nama pengurus atau kata sandi tidak sesuai. Pastikan nama pengurus benar.');
-        return;
-      }
-
-      const expectedPassword = (found.password || 'pengurus123').trim();
-      if (cleanPass !== expectedPassword) {
-        setLoginError('Kata sandi pengurus tidak sesuai. Hubungi Admin jika lupa kata sandi.');
-        return;
-      }
-
-      // Logged in as Pengurus
-      setShowDoors(true);
-      setSession({
-        role: 'pengurus',
-        identifier: found.id,
-        pengurusData: found
-      });
-    } else {
-      // Admin Login
+    // 1. Cek Administrator
+    if (cleanUserLower === 'admin') {
       const validAdminPass = settings.password_admin || 'salaf123';
-      if (adminUsername.trim() === 'admin' && adminPassword === validAdminPass) {
+      if (cleanPass === validAdminPass) {
         setShowDoors(true);
         setSession({
           role: 'admin',
           identifier: 'admin'
         });
       } else {
-        setLoginError('Username atau kata sandi administrator tidak sesuai.');
+        setLoginError('Kata sandi administrator tidak sesuai.');
       }
+      return;
+    }
+
+    // 2. Cek Pengurus / Ustadz (cocokkan tepat dulu, lalu partial)
+    const matchedPengurus =
+      pengurusList.find(
+        p => p.nama.toLowerCase().trim() === cleanUserLower || p.id.toLowerCase().trim() === cleanUserLower
+      ) ||
+      pengurusList.find(p => p.nama.toLowerCase().includes(cleanUserLower));
+
+    if (matchedPengurus) {
+      const expectedPengurusPass = (matchedPengurus.password || 'pengurus123').trim();
+      if (cleanPass === expectedPengurusPass) {
+        setShowDoors(true);
+        setSession({
+          role: 'pengurus',
+          identifier: matchedPengurus.id,
+          pengurusData: matchedPengurus
+        });
+        return;
+      }
+    }
+
+    // 3. Cek Wali Santri (Nama Lengkap atau NIS Santri)
+    const matchedSantri = santriList.find(
+      s => s.nama.toLowerCase().trim() === cleanUserLower || s.id.toLowerCase().trim() === cleanUserLower
+    );
+
+    if (matchedSantri) {
+      const expectedPassword = (matchedSantri.password || matchedSantri.id).trim();
+      const cleanExpected = expectedPassword.toLowerCase();
+      const cleanInput = cleanPass.toLowerCase();
+
+      const isPasswordMatch =
+        cleanInput === cleanExpected ||
+        cleanInput === matchedSantri.id.toLowerCase() ||
+        cleanInput === cleanExpected.replace(/^s-/, '') ||
+        cleanInput === matchedSantri.id.toLowerCase().replace(/^s-/, '');
+
+      if (isPasswordMatch) {
+        setShowDoors(true);
+        setSession({
+          role: 'wali_santri',
+          identifier: matchedSantri.id,
+          santriData: matchedSantri
+        });
+        return;
+      }
+    }
+
+    if (matchedPengurus || matchedSantri) {
+      setLoginError('Kata sandi tidak sesuai. Periksa kembali atau hubungi Admin jika lupa sandi.');
+    } else {
+      setLoginError('Username, Nama, atau NIS tidak ditemukan. Pastikan penulisan sudah benar.');
+    }
+  };
+
+  const handleGoogleLoginFlow = async () => {
+    if (googleLoading) return;
+    setLoginError('');
+    setGoogleLoading(true);
+    try {
+      const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const result = await signInWithPopup(auth, provider);
+      const email = result.user?.email?.trim() || '';
+      if (!isAuthorizedAdminEmail(email, settings)) {
+        await signOut(auth).catch(() => {});
+        setLoginError(
+          `Akun Google (${email || 'tidak diketahui'}) belum terdaftar sebagai Administrator resmi. Silakan gunakan PIN/Sandi Admin.`
+        );
+        return;
+      }
+      setLoginError('');
+      setShowDoors(true);
+      setSession({
+        role: 'admin',
+        identifier: email || 'admin'
+      });
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setLoginError('Proses masuk dengan Google dibatalkan.');
+      } else if (code === 'auth/popup-blocked') {
+        setLoginError('Popup login Google diblokir browser. Izinkan pop-up atau gunakan Username/PIN Admin.');
+      } else {
+        setLoginError('Gagal masuk dengan akun Google. Silakan coba lagi atau gunakan PIN 6 Digit.');
+      }
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -1966,6 +2017,8 @@ export default function App() {
         showForgotPasswordModal={showForgotPasswordModal} setShowForgotPasswordModal={setShowForgotPasswordModal}
         onSubmit={handleLoginSubmit}
         onPinLogin={handlePinLogin}
+        onGoogleSignIn={handleGoogleLoginFlow}
+        googleLoading={googleLoading}
       />
     );
   }

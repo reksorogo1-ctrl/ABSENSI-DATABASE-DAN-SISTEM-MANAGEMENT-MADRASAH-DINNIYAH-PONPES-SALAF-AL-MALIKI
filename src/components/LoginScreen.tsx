@@ -2,19 +2,14 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { motion } from 'motion/react';
 import {
   User,
-  Users,
   Lock,
   Eye,
   EyeOff,
   ArrowRight,
+  ArrowLeft,
   X,
   HelpCircle,
   MessageCircle,
-  BookOpen,
-  HeartHandshake,
-  Star,
-  ShieldCheck,
-  Calendar,
   Instagram,
   Youtube,
   Music2,
@@ -23,10 +18,10 @@ import {
   Delete,
   RotateCcw,
   AlertCircle,
+  ShieldCheck,
+  Loader2,
 } from 'lucide-react';
 import { AppSettings } from '../types';
-import { resolveLogos } from '../brand';
-import { LogoFrame } from './BrandLogos';
 import { PWAInstallButton } from './PWAInstallButton';
 
 type LoginMode = 'wali' | 'pengurus' | 'admin';
@@ -58,16 +53,18 @@ interface LoginScreenProps {
   setShowForgotPasswordModal: (b: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
   onPinLogin: (pin: string, mode: LoginMode) => { ok: boolean; error?: string };
+  onGoogleSignIn?: () => void;
+  googleLoading?: boolean;
 }
 
-const inputCls =
-  'w-full pl-11 pr-11 py-3.5 rounded-2xl bg-[#02140D]/85 border border-emerald-400/25 text-white text-sm placeholder:text-emerald-200/45 focus:outline-none focus:border-amber-300/80 focus:ring-1 focus:ring-amber-300/50 shadow-inner transition-[border-color,box-shadow] duration-150';
+const LOGIN_SQUARE_LOGO =
+  'https://cdn.phototourl.com/member/2026-11-24-cf78346d-63c9-44eb-99d6-25e243ba1e51.png';
 
-const ROLE_META: { id: LoginMode; label: string; Icon: React.ElementType; pinPrompt: string }[] = [
-  { id: 'admin', label: 'Admin', Icon: Lock, pinPrompt: 'Masukkan 6 digit PIN Administrator' },
-  { id: 'pengurus', label: 'Pengurus', Icon: Users, pinPrompt: 'Masukkan 6 digit PIN Pengurus' },
-  { id: 'wali', label: 'Wali Santri', Icon: User, pinPrompt: 'Masukkan 6 digit PIN Wali Santri' },
-];
+const inputCls =
+  'w-full pl-11 pr-11 py-3.5 rounded-2xl bg-[#02120D]/90 border border-emerald-400/20 text-emerald-50 text-sm placeholder:text-emerald-200/40 focus:outline-none focus:border-emerald-300/65 focus:ring-1 focus:ring-emerald-400/35 shadow-inner transition-[border-color,box-shadow] duration-150';
+
+const matte3DBtnCls =
+  'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-semibold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-b-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)] hover:brightness-110 active:translate-y-[2px] active:border-b transition-[transform,translate,background-color,border-color,color,filter] duration-150 select-none';
 
 const KEYPAD_KEYS: Array<{ value: string; type: 'digit' | 'reset' | 'backspace'; label: string }> = [
   { value: '1', type: 'digit', label: '1' },
@@ -88,21 +85,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
   const {
     settings,
     loginMode,
-    setLoginMode,
     loginError,
     setLoginError,
     santriNamaInput,
     setSantriNamaInput,
     santriPasswordInput,
     setSantriPasswordInput,
-    pengurusNamaInput,
-    setPengurusNamaInput,
-    pengurusPasswordInput,
-    setPengurusPasswordInput,
-    adminUsername,
-    setAdminUsername,
-    adminPassword,
-    setAdminPassword,
     showPassword,
     setShowPassword,
     rememberMe,
@@ -111,28 +99,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
     setShowForgotPasswordModal,
     onSubmit,
     onPinLogin,
+    onGoogleSignIn,
+    googleLoading = false,
   } = p;
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>('password');
   const [pinDigits, setPinDigits] = useState<string>('');
   const [pinErrorFlash, setPinErrorFlash] = useState<boolean>(false);
   const [pinProcessing, setPinProcessing] = useState<boolean>(false);
-
-  const logos = resolveLogos(settings);
-
-  const pickMode = (m: LoginMode) => {
-    setLoginMode(m);
-    setLoginError('');
-    setPinDigits('');
-    setPinErrorFlash(false);
-    setPinProcessing(false);
-    setSantriNamaInput('');
-    setSantriPasswordInput('');
-    setPengurusNamaInput('');
-    setPengurusPasswordInput('');
-    setAdminUsername('');
-    setAdminPassword('');
-  };
 
   const switchAuthMethod = (method: AuthMethod) => {
     if (method === authMethod) return;
@@ -220,8 +194,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
     { href: resolveWaUrl(settings.link_wa), Icon: MessageCircle, t: 'WhatsApp', id: 'social-whatsapp' },
   ];
 
-  const activeRoleMeta = ROLE_META.find((r) => r.id === loginMode) || ROLE_META[2];
-
   const eyeBtn = (
     <button
       type="button"
@@ -230,7 +202,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
       aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
       tabIndex={authMethod === 'password' ? 0 : -1}
       style={{ touchAction: 'manipulation' }}
-      className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl flex items-center justify-center text-emerald-300/80 hover:text-amber-200 transition-colors"
+      className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl flex items-center justify-center text-emerald-300/75 hover:text-emerald-100 transition-colors"
     >
       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
     </button>
@@ -238,17 +210,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
 
   return (
     <div
-      className="login-screen min-h-[100dvh] w-full relative text-[#D1FAE5] font-sans overflow-x-hidden bg-[#03150F]"
+      className="login-screen min-h-[100dvh] w-full relative text-[#D1FAE5] font-sans overflow-x-hidden bg-[#042218] flex flex-col justify-center"
       data-testid="login-screen"
-      style={{
-        backgroundImage: `linear-gradient(160deg, rgba(2,18,12,0.72) 0%, rgba(3,21,15,0.88) 65%, rgba(1,12,8,0.95) 100%), url('/assets/islamic_library_login_bg.jpg')`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
     >
-      {/* Subtle architectural grid overlay */}
-      <div className="absolute inset-0 opacity-[0.06] pointer-events-none bg-cyber-emerald-grid" />
-      <div className="absolute top-1/4 right-1/4 w-96 h-96 rounded-full bg-emerald-500/10 blur-[120px] pointer-events-none" />
+      {/* Alive Emerald Radial Glow & Subtle Micro-Dot / Grid Texture (No Wallpaper Photo) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.16),transparent_65%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 opacity-[0.04] pointer-events-none"
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(167, 243, 208, 0.95) 1px, transparent 1px), linear-gradient(to right, rgba(16, 185, 129, 0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(16, 185, 129, 0.25) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      />
 
       {/* Help / Forgot Password Modal */}
       {showForgotPasswordModal && (
@@ -260,7 +238,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-md rounded-2xl p-6 bg-gradient-to-br from-[#093426] via-[#052017] to-[#03140E] border-t border-l border-amber-400/40 border-b-2 border-r border-black/65 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.82),0_10px_25px_-5px_rgba(16,185,129,0.14)] relative text-left"
+            className="w-full max-w-md rounded-2xl p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_32px_70px_-12px_rgba(0,0,0,0.85)] relative text-left"
           >
             <button
               type="button"
@@ -272,40 +250,40 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
               <X className="w-4 h-4" />
             </button>
             <div className="flex items-center space-x-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-[#0b3824] border border-[#d4af37] flex items-center justify-center text-[#d4af37] shadow">
+              <div className="w-10 h-10 rounded-xl bg-[#05291E] border border-emerald-300/35 flex items-center justify-center text-emerald-200 shadow">
                 <HelpCircle className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-base font-bold text-white text-gold-3d">Bantuan Sandi & PIN Masuk</h4>
-                <p className="text-[11px] text-emerald-300">Panduan pemulihan akses akun Madrasah & Pesantren</p>
+                <h4 className="text-base font-bold text-white">Bantuan Sandi & PIN Masuk</h4>
+                <p className="text-[11px] text-emerald-300/85">Panduan pemulihan akses akun Madrasah & Pesantren</p>
               </div>
             </div>
             <div className="space-y-3 text-xs text-emerald-100/90 leading-relaxed">
-              <div className="p-3 rounded-xl bg-[#032214] border border-[#d4af37]/30">
-                <b className="text-[#faebaa] block mb-1">1. Wali Santri</b>
+              <div className="p-3 rounded-xl bg-[#02140E] border border-emerald-400/20">
+                <b className="text-emerald-200 block mb-1">1. Wali Santri</b>
                 <p>
                   Kata sandi bawaan adalah <b>Nomor Induk Santri (NIS)</b> (contoh: <code>S-1001</code>), atau gunakan <b>PIN 6 Digit</b> dari Admin.
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-[#032214] border border-[#d4af37]/30">
-                <b className="text-[#faebaa] block mb-1">2. Ustadz & Pengurus</b>
+              <div className="p-3 rounded-xl bg-[#02140E] border border-emerald-400/20">
+                <b className="text-emerald-200 block mb-1">2. Ustadz & Pengurus</b>
                 <p>
                   Sandi bawaan <code>pengurus123</code> atau PIN 6 Digit sesuai pengaturan Administrator di Option Panel.
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-[#032214] border border-[#d4af37]/30">
-                <b className="text-[#faebaa] block mb-1">3. Administrator</b>
+              <div className="p-3 rounded-xl bg-[#02140E] border border-emerald-400/20">
+                <b className="text-emerald-200 block mb-1">3. Administrator</b>
                 <p>
                   Sandi bawaan <code>salaf123</code> dengan username <code>admin</code>, PIN bawaan <code>123456</code>, atau masuk via Google Admin.
                 </p>
               </div>
             </div>
-            <div className="mt-5 pt-4 border-t border-[#d4af37]/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="mt-5 pt-4 border-t border-emerald-400/15 flex flex-col sm:flex-row items-center justify-between gap-3">
               <a
                 href={`${resolveWaUrl(settings.link_wa)}?text=Assalamu%27alaikum%20Admin%20Pesantren%20Salaf,%20saya%20butuh%20bantuan%20sandi%20login%20SIM`}
                 target="_blank"
                 rel="noreferrer"
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Hubungi Admin via WA</span>
@@ -314,7 +292,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                 type="button"
                 data-testid="forgot-close-btn"
                 onClick={() => setShowForgotPasswordModal(false)}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl btn-3d-dark text-[#faebaa] font-bold text-xs"
+                className={`w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs ${matte3DBtnCls}`}
               >
                 Tutup Panduan
               </button>
@@ -323,144 +301,57 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
         </div>
       )}
 
-      <div className="relative z-10 max-w-[1360px] mx-auto min-h-[100dvh] grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] items-center gap-8 lg:gap-12 px-4 sm:px-8 lg:px-12 py-6 sm:py-8 lg:py-10">
-        {/* ================= LEFT: BRAND SHOWCASE (Second on mobile, Left on desktop) ================= */}
-        <div className="order-2 lg:order-1 flex flex-col justify-between gap-6 lg:gap-8 lg:min-h-[600px] login-left">
-          {/* Top bar metadata */}
-          <div className="flex flex-wrap items-center gap-2.5 login-reveal" style={{ animationDelay: '0.05s' }}>
-            <div className="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[#041D15]/75 backdrop-blur-sm border border-emerald-400/20 shadow-md">
-              <Star className="w-4 h-4 text-[#D4AF37] shrink-0" />
-              <span className="text-[11px] sm:text-xs font-bold tracking-[0.12em] uppercase text-[#D1FAE5]">
-                Sistem Informasi Akademik
-              </span>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#041D15]/75 backdrop-blur-sm border border-emerald-400/20 shadow-md">
-              <Calendar className="w-4 h-4 text-[#D4AF37] shrink-0" />
-              <span className="text-[11px] sm:text-xs font-bold tracking-[0.1em] uppercase text-[#D1FAE5]">
-                TA 1447-1448 H / 2026-2027 M
-              </span>
-            </div>
-            <div className="flex items-center gap-2 ml-auto">
-              <PWAInstallButton />
-            </div>
-          </div>
+      {/* Centered Dignified Double-Slider Auth Gateway */}
+      <div className="relative z-10 w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center justify-center gap-5">
+        {/* MAIN 3D PHYSICAL CARD */}
+        <div
+          className="max-w-[460px] md:max-w-[960px] w-full md:min-h-[540px] mx-auto rounded-[2.25rem] bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_32px_70px_-12px_rgba(0,0,0,0.85),0_12px_25px_-8px_rgba(16,185,129,0.15)] overflow-hidden relative flex flex-col login-reveal"
+          data-testid="login-card"
+        >
+          {/* Subtle Top Crystal Rim Highlight */}
+          <div className="absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-emerald-200/50 to-transparent pointer-events-none z-30" />
 
-          {/* Center calligraphy & institution identity */}
-          <div className="flex flex-col items-center lg:items-start text-center lg:text-left gap-4 lg:gap-6 py-2">
-            <div className="login-reveal" style={{ animationDelay: '0.2s' }}>
-              <div
-                className="font-serif text-[#faebaa] text-3xl sm:text-5xl lg:text-[3.25rem] leading-[1.55] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] text-gold-3d"
-                style={{ fontFamily: "'Amiri', serif" }}
-                dir="rtl"
-              >
-                المدرسة الدينية الإسلامية المالكي
-              </div>
-              <h1 className="mt-2 text-2xl sm:text-3xl lg:text-4xl font-black tracking-[0.08em] uppercase text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-                Madrasah Diniyah
-              </h1>
-              <p className="mt-1.5 text-sm sm:text-base lg:text-lg font-bold tracking-[0.08em] uppercase text-[#faebaa]">
-                {settings.nama_pesantren || 'Pondok Pesantren Salaf Al-Maliki Pekalongan'}
-              </p>
-              <div className="mt-4 flex items-center justify-center lg:justify-start gap-3">
-                <span className="h-px w-20 sm:w-32 bg-gradient-to-r from-transparent lg:from-[#d4af37] to-[#d4af37]" />
-                <span className="w-2.5 h-2.5 rotate-45 bg-[#d4af37] shadow-[0_0_12px_rgba(212,175,55,0.9)]" />
-                <span className="h-px w-20 sm:w-32 bg-gradient-to-l from-transparent to-[#d4af37]" />
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom value pillars */}
-          <div
-            className="login-reveal rounded-2xl bg-[#041D15]/75 backdrop-blur-sm border border-emerald-400/20 px-5 sm:px-8 py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 sm:divide-x divide-emerald-500/20 shadow-md"
-            style={{ animationDelay: '0.15s' }}
-          >
-            {[
-              { Icon: BookOpen, t: 'Ilmu', s: 'Sebagai Landasan' },
-              { Icon: HeartHandshake, t: 'Akhlak', s: 'Sebagai Tujuan' },
-              { Icon: Star, t: 'Ukhuwah', s: 'Sebagai Kekuatan' },
-            ].map(({ Icon, t, s }) => (
-              <div key={t} className="flex items-center gap-3.5 sm:justify-center">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-b from-emerald-500/20 to-emerald-950/60 border border-emerald-300/30 shadow-inner flex items-center justify-center text-[#D4AF37] shrink-0">
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="text-left leading-tight">
-                  <div className="text-sm font-black tracking-wider uppercase text-white">{t}</div>
-                  <div className="text-[11px] text-[#faebaa]/85">{s}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ================= RIGHT: FUTURISTIC GLASSMORPHISM LOGIN GATEWAY ================= */}
-        <div className="order-1 lg:order-2 flex flex-col items-center justify-center gap-5 w-full">
-          <div
-            className="max-w-[420px] w-full mx-auto rounded-[2rem] bg-[#041D15]/80 backdrop-blur-md border border-amber-300/30 shadow-[0_20px_50px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-6 sm:p-8 relative overflow-hidden login-reveal"
-            style={{ animationDelay: '0.1s' }}
-            data-testid="login-card"
-          >
-            {/* Top Rim Light Accent */}
-            <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/70 to-transparent pointer-events-none" />
-
-            {/* Card Header: Logo with Soft Gold Glow + Official Title */}
-            <div className="flex flex-col items-center text-center mb-5">
-              <div className="relative flex items-center justify-center mb-3.5">
+          {/* CARD HEADER: Enlarged Tight Square Crest + Title */}
+          <div className="relative z-30 px-5 pt-5 pb-4 sm:px-8 sm:pt-6 sm:pb-5 bg-black/15">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+              {/* Institutional Crest & Title */}
+              <div className="flex flex-col sm:flex-row items-center text-center sm:text-left gap-4 sm:gap-5 min-w-0">
                 <div
-                  className="absolute w-24 h-24 rounded-full bg-amber-400/25 blur-xl pointer-events-none"
-                  aria-hidden="true"
-                />
-                <LogoFrame
-                  src={logos.pondok || logos.madrasah}
-                  alt="Logo Pondok Pesantren Salaf Al-Maliki"
-                  shape="round"
-                  size="md"
-                  testId="login-logo-round"
-                  className="relative z-10 login-logo-slot"
-                />
-              </div>
-              <h2
-                className="text-center text-[11px] sm:text-xs font-extrabold tracking-[0.12em] text-[#faebaa] leading-relaxed uppercase max-w-[340px]"
-                data-testid="login-heading"
-              >
-                SISTEM INFORMASI TERPADU — PONPES SALAF AL-MALIKI PEKALONGAN
-              </h2>
-            </div>
-
-            {/* 1. Horizontal RBAC Role Segmented Control */}
-            <div
-              role="tablist"
-              aria-label="Pilih Peran Akses"
-              className="grid grid-cols-3 p-1 rounded-2xl bg-black/40 border border-emerald-400/20 gap-1 mb-3"
-            >
-              {ROLE_META.map(({ id, label, Icon }) => {
-                const isActive = loginMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    data-testid={`login-role-${id}`}
-                    onClick={() => pickMode(id)}
-                    style={{ touchAction: 'manipulation' }}
-                    className={`min-h-[42px] px-1.5 sm:px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-[11px] sm:text-xs whitespace-nowrap select-none active:scale-95 transition-[transform,background-color,color] duration-150 ${
-                      isActive
-                        ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-[#03150F] font-bold shadow-md'
-                        : 'text-emerald-100/75 hover:text-white font-semibold'
-                    }`}
+                  data-testid="login-logo-round"
+                  className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden border border-emerald-300/35 shadow-[0_14px_30px_rgba(0,0,0,0.65)] shrink-0 login-logo-slot bg-[#031811]"
+                >
+                  <img
+                    src={LOGIN_SQUARE_LOGO}
+                    alt="Logo Pondok Pesantren Salaf Al-Maliki"
+                    className="w-full h-full object-cover block"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div
+                    className="font-serif text-emerald-100/95 text-base sm:text-xl leading-tight"
+                    style={{ fontFamily: "'Amiri', serif" }}
+                    dir="rtl"
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
+                    المدرسة الدينية الإسلامية المالكي
+                  </div>
+                  <h1
+                    className="text-sm sm:text-lg md:text-xl font-extrabold tracking-[0.12em] text-white uppercase leading-snug mt-1"
+                    data-testid="login-heading"
+                  >
+                    SISTEM INFORMASI TERPADU
+                  </h1>
+                  <p className="text-xs sm:text-sm font-medium tracking-wider text-emerald-200/85 uppercase truncate mt-0.5">
+                    {settings.nama_pesantren || 'PONPES SALAF AL-MALIKI PEKALONGAN'}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            {/* 2. Method Switcher: Username & Sandi vs PIN 6 Digit */}
+            {/* Mobile-only Concave Switcher (Username & Sandi <-> PIN 6 Digit) */}
             <div
               role="tablist"
-              aria-label="Pilih Metode Masuk"
-              className="grid grid-cols-2 p-1 rounded-xl bg-[#02120C]/75 border border-emerald-400/20 gap-1 mb-4"
+              aria-label="Pilih Metode Login Mobile"
+              className="md:hidden p-1.5 rounded-2xl bg-[#02110C] shadow-inner border border-emerald-500/15 grid grid-cols-2 gap-1.5 w-full mt-3.5"
             >
               <button
                 type="button"
@@ -469,10 +360,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                 data-testid="auth-method-password"
                 onClick={() => switchAuthMethod('password')}
                 style={{ touchAction: 'manipulation' }}
-                className={`min-h-[38px] px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] sm:text-xs whitespace-nowrap select-none active:scale-95 transition-[transform,background-color,border-color,color] duration-150 border ${
+                className={`min-h-[42px] px-2 rounded-xl flex items-center justify-center gap-1.5 text-[11px] whitespace-nowrap ${
                   authMethod === 'password'
-                    ? 'bg-emerald-500/20 border-amber-300/40 text-amber-200 font-bold shadow-sm'
-                    : 'bg-transparent border-transparent text-emerald-200/70 hover:text-white font-medium'
+                    ? matte3DBtnCls
+                    : 'text-emerald-200/70 hover:text-emerald-50 font-medium border border-transparent select-none'
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5 shrink-0" />
@@ -485,196 +376,208 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                 data-testid="auth-method-pin"
                 onClick={() => switchAuthMethod('pin')}
                 style={{ touchAction: 'manipulation' }}
-                className={`min-h-[38px] px-2.5 rounded-lg flex items-center justify-center gap-1.5 text-[11px] sm:text-xs whitespace-nowrap select-none active:scale-95 transition-[transform,background-color,border-color,color] duration-150 border ${
+                className={`min-h-[42px] px-2 rounded-xl flex items-center justify-center gap-1.5 text-[11px] whitespace-nowrap ${
                   authMethod === 'pin'
-                    ? 'bg-emerald-500/20 border-amber-300/40 text-amber-200 font-bold shadow-sm'
-                    : 'bg-transparent border-transparent text-emerald-200/70 hover:text-white font-medium'
+                    ? matte3DBtnCls
+                    : 'text-emerald-200/70 hover:text-emerald-50 font-medium border border-transparent select-none'
                 }`}
               >
                 <Grid3x3 className="w-3.5 h-3.5 shrink-0" />
                 <span>PIN 6 Digit</span>
               </button>
             </div>
+          </div>
 
-            {/* Inline Auth Error Alert */}
-            {loginError && (
+          {/* Thin Glowing Divider Line Below Header */}
+          <div className="h-px w-full bg-gradient-to-r from-transparent via-emerald-400/35 to-transparent relative z-30 shrink-0" />
+
+          {/* DOUBLE-SLIDER AUTH STAGE */}
+          <div className="relative overflow-hidden flex-1 flex flex-col">
+            {/* Track: 200% horizontal slider on <768px, 2-column stage on >=768px */}
+            <div
+              className={`flex-1 flex w-[200%] md:w-full md:grid md:grid-cols-2 md:min-h-[440px] transition-[transform,translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:transition-none will-change-transform ${
+                authMethod === 'pin' ? '-translate-x-1/2 md:translate-x-0' : 'translate-x-0'
+              }`}
+            >
+              {/* ================= SISI KIRI: FORM USERNAME & PASSWORD + GOOGLE ADMIN ================= */}
               <div
-                data-testid="login-error"
-                role="alert"
-                className="mb-4 px-3.5 py-2.5 rounded-xl bg-red-950/85 border border-red-400/50 text-red-100 text-xs flex items-start gap-2 shadow-lg animate-shake"
-              >
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                <span className="leading-snug">{loginError}</span>
-              </div>
-            )}
-
-            {/* 3. Smooth GPU-Composited Dual Panel Container */}
-            <div className="grid grid-cols-1 relative overflow-hidden">
-              {/* PANEL A: USERNAME & SANDI */}
-              <form
-                onSubmit={onSubmit}
-                data-testid="login-form"
                 aria-hidden={authMethod !== 'password'}
-                style={{ transitionProperty: 'transform, translate, scale, opacity' }}
-                className={`col-start-1 row-start-1 space-y-3.5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+                style={{ transitionProperty: 'transform, scale, opacity' }}
+                className={`w-1/2 md:w-full shrink-0 p-6 sm:p-8 lg:px-12 lg:py-9 flex flex-col justify-center duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
                   authMethod === 'password'
-                    ? 'translate-x-0 scale-100 opacity-100 pointer-events-auto relative z-10'
-                    : '-translate-x-6 scale-[0.97] opacity-0 pointer-events-none select-none'
+                    ? 'opacity-100 scale-100 pointer-events-auto'
+                    : 'md:opacity-25 md:scale-[0.97] md:pointer-events-none'
                 }`}
               >
-                {loginMode === 'wali' && (
-                  <>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-amber-300/85 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        data-testid="login-username-input"
-                        type="text"
-                        value={santriNamaInput}
-                        required={authMethod === 'password'}
-                        tabIndex={authMethod === 'password' ? 0 : -1}
-                        autoComplete="off"
-                        placeholder="Nama / NIS Santri"
-                        className={inputCls}
-                        onChange={(e) => setSantriNamaInput(e.target.value)}
-                      />
-                    </div>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-amber-300/85 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        data-testid="login-password-input"
-                        type={showPassword ? 'text' : 'password'}
-                        value={santriPasswordInput}
-                        onChange={(e) => setSantriPasswordInput(e.target.value)}
-                        placeholder="Kata Sandi (NIS)"
-                        required={authMethod === 'password'}
-                        tabIndex={authMethod === 'password' ? 0 : -1}
-                        autoComplete="new-password"
-                        className={`${inputCls} font-mono`}
-                      />
-                      {eyeBtn}
-                    </div>
-                  </>
-                )}
-
-                {loginMode === 'pengurus' && (
-                  <>
-                    <div className="relative">
-                      <Users className="w-4 h-4 text-amber-300/85 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        data-testid="login-username-input"
-                        type="text"
-                        value={pengurusNamaInput}
-                        required={authMethod === 'password'}
-                        tabIndex={authMethod === 'password' ? 0 : -1}
-                        autoComplete="off"
-                        placeholder="Nama Pengurus"
-                        className={inputCls}
-                        onChange={(e) => setPengurusNamaInput(e.target.value)}
-                      />
-                    </div>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-amber-300/85 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        data-testid="login-password-input"
-                        type={showPassword ? 'text' : 'password'}
-                        value={pengurusPasswordInput}
-                        onChange={(e) => setPengurusPasswordInput(e.target.value)}
-                        placeholder="Kata Sandi"
-                        required={authMethod === 'password'}
-                        tabIndex={authMethod === 'password' ? 0 : -1}
-                        autoComplete="new-password"
-                        className={`${inputCls} font-mono`}
-                      />
-                      {eyeBtn}
-                    </div>
-                  </>
-                )}
-
-                {loginMode === 'admin' && (
-                  <>
-                    <div className="relative">
-                      <ShieldCheck className="w-4 h-4 text-amber-300/85 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        data-testid="login-username-input"
-                        type="text"
-                        value={adminUsername}
-                        onChange={(e) => setAdminUsername(e.target.value)}
-                        placeholder="Username Admin"
-                        required={authMethod === 'password'}
-                        tabIndex={authMethod === 'password' ? 0 : -1}
-                        autoComplete="off"
-                        className={inputCls}
-                      />
-                    </div>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-amber-300/85 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        data-testid="login-password-input"
-                        type={showPassword ? 'text' : 'password'}
-                        value={adminPassword}
-                        onChange={(e) => setAdminPassword(e.target.value)}
-                        placeholder="Kata Sandi"
-                        required={authMethod === 'password'}
-                        tabIndex={authMethod === 'password' ? 0 : -1}
-                        autoComplete="new-password"
-                        className={`${inputCls} font-mono`}
-                      />
-                      {eyeBtn}
-                    </div>
-                  </>
-                )}
-
-                <div className="flex items-center justify-between text-xs pt-0.5">
-                  <label className="flex items-center gap-2 cursor-pointer select-none text-emerald-100/90 font-medium">
-                    <input
-                      data-testid="remember-me-checkbox"
-                      type="checkbox"
-                      checked={rememberMe}
-                      tabIndex={authMethod === 'password' ? 0 : -1}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 accent-amber-400 rounded"
-                    />
-                    <span>Ingat Saya</span>
-                  </label>
-                  <button
-                    type="button"
-                    data-testid="forgot-password-btn"
-                    tabIndex={authMethod === 'password' ? 0 : -1}
-                    onClick={() => setShowForgotPasswordModal(true)}
-                    style={{ touchAction: 'manipulation' }}
-                    className="text-amber-300 hover:text-amber-200 underline underline-offset-2 font-semibold"
-                  >
-                    Lupa Kata Sandi?
-                  </button>
+                <div className="mb-5">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300/80">
+                    Admin • Pengurus • Wali Santri
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-bold text-white mt-0.5 tracking-tight">
+                    Masuk ke Sistem
+                  </h2>
                 </div>
 
-                <button
-                  type="submit"
-                  data-testid="login-submit-btn"
-                  tabIndex={authMethod === 'password' ? 0 : -1}
-                  style={{ touchAction: 'manipulation' }}
-                  className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 text-[#03150F] font-extrabold text-sm sm:text-base tracking-wide border border-amber-200/80 shadow-[0_10px_24px_-6px_rgba(245,158,11,0.45),0_3px_0_#92400e,inset_0_1px_1px_rgba(255,255,255,0.7)] hover:brightness-105 active:scale-95 transition-[transform,background-color,border-color,color] duration-150 flex items-center justify-center gap-2.5 mt-1"
-                >
-                  <span>Masuk ke Sistem</span>
-                  <ArrowRight className="w-4 h-4 stroke-[2.75]" />
-                </button>
-              </form>
+                {loginError && authMethod === 'password' && (
+                  <div
+                    data-testid="login-error"
+                    role="alert"
+                    className="mb-4 px-3.5 py-2.5 rounded-xl bg-red-950/85 border border-red-400/45 text-red-100 text-xs flex items-start gap-2 shadow-lg animate-shake"
+                  >
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <span className="leading-snug">{loginError}</span>
+                  </div>
+                )}
 
-              {/* PANEL B: PIN 6 DIGIT GLASSMORPHISM KEYPAD */}
+                <form onSubmit={onSubmit} className="space-y-3.5" data-testid="login-form">
+                  <div className="relative">
+                    <User className="w-4 h-4 text-emerald-300/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      data-testid="login-username-input"
+                      type="text"
+                      value={santriNamaInput}
+                      required={authMethod === 'password'}
+                      tabIndex={authMethod === 'password' ? 0 : -1}
+                      autoComplete="off"
+                      placeholder="Username / Nama / NIS"
+                      className={inputCls}
+                      onChange={(e) => setSantriNamaInput(e.target.value)}
+                    />
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-emerald-300/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      data-testid="login-password-input"
+                      type={showPassword ? 'text' : 'password'}
+                      value={santriPasswordInput}
+                      onChange={(e) => setSantriPasswordInput(e.target.value)}
+                      placeholder="Kata Sandi"
+                      required={authMethod === 'password'}
+                      tabIndex={authMethod === 'password' ? 0 : -1}
+                      autoComplete="new-password"
+                      className={`${inputCls} font-mono`}
+                    />
+                    {eyeBtn}
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-0.5">
+                    <label className="flex items-center gap-2 cursor-pointer select-none text-emerald-100/85 font-medium">
+                      <input
+                        data-testid="remember-me-checkbox"
+                        type="checkbox"
+                        checked={rememberMe}
+                        tabIndex={authMethod === 'password' ? 0 : -1}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-500 rounded"
+                      />
+                      <span>Ingat Saya</span>
+                    </label>
+                    <button
+                      type="button"
+                      data-testid="forgot-password-btn"
+                      tabIndex={authMethod === 'password' ? 0 : -1}
+                      onClick={() => setShowForgotPasswordModal(true)}
+                      style={{ touchAction: 'manipulation' }}
+                      className="text-emerald-300 hover:text-emerald-100 underline underline-offset-2 font-medium"
+                    >
+                      Lupa Kata Sandi?
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    data-testid="login-submit-btn"
+                    tabIndex={authMethod === 'password' ? 0 : -1}
+                    style={{ touchAction: 'manipulation' }}
+                    className={`w-full min-h-[48px] py-3.5 px-5 rounded-2xl text-sm tracking-wide flex items-center justify-center gap-2 mt-1 ${matte3DBtnCls}`}
+                  >
+                    <span>Masuk ke Sistem</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </button>
+                </form>
+
+                {/* Tombol Masuk dengan Google (Khusus Admin) */}
+                {onGoogleSignIn && (
+                  <div className="mt-4 pt-3.5 border-t border-emerald-400/15">
+                    <button
+                      type="button"
+                      data-testid="google-login-btn"
+                      disabled={googleLoading}
+                      tabIndex={authMethod === 'password' ? 0 : -1}
+                      onClick={onGoogleSignIn}
+                      style={{ touchAction: 'manipulation' }}
+                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#093627] to-[#041F16] border-t border-emerald-200/25 border-x border-emerald-400/15 border-b-[3px] border-b-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.45)] hover:brightness-110 text-emerald-50 text-xs font-semibold flex items-center justify-center gap-2.5 active:translate-y-[2px] active:border-b transition-[transform,translate,background-color,border-color,filter] duration-150 disabled:opacity-60"
+                    >
+                      {googleLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-emerald-300" />
+                      ) : (
+                        <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            fill="#4285F4"
+                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                          />
+                        </svg>
+                      )}
+                      <span>
+                        {googleLoading ? 'Menghubungkan Google...' : 'Masuk dengan Google (Khusus Admin)'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* ================= SISI KANAN: KEYPAD PIN 6 DIGIT INTERAKTIF ================= */}
               <div
                 data-testid="pin-keypad-panel"
                 aria-hidden={authMethod !== 'pin'}
-                style={{ transitionProperty: 'transform, translate, scale, opacity' }}
-                className={`col-start-1 row-start-1 flex flex-col justify-between duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+                style={{ transitionProperty: 'transform, scale, opacity' }}
+                className={`w-1/2 md:w-full shrink-0 p-6 sm:p-8 lg:px-12 lg:py-9 flex flex-col justify-center md:border-l md:border-emerald-400/10 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
                   authMethod === 'pin'
-                    ? 'translate-x-0 scale-100 opacity-100 pointer-events-auto relative z-10'
-                    : 'translate-x-6 scale-[0.97] opacity-0 pointer-events-none select-none'
+                    ? 'opacity-100 scale-100 pointer-events-auto'
+                    : 'md:opacity-25 md:scale-[0.97] md:pointer-events-none'
                 }`}
               >
-                {/* 6 Glowing Circular PIN Indicators */}
-                <div className="flex flex-col items-center py-2 mb-3 rounded-2xl bg-black/30 border border-emerald-400/15">
-                  <span className="text-[11px] font-medium text-emerald-200/80 mb-3">
-                    {activeRoleMeta.pinPrompt}
+                <div className="mb-3.5 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300/80">
+                      Akses Cepat • Keypad
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-bold text-white mt-0.5 tracking-tight">
+                      PIN 6 Digit
+                    </h2>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-[#05291E] border border-emerald-300/25 flex items-center justify-center text-emerald-200 shrink-0 shadow-inner">
+                    <Grid3x3 className="w-4 h-4" />
+                  </div>
+                </div>
+
+                {loginError && authMethod === 'pin' && (
+                  <div
+                    data-testid="login-error"
+                    role="alert"
+                    className="mb-3 px-3.5 py-2 rounded-xl bg-red-950/85 border border-red-400/45 text-red-100 text-xs flex items-start gap-2 shadow-lg animate-shake"
+                  >
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <span className="leading-snug">{loginError}</span>
+                  </div>
+                )}
+
+                {/* 6 Glowing Emerald PIN Indicators */}
+                <div className="flex flex-col items-center py-3 mb-3.5 rounded-2xl bg-[#02110C] border border-emerald-400/15 shadow-inner">
+                  <span className="text-[11px] font-medium text-emerald-200/80 mb-2.5">
+                    Masukkan 6 digit PIN Akses Anda
                   </span>
                   <div
                     className={`flex items-center justify-center gap-3.5 ${pinErrorFlash ? 'animate-shake' : ''}`}
@@ -690,8 +593,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                             pinErrorFlash
                               ? 'bg-red-400 border-red-200 shadow-[0_0_12px_rgba(248,113,113,0.9)] scale-110'
                               : isFilled
-                              ? 'bg-amber-400 border-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.9)] scale-110'
-                              : 'bg-white/10 border-emerald-300/35 scale-100'
+                              ? 'bg-emerald-400 border-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.85)] scale-110'
+                              : 'bg-white/10 border-emerald-300/30 scale-100'
                           }`}
                         />
                       );
@@ -699,7 +602,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                   </div>
                 </div>
 
-                {/* Glassmorphism Number Pad (1-9, Reset, 0, Backspace) */}
+                {/* Matte-Futuristic 3D Number Pad (1-9, Reset, 0, Delete) */}
                 <div className="grid grid-cols-3 gap-2.5">
                   {KEYPAD_KEYS.map((keyItem) => {
                     if (keyItem.type === 'digit') {
@@ -711,7 +614,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                           tabIndex={authMethod === 'pin' ? 0 : -1}
                           onClick={() => handlePinDigit(keyItem.value)}
                           style={{ touchAction: 'manipulation' }}
-                          className="min-h-[48px] sm:min-h-[52px] rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-emerald-300/20 hover:border-amber-300/45 text-white text-lg font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] active:scale-95 transition-[transform,background-color,border-color] duration-150 flex items-center justify-center select-none"
+                          className={`min-h-[48px] sm:min-h-[52px] rounded-2xl text-lg flex items-center justify-center ${matte3DBtnCls}`}
                         >
                           {keyItem.label}
                         </button>
@@ -726,7 +629,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                           tabIndex={authMethod === 'pin' ? 0 : -1}
                           onClick={handlePinReset}
                           style={{ touchAction: 'manipulation' }}
-                          className="min-h-[48px] sm:min-h-[52px] rounded-2xl bg-white/[0.04] hover:bg-amber-400/15 border border-emerald-300/15 hover:border-amber-300/40 text-amber-200/90 text-xs font-bold active:scale-95 transition-[transform,background-color,border-color,color] duration-150 flex items-center justify-center gap-1 select-none"
+                          className="min-h-[48px] sm:min-h-[52px] rounded-2xl bg-gradient-to-b from-[#0A3A2B] to-[#041E16] text-emerald-200 font-semibold text-xs border-t border-emerald-200/25 border-x border-emerald-400/15 border-b-[3px] border-b-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.45)] hover:brightness-110 active:translate-y-[2px] active:border-b transition-[transform,translate,background-color,border-color,color] duration-150 flex items-center justify-center gap-1 select-none"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Reset</span>
@@ -742,7 +645,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                         tabIndex={authMethod === 'pin' ? 0 : -1}
                         onClick={handlePinBackspace}
                         style={{ touchAction: 'manipulation' }}
-                        className="min-h-[48px] sm:min-h-[52px] rounded-2xl bg-white/[0.04] hover:bg-red-500/15 border border-emerald-300/15 hover:border-red-400/40 text-emerald-100 text-base font-bold active:scale-95 transition-[transform,background-color,border-color,color] duration-150 flex items-center justify-center select-none"
+                        className="min-h-[48px] sm:min-h-[52px] rounded-2xl bg-gradient-to-b from-[#0A3A2B] to-[#041E16] text-emerald-100 font-semibold text-base border-t border-emerald-200/25 border-x border-emerald-400/15 border-b-[3px] border-b-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.45)] hover:brightness-110 active:translate-y-[2px] active:border-b transition-[transform,translate,background-color,border-color,color] duration-150 flex items-center justify-center select-none"
                       >
                         <Delete className="w-5 h-5" />
                       </button>
@@ -752,42 +655,132 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
               </div>
             </div>
 
-            {/* Gateway Footer */}
-            <div className="mt-5 pt-3.5 border-t border-amber-300/15 flex items-center justify-center gap-2 text-center">
-              <ShieldCheck className="w-4 h-4 text-amber-300/85 shrink-0" />
-              <span className="text-[11px] font-medium text-emerald-200/80">
-                Gerbang Terenkripsi • Sinkronisasi Real-Time
-              </span>
-            </div>
-          </div>
-
-          {/* Social Links & Motto */}
-          <div
-            className="w-full max-w-[420px] flex flex-col sm:flex-row items-center justify-between gap-3.5 px-1 login-reveal"
-            style={{ animationDelay: '0.25s' }}
-          >
-            <div className="flex items-center gap-2">
-              {socialLinks.map(({ href, Icon, t, id }) => (
-                <a
-                  key={t}
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={t}
-                  data-testid={id}
-                  className="w-9 h-9 rounded-full border border-amber-300/45 bg-[#041D15]/75 text-[#faebaa] hover:bg-amber-400 hover:text-[#03150F] flex items-center justify-center transition-colors shadow"
-                >
-                  <Icon className="w-4 h-4" />
-                </a>
-              ))}
-            </div>
-            <p
-              className="font-serif italic text-center sm:text-right text-sm text-[#faebaa]/90 leading-snug drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
-              style={{ fontFamily: "'Amiri', serif" }}
+            {/* ================= SLIDING SWITCH OVERLAY PANEL (DESKTOP & TABLET >=768px) ================= */}
+            <div
+              data-testid="sliding-switch-overlay"
+              className={`hidden md:flex flex-col items-center justify-center text-center p-10 lg:p-12 absolute inset-y-0 left-0 w-1/2 z-20 will-change-transform transition-[transform,translate] duration-700 ease-[cubic-bezier(0.68,-0.15,0.265,1.15)] overflow-hidden select-none bg-gradient-to-br from-[#0B4A35] via-[#062E21] to-[#031710] border-x border-emerald-300/25 shadow-[0_0_55px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.14)] ${
+                authMethod === 'password' ? 'translate-x-full' : 'translate-x-0'
+              }`}
             >
-              “Berilmu, Berakhlak, Menuju Ridha Allah”
-            </p>
+              {/* Soft Abstract Emerald Corner Circles */}
+              <div
+                aria-hidden="true"
+                className="absolute -top-16 -right-16 w-52 h-52 rounded-full bg-emerald-400/12 blur-xl pointer-events-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute -top-12 -right-12 w-40 h-40 rounded-full border border-emerald-300/20 pointer-events-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute -bottom-16 -left-16 w-52 h-52 rounded-full bg-emerald-500/12 blur-xl pointer-events-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute -bottom-12 -left-12 w-44 h-44 rounded-full border border-emerald-300/15 pointer-events-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-emerald-200/50 to-transparent pointer-events-none"
+              />
+
+              {/* Cross-Sliding Welcome Content */}
+              <div className="relative z-10 grid grid-cols-1 w-full max-w-[320px]">
+                {/* State 1: Covering Right Side (Prompt to switch to PIN 6 Digit) */}
+                <div
+                  aria-hidden={authMethod !== 'password'}
+                  style={{ transitionProperty: 'transform, translate, opacity' }}
+                  className={`col-start-1 row-start-1 flex flex-col items-center duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    authMethod === 'password'
+                      ? 'translate-x-0 opacity-100 pointer-events-auto'
+                      : 'translate-x-8 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#0E5940] to-[#063224] border-t border-emerald-200/40 border-x border-emerald-400/20 border-b-[3px] border-b-[#02120D] shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-center justify-center text-emerald-100 mb-5">
+                    <Grid3x3 className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-white tracking-tight">
+                    Akses Cepat PIN 6 Digit
+                  </h3>
+                  <p className="mt-3 text-sm text-emerald-100/80 leading-relaxed">
+                    Masuk lebih praktis dan instan cukup dengan mengetuk 6 digit PIN pribadi sesuai peran Anda.
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="overlay-switch-pin-btn"
+                    tabIndex={authMethod === 'password' ? 0 : -1}
+                    onClick={() => switchAuthMethod('pin')}
+                    style={{ touchAction: 'manipulation' }}
+                    className={`mt-7 rounded-2xl px-6 py-3 text-xs sm:text-sm tracking-wide flex items-center gap-2 ${matte3DBtnCls}`}
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>Gunakan PIN 6 Digit</span>
+                  </button>
+                </div>
+
+                {/* State 2: Covering Left Side (Prompt to switch back to Username & Sandi) */}
+                <div
+                  aria-hidden={authMethod !== 'pin'}
+                  style={{ transitionProperty: 'transform, translate, opacity' }}
+                  className={`col-start-1 row-start-1 flex flex-col items-center duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    authMethod === 'pin'
+                      ? 'translate-x-0 opacity-100 pointer-events-auto'
+                      : '-translate-x-8 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#0E5940] to-[#063224] border-t border-emerald-200/40 border-x border-emerald-400/20 border-b-[3px] border-b-[#02120D] shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-center justify-center text-emerald-100 mb-5">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-white tracking-tight">
+                    Masuk via Akun
+                  </h3>
+                  <p className="mt-3 text-sm text-emerald-100/80 leading-relaxed">
+                    Gunakan username, kata sandi resmi pesantren, atau akun Google khusus Administrator.
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="overlay-switch-password-btn"
+                    tabIndex={authMethod === 'pin' ? 0 : -1}
+                    onClick={() => switchAuthMethod('password')}
+                    style={{ touchAction: 'manipulation' }}
+                    className={`mt-7 rounded-2xl px-6 py-3 text-xs sm:text-sm tracking-wide flex items-center gap-2 ${matte3DBtnCls}`}
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Gunakan Username & Sandi</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
+
+        {/* Bottom Bar: PWA Install + Social Links + Motto */}
+        <div
+          className="w-full max-w-[460px] md:max-w-[960px] flex flex-col sm:flex-row items-center justify-between gap-3.5 px-2 login-reveal"
+          style={{ animationDelay: '0.15s' }}
+        >
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <PWAInstallButton />
+            {socialLinks.map(({ href, Icon, t, id }) => (
+              <a
+                key={t}
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                title={t}
+                data-testid={id}
+                className="w-9 h-9 rounded-full border border-emerald-300/30 bg-[#072E21]/85 text-emerald-100 hover:bg-[#106B4E] hover:text-white flex items-center justify-center transition-colors shadow"
+              >
+                <Icon className="w-4 h-4" />
+              </a>
+            ))}
+          </div>
+          <p
+            className="font-serif italic text-center sm:text-right text-sm text-emerald-100/80 leading-snug"
+            style={{ fontFamily: "'Amiri', serif" }}
+          >
+            “Berilmu, Berakhlak, Menuju Ridha Allah”
+          </p>
         </div>
       </div>
     </div>
