@@ -11,7 +11,8 @@ import {
   Users, Newspaper, ShieldAlert, Sparkles, Sliders, CheckCheck,
   Send, FileText, UserX, ChevronRight, Check, X, Shield, PlusCircle, Plus,
   BookmarkCheck, CheckSquare, RefreshCw, GraduationCap, MapPin, Compass, Crosshair, Navigation, Menu,
-  Search, Edit3, ChevronDown, ChevronUp, Bell, Cloud, CloudOff, Settings, Home
+  Search, Edit3, ChevronDown, ChevronUp, Bell, Cloud, CloudOff, Settings, Home,
+  Camera, QrCode, Image as ImageIcon, Trash2
 } from 'lucide-react';
 import { BrandLogos } from './BrandLogos';
 import { resolveLogos } from '../brand';
@@ -19,6 +20,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { GoogleMapsGeofence } from './GoogleMapsGeofence';
 import { validateGeofence, DEFAULT_GEOFENCE_ZONE } from '../lib/geofencing';
 import { calculateGuruAttendanceScore } from '../lib/guruAttendanceScoring';
+import { resolveProfileFotoUrl } from '../services/supabase';
 import { 
   checkPresensiSchedule, getServerTime, setSimulatedServerTime, isSimulationActive,
   PresensiCheckResult, OFFICIAL_SCHEDULES, broadcastAttendanceUpdate,
@@ -29,6 +31,9 @@ import {
   isScheduleWindowActiveNow
 } from '../serverTime';
 import { PenggantiUstadzRequest } from '../types';
+
+const DEFAULT_PENGURUS_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=240&auto=format&fit=crop&q=80';
+const DEFAULT_SANTRI_AVATAR = 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=100&auto=format&fit=crop&q=80';
 
 interface PengurusDashboardProps {
   pengurus: Pengurus;
@@ -50,7 +55,7 @@ interface PengurusDashboardProps {
   izinList?: IzinMengajarRequest[];
   rekapGuruHistoryList?: AbsensiGuruRecord[];
   onLogout: () => void;
-  onUpdatePengurusProfile?: (updated: Pengurus) => void;
+  onUpdatePengurusProfile?: (updated: Pengurus) => Promise<boolean> | void;
   onSaveAbsensiSantri?: (records: AbsensiSantriRecord[]) => void;
   onSaveAbsensiGuru?: (records: AbsensiGuruRecord[]) => void;
   onSaveSilabus?: (rec: SilabusMemaknaiRecord) => void;
@@ -154,7 +159,62 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   }, [showRadialMenu, showMobileMenu, activeTab]);
   const [showAllUrgentNotifs, setShowAllUrgentNotifs] = useState<boolean>(false);
   const [showAllSilabusNotifs, setShowAllSilabusNotifs] = useState<boolean>(false);
-  const [editedPengurus, setEditedPengurus] = useState<Pengurus>({ ...pengurus });
+
+  const savedPengurusFoto = useMemo(() => resolveProfileFotoUrl(pengurus), [pengurus]);
+  const displayPengurusAvatar = savedPengurusFoto || DEFAULT_PENGURUS_AVATAR;
+
+  const [editedPengurus, setEditedPengurus] = useState<Pengurus>(() => ({
+    ...pengurus,
+    foto: savedPengurusFoto,
+    foto_url: savedPengurusFoto,
+    avatar_url: savedPengurusFoto
+  }));
+  const [quickFotoUrl, setQuickFotoUrl] = useState<string>(savedPengurusFoto);
+  const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
+  const [previewImageError, setPreviewImageError] = useState<boolean>(false);
+  const [quickPreviewError, setQuickPreviewError] = useState<boolean>(false);
+  const [profileToast, setProfileToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const [showQrModal, setShowQrModal] = useState<boolean>(false);
+  const [qrScanStatus, setQrScanStatus] = useState<string>('Arahkan kamera ke QR Code Absensi Madrasah atau tekan tombol Konfirmasi di bawah.');
+  const [qrManualCode, setQrManualCode] = useState<string>('');
+  const qrVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const showToastNotification = useCallback((type: 'success' | 'error', message: string) => {
+    setProfileToast({ type, message });
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setProfileToast(null);
+    }, 6000);
+  }, []);
+
+  useEffect(() => {
+    const resolved = resolveProfileFotoUrl(pengurus);
+    setEditedPengurus({
+      ...pengurus,
+      foto: resolved,
+      foto_url: resolved,
+      avatar_url: resolved
+    });
+    setQuickFotoUrl(resolved);
+    setPreviewImageError(false);
+    setQuickPreviewError(false);
+  }, [pengurus]);
+
+  const openEditProfileModal = useCallback(() => {
+    const resolved = resolveProfileFotoUrl(pengurus);
+    setEditedPengurus({
+      ...pengurus,
+      foto: resolved,
+      foto_url: resolved,
+      avatar_url: resolved
+    });
+    setPreviewImageError(false);
+    setShowEditModal(true);
+  }, [pengurus]);
 
   // Staggered build only on first mount (not on every tab switch)
   const [building, setBuilding] = useState<boolean>(true);
@@ -517,13 +577,56 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
     });
   }, []);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (onUpdatePengurusProfile) {
-      onUpdatePengurusProfile(editedPengurus);
+    const cleanFoto = (editedPengurus.foto || '').trim();
+    const payload: Pengurus = {
+      ...editedPengurus,
+      foto: cleanFoto,
+      foto_url: cleanFoto,
+      avatar_url: cleanFoto
+    };
+
+    setIsSavingProfile(true);
+    try {
+      const result = onUpdatePengurusProfile ? await onUpdatePengurusProfile(payload) : true;
+      if (result === false) {
+        showToastNotification('error', 'Gagal menyimpan foto profil ke server Supabase. Periksa koneksi internet Anda lalu coba lagi.');
+        return;
+      }
+      setQuickFotoUrl(cleanFoto);
+      setShowEditModal(false);
+      showToastNotification('success', 'Foto Profil Berhasil Disimpan ke Server');
+    } catch {
+      showToastNotification('error', 'Terjadi kendala saat menyimpan profil ke server.');
+    } finally {
+      setIsSavingProfile(false);
     }
-    setShowEditModal(false);
-    alert('Profil dan biodata pengurus berhasil diperbarui dan disinkronkan ke Database Pusat Admin!');
+  };
+
+  const handleSaveQuickFotoOnly = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanFoto = quickFotoUrl.trim();
+    const payload: Pengurus = {
+      ...pengurus,
+      foto: cleanFoto,
+      foto_url: cleanFoto,
+      avatar_url: cleanFoto
+    };
+    setIsSavingProfile(true);
+    try {
+      const result = onUpdatePengurusProfile ? await onUpdatePengurusProfile(payload) : true;
+      if (result === false) {
+        showToastNotification('error', 'Gagal menyimpan foto profil ke server Supabase.');
+        return;
+      }
+      setEditedPengurus(payload);
+      showToastNotification('success', 'Foto Profil Berhasil Disimpan ke Server');
+    } catch {
+      showToastNotification('error', 'Terjadi kendala saat menyimpan foto ke server.');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   // Kirim Pengajuan Izin Mengajar
@@ -1548,8 +1651,102 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
     return () => observer.disconnect();
   }, [activeTab, unreadSilabusUpdates.length, urgentEvents.length, kalenderList.length]);
 
+  useEffect(() => {
+    if (!showQrModal) return;
+    let stream: MediaStream | null = null;
+    let rafId = 0;
+    let cancelled = false;
+
+    const startCamera = async () => {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setQrScanStatus('Kamera tidak tersedia di perangkat/browser ini. Gunakan tombol Konfirmasi Presensi di bawah.');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        if (cancelled) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        if (qrVideoRef.current) {
+          qrVideoRef.current.srcObject = stream;
+          await qrVideoRef.current.play().catch(() => {});
+        }
+        setQrScanStatus('Kamera aktif. Arahkan ke QR Code Absensi Madrasah atau tekan Konfirmasi Presensi.');
+
+        const DetectorCtor = (window as any).BarcodeDetector;
+        if (DetectorCtor && qrVideoRef.current) {
+          const detector = new DetectorCtor({ formats: ['qr_code'] });
+          const scanLoop = async () => {
+            if (cancelled || !qrVideoRef.current) return;
+            try {
+              if (qrVideoRef.current.readyState >= 2) {
+                const codes = await detector.detect(qrVideoRef.current);
+                if (Array.isArray(codes) && codes.length > 0 && codes[0]?.rawValue) {
+                  setQrManualCode(String(codes[0].rawValue));
+                  setShowQrModal(false);
+                  if (absensiMode === 'pengganti') {
+                    await handleHadirPengganti();
+                  } else {
+                    await handleHadirNormal();
+                  }
+                  return;
+                }
+              }
+            } catch {}
+            rafId = window.requestAnimationFrame(scanLoop);
+          };
+          rafId = window.requestAnimationFrame(scanLoop);
+        }
+      } catch {
+        setQrScanStatus('Izin kamera belum diberikan. Anda tetap dapat mencatat presensi langsung melalui tombol Konfirmasi di bawah.');
+      }
+    };
+
+    startCamera();
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+      }
+    };
+  }, [showQrModal]);
+
   return (
     <div className="relative min-h-[100dvh] h-auto overflow-x-hidden bg-[#042218] text-[#D1FAE5] flex flex-col w-full max-w-full box-border font-sans selection:bg-emerald-500 selection:text-white">
+      {/* NOTIFIKASI TOAST SIMPAN PROFIL (HIJAU SUKSES / MERAH ERROR) */}
+      {profileToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-4 right-4 left-4 sm:left-auto sm:max-w-md z-[70] rounded-2xl px-4 py-3.5 shadow-[0_20px_45px_rgba(0,0,0,0.85)] border flex items-center justify-between gap-3 ${
+            profileToast.type === 'success'
+              ? 'bg-gradient-to-r from-emerald-900 to-[#062E20] border-emerald-400/70 text-emerald-50'
+              : 'bg-gradient-to-r from-rose-950 to-[#28070d] border-rose-400/60 text-rose-100'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+              profileToast.type === 'success' ? 'bg-emerald-500/25 text-emerald-300' : 'bg-rose-500/25 text-rose-300'
+            }`}>
+              {profileToast.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+            </span>
+            <p className="text-xs sm:text-sm font-bold leading-snug">{profileToast.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setProfileToast(null)}
+            className="p-1 rounded-lg hover:bg-black/30 text-current shrink-0"
+            aria-label="Tutup Notifikasi"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {/* LAYER LATAR BELAKANG STATIS RINGAN 60 FPS (Senada Dashboard Login) */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#042218]" aria-hidden="true">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(16,185,129,0.14),transparent_65%)]" />
@@ -1606,14 +1803,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           <PWAInstallButton className="!px-2.5 !py-1 !text-[10px] sm:!text-[11px] min-h-[32px] !rounded-full" />
           <button
             type="button"
-            onClick={() => setShowEditModal(true)}
+            onClick={openEditProfileModal}
             className="hidden sm:inline-flex min-h-[36px] px-2.5 py-1 rounded-full bg-[#02110C] border border-emerald-400/25 hover:bg-[#06281D] text-xs font-bold text-emerald-200 items-center gap-1.5 select-none touch-manipulation active:scale-95 transition-[transform,colors] duration-150"
             title="Edit Biodata & Profil"
           >
             <div className="w-5 h-5 rounded-full overflow-hidden bg-[#072E21] border border-emerald-400/40 shrink-0">
               <img
-                src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'}
+                src={displayPengurusAvatar}
                 alt={pengurus.nama}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  if (e.currentTarget.src !== DEFAULT_PENGURUS_AVATAR) {
+                    e.currentTarget.src = DEFAULT_PENGURUS_AVATAR;
+                  }
+                }}
                 className="w-full h-full object-cover"
               />
             </div>
@@ -1732,8 +1935,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               }`}
             >
               <img
-                src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'}
+                src={displayPengurusAvatar}
                 alt={pengurus.nama}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  if (e.currentTarget.src !== DEFAULT_PENGURUS_AVATAR) {
+                    e.currentTarget.src = DEFAULT_PENGURUS_AVATAR;
+                  }
+                }}
                 className="w-full h-full object-cover rounded-full"
               />
             </div>
@@ -1746,7 +1955,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             type="button"
             title="Setting Profil & Akun"
             aria-label="Setting Profil & Akun"
-            onClick={() => setShowEditModal(true)}
+            onClick={openEditProfileModal}
             className="w-full h-8 px-[11px] group-hover:px-3 group-focus-within:px-3 flex items-center justify-center group-hover:justify-start group-focus-within:justify-start rounded-full whitespace-nowrap text-[#D1FAE5]/85 md:hover:bg-[#06281D] md:hover:text-white select-none touch-manipulation transition-colors duration-150"
           >
             <span className="w-8 h-8 shrink-0 rounded-full bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300">
@@ -1915,533 +2124,405 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </div>
             )}
 
-            {/* FLEXIBLE MULTI-COLUMN DASHBOARD GRID (Vertikal di Mobile, Multi-Kolom di Desktop/Laptop) */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-            {/* 2. PRESENSI MANDIRI HARI INI DENGAN SISTEM GEOFENCING OTOMATIS & PENGGANTI RESMI */}
-            <div data-pengurus-reveal className="xl:col-span-7 card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 bg-gradient-to-r from-[#031c12] via-[#05281b] to-[#031c12] shadow-2xl space-y-4 sm:space-y-5">
-              {/* Header Info & Jam Server */}
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-[#d4af37]/25">
-                <div className="flex items-start sm:items-center space-x-3">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-b from-[#0e442c] to-[#052517] border-t border-t-white/60 border-b-2 border-b-[#02130b] border-x border-[#d4af37]/50 flex items-center justify-center text-[#fef08a] shadow-lg shrink-0">
-                    <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-[#fef08a] drop-shadow" />
+            {/* ===================== ZONA 1: HEADER PROFIL & TOMBOL AKSI CEPAT ABSENSI (ATAS) ===================== */}
+            <section aria-label="Zona 1 Header Profil dan Aksi Cepat Absensi" className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              {/* KARTU KIRI (ZONA 1): PROFIL PENGURUS RINGKAS & ELEGAN */}
+              <div data-pengurus-reveal className="lg:col-span-5 h-full flex flex-col justify-between card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] gap-4">
+                <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-xl bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300">
+                      <Users className="w-4 h-4" />
+                    </span>
+                    <h2 className="text-xs font-extrabold text-emerald-200 uppercase tracking-wider">
+                      Profil Pengurus
+                    </h2>
                   </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base sm:text-lg font-extrabold text-white text-gold-3d flex items-center gap-2">
-                        <span>Presensi Mandiri Ustadz / Ustadzah</span>
-                        <span className="text-xs font-mono font-normal text-emerald-300">({activeSession.todayIso})</span>
-                      </h2>
-                      {simulationActive && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/50 text-[10px] font-mono font-bold animate-pulse">
-                          ⚡ Mode Uji Jam: {activeSession.wibClockShort} WIB
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-emerald-200/90 mt-0.5">
-                      Validasi otomatis lokasi GPS & Jam Server (Asia/Jakarta). Tekan tombol <b>[ HADIR ]</b> di bawah untuk mencatat absensi.
+                  <button
+                    type="button"
+                    onClick={openEditProfileModal}
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-[#02110C] hover:bg-[#06281D] border border-emerald-400/30 text-[11px] text-emerald-200 font-bold flex items-center gap-1.5 transition-colors duration-150"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>Edit Profil</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#02110C] border-2 border-emerald-300/60 shadow-[0_8px_20px_rgba(0,0,0,0.6)] shrink-0">
+                    <img
+                      src={displayPengurusAvatar}
+                      alt={pengurus.nama}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== DEFAULT_PENGURUS_AVATAR) {
+                          e.currentTarget.src = DEFAULT_PENGURUS_AVATAR;
+                        }
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="text-sm sm:text-base font-extrabold text-white leading-tight truncate">
+                      {pengurus.nama}
+                    </h3>
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#0B3F2E] border border-emerald-400/35 text-emerald-200 font-bold text-[11px] truncate max-w-full">
+                      {pengurus.jabatan}
+                    </span>
+                    <p className="text-[11px] text-emerald-300/90 font-mono truncate">
+                      ID: {pengurus.id} • {waliKelasKelas}
                     </p>
                   </div>
                 </div>
 
-                {/* Jam Server Digital Real-Time & Tombol Toggle Uji Coba */}
-                <div className="flex items-center gap-2.5 self-stretch md:self-auto justify-between md:justify-end">
-                  <div className="px-4 py-2 rounded-2xl bg-black/80 border-t border-t-emerald-400/40 border-b border-b-black border-x border-[#d4af37]/40 shadow-inner flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-                    <div>
-                      <span className="text-[9px] text-[#d4af37] font-bold block uppercase tracking-wider leading-none">JAM SERVER (WIB)</span>
-                      <span className="text-base font-black text-white font-mono tracking-wider leading-none mt-1 block">
-                        {activeSession.wibTimeStr}
-                      </span>
+                <div className="grid grid-cols-2 gap-2.5 bg-[#02110C] border border-emerald-400/20 rounded-2xl p-3 text-xs">
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-emerald-400/80 block">Kontak WA</span>
+                    <span className="text-white font-mono font-semibold truncate block">{pengurus.noWa || pengurus.noHp || '-'}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-emerald-400/80 block">Masa Khidmah</span>
+                    <span className="text-emerald-200 font-bold truncate block">{pengurus.masaKhidmah || '2025 - 2027'}</span>
+                  </div>
+                  <div className="min-w-0 col-span-2 pt-1.5 border-t border-emerald-400/15 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-emerald-400/80">Domisili</span>
+                    <span className="text-emerald-100 text-[11px] font-medium truncate">{pengurus.alamat || 'Pesantren Salafiyah Al Maliki'}</span>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-[#02110C]/80 border border-emerald-400/20 text-[11px] text-emerald-200/90 italic leading-relaxed">
+                  &ldquo;{pengurus.catatan || 'Menjaga marwah salafiyah, mendampingi santri dengan ikhlas dan kesabaran demi ridho Allah SWT.'}&rdquo;
+                </div>
+              </div>
+
+              {/* KARTU KANAN (ZONA 1): AKSI CEPAT ABSENSI & SCAN QR */}
+              <div data-pengurus-reveal className="lg:col-span-7 h-full flex flex-col justify-between card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] gap-4">
+                {/* Header & Server Clock */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-400/20">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#02110C] border border-emerald-300/40 flex items-center justify-center text-emerald-300 shrink-0 shadow">
+                      <QrCode className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-sm sm:text-base font-extrabold text-white truncate">
+                          Aksi Cepat Absensi Ustadz
+                        </h2>
+                        <span className="text-[11px] font-mono text-emerald-300">({activeSession.todayIso})</span>
+                      </div>
+                      <p className="text-[11px] text-emerald-200/80 truncate">
+                        Hari {currentDayName} • Validasi GPS &amp; Jam Server Asia/Jakarta (WIB)
+                      </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowSimulasiBar(!showSimulasiBar)}
-                    className="btn-3d-yellow min-h-[42px] px-3.5 py-2 text-xs font-extrabold flex items-center gap-1.5"
-                    title="Buka panel simulasi jam server untuk pengujian"
-                  >
-                    <Sliders className="w-3.5 h-3.5 text-[#1a1202]" />
-                    <span className="hidden sm:inline">Uji Jam</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* TABS MODE: [ ABSENSI NORMAL ] vs [ ABSENSI PENGGANTI ] - Proporsional di HP & Desktop */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-[#03140c] p-2.5 sm:p-3 rounded-2xl border border-[#d4af37]/35 shadow-inner">
-                <div className="grid grid-cols-2 sm:inline-flex items-center gap-2 w-full lg:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => setAbsensiMode('normal')}
-                    className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                      absensiMode === 'normal'
-                        ? 'btn-3d-yellow text-[#1a1202] shadow-lg'
-                        : 'bg-[#052216]/70 text-slate-300 hover:text-white hover:bg-emerald-950/40 border border-[#d4af37]/20'
-                    }`}
-                  >
-                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Absensi Normal</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setAbsensiMode('pengganti')}
-                    className={`min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                      absensiMode === 'pengganti'
-                        ? 'btn-3d-yellow text-[#1a1202] shadow-lg'
-                        : 'bg-[#052216]/70 text-amber-300/80 hover:text-amber-200 hover:bg-amber-950/40 border border-[#d4af37]/20'
-                    }`}
-                  >
-                    <Users className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Pengganti</span>
-                    {penggantiRequestList.filter(r => r.status === 'Disetujui' && r.ustadzPengganti.toLowerCase().trim() === pengurus.nama.toLowerCase().trim()).length > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-black text-amber-300 text-[9px] font-mono font-bold">
-                        Aktif
-                      </span>
-                    )}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 sm:inline-flex items-center gap-2 w-full lg:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => setShowAjukanPenggantiModal(true)}
-                    className="btn-3d-yellow min-h-[40px] px-3 py-2 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
-                  >
-                    <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Ajukan Pengganti</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowIzinModal(true)}
-                    className="min-h-[40px] px-3 py-2 rounded-xl bg-[#0a2f1e] hover:bg-[#0f402a] border-t border-white/30 border-b border-black text-[#fef08a] font-bold text-xs flex items-center justify-center gap-1.5 transition shadow whitespace-nowrap"
-                  >
-                    <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Izin Mengajar</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* CARD UTAMA ABSENSI (FOKUS & BERSIH TANPA PETA MENYEMPITKAN LAYAR) */}
-              <div className="bg-[#03140c] border border-[#d4af37]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 space-y-4 sm:space-y-5 shadow-xl relative overflow-hidden">
-                {absensiMode === 'normal' ? (
-                  /* ================= MODE A: ABSENSI NORMAL ================= */
-                  <div className="space-y-5">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-[#d4af37]/20">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
-                          <BookOpen className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <span className="text-sm font-extrabold text-[#fef08a] tracking-wide block">
-                            Jadwal Mengajar Anda Hari {currentDayName}
-                          </span>
-                          <span className="text-[10px] text-emerald-400 font-mono">
-                            Data Pribadi: {pengurus.nama} ({pengurus.jabatan})
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-bold flex items-center gap-1.5 shrink-0">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                          Hari: {currentDayName} • {activeSession.todayIso}
-                        </span>
-                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border shrink-0 ${
-                          activeSession.isActive
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                            : 'bg-red-500/20 text-red-300 border-red-500/40'
-                        }`}>
-                          {activeSession.isActive ? `Sesi ${activeSession.status}` : 'Di Luar Jam'}
+                  <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
+                    <div className="px-3 py-1.5 rounded-xl bg-[#02110C] border border-emerald-400/30 flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${activeSession.isActive ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                      <div>
+                        <span className="text-[9px] text-emerald-400 font-bold uppercase block leading-none">WIB SERVER</span>
+                        <span className="text-xs sm:text-sm font-black text-white font-mono leading-none mt-0.5 block">
+                          {activeSession.wibTimeStr}
                         </span>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSimulasiBar(!showSimulasiBar)}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#02110C] hover:bg-[#06281D] border border-emerald-400/25 text-xs font-bold text-emerald-200 flex items-center gap-1.5 transition-colors duration-150"
+                      title="Panel uji jam server"
+                    >
+                      <Sliders className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Uji Jam</span>
+                    </button>
+                  </div>
+                </div>
 
-                    {/* SELECTOR KELAS & JADWAL TERKONEKSI REAL-TIME DATA PRIBADI */}
-                    <div className="bg-[#02140b] p-3.5 rounded-2xl border border-[#d4af37]/30 space-y-2.5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                        <label className="text-xs font-bold text-[#fef08a] flex items-center gap-1.5">
-                          <GraduationCap className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>Kelas yang Anda Ampu (Hari: {currentDayName}):</span>
-                        </label>
-                        <span className="text-[10px] text-emerald-400 font-mono">
-                          {myTodaySchedules.length} Sesi Mengajar Terjadwal Anda
-                        </span>
+                {/* Tombol Utama Scan QR & Hadir Cepat (Tanpa Scroll) */}
+                <div className="bg-[#02110C] border border-emerald-400/25 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQrScanStatus('Arahkan kamera ke QR Code Absensi Madrasah atau tekan tombol Konfirmasi di bawah.');
+                        setShowQrModal(true);
+                      }}
+                      className="btn-3d-gold w-full min-h-[48px] px-4 py-2.5 rounded-xl text-black font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.99] transition-transform duration-150"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" />
+                      <span>Scan QR Absensi Sekarang</span>
+                    </button>
+
+                    {absensiMode === 'pengganti' ? (
+                      <button
+                        type="button"
+                        onClick={handleHadirPengganti}
+                        className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-extrabold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)] active:translate-y-[2px] active:border-b text-xs sm:text-sm flex items-center justify-center gap-2 transition-[transform,colors] duration-150"
+                      >
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        <span>Hadir Sebagai Pengganti</span>
+                      </button>
+                    ) : isAlreadyCheckedIn ? (
+                      <div className="w-full min-h-[48px] px-3 py-2 rounded-xl bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 font-bold text-xs flex items-center justify-center gap-2 text-center">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Sudah Absen ({myActiveSchedule?.mapel || 'Sesi Aktif'})</span>
                       </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleHadirNormal}
+                        className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 font-extrabold border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)] active:translate-y-[2px] active:border-b text-xs sm:text-sm flex items-center justify-center gap-2 transition-[transform,colors] duration-150"
+                      >
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        <span>Catat Hadir Mandiri</span>
+                      </button>
+                    )}
+                  </div>
 
-                      {myTeachingClasses.length > 0 ? (
-                        <div className="space-y-2.5">
-                          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                            {myTeachingClasses.length > 1 && (
+                  {/* Mode & Quick Izin/Pengganti Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-400/15">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setAbsensiMode('normal')}
+                        className={`min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border transition-colors duration-150 ${
+                          absensiMode === 'normal'
+                            ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-white border-emerald-300/50'
+                            : 'bg-[#042218] text-emerald-200/80 border-emerald-400/20 hover:text-white'
+                        }`}
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Mode Normal</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAbsensiMode('pengganti')}
+                        className={`min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border transition-colors duration-150 ${
+                          absensiMode === 'pengganti'
+                            ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-white border-emerald-300/50'
+                            : 'bg-[#042218] text-emerald-200/80 border-emerald-400/20 hover:text-white'
+                        }`}
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>Mode Pengganti</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowAjukanPenggantiModal(true)}
+                        className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#042218] hover:bg-[#073626] border border-emerald-400/25 text-emerald-200 text-[11px] font-bold flex items-center gap-1 transition-colors duration-150"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>Ajukan Pengganti</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowIzinModal(true)}
+                        className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#042218] hover:bg-[#073626] border border-emerald-400/25 text-emerald-200 text-[11px] font-bold flex items-center gap-1 transition-colors duration-150"
+                      >
+                        <Send className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>Izin Mengajar</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Selector Kelas & Sesi Hari Ini (jika Mode Normal) atau Info Pengganti */}
+                {absensiMode === 'normal' ? (
+                  <div className="bg-[#02110C] p-3 rounded-2xl border border-emerald-400/20 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-emerald-200 flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Pilih Kelas &amp; Jam Mengajar ({currentDayName})</span>
+                      </span>
+                      <span className="text-emerald-400 font-mono">{myTodaySchedules.length} Sesi</span>
+                    </div>
+
+                    {myTeachingClasses.length > 0 ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                          {myTeachingClasses.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedPresensiKelas('SEMUA');
+                                setSelectedJadwalId('');
+                              }}
+                              className={`min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 border transition-colors duration-150 ${
+                                selectedPresensiKelas === 'SEMUA'
+                                  ? 'btn-3d-gold text-black border-amber-300'
+                                  : 'bg-[#042218] text-emerald-200 border-emerald-400/25 hover:border-emerald-300/50'
+                              }`}
+                            >
+                              Semua ({myTeachingClasses.length})
+                            </button>
+                          )}
+                          {myTeachingClasses.map((kls) => {
+                            const isSel = selectedPresensiKelas === kls || (myTeachingClasses.length === 1 && selectedPresensiKelas === 'SEMUA');
+                            return (
                               <button
+                                key={kls}
                                 type="button"
                                 onClick={() => {
-                                  setSelectedPresensiKelas('SEMUA');
-                                  setSelectedJadwalId('');
+                                  setSelectedPresensiKelas(kls);
+                                  const pool = myTodaySchedules.filter(j => j.kelas === kls);
+                                  if (pool.length > 0) {
+                                    const preferActive = pool.find(j => isScheduleWindowActiveNow(j, activeSession, settings.bypass_jam_presensi_testing) && !isScheduleCheckedInToday(j, absensiGuruList, activeSession.todayIso, pengurus, guruList))
+                                      || pool.find(j => !isScheduleCheckedInToday(j, absensiGuruList, activeSession.todayIso, pengurus, guruList))
+                                      || pool[0];
+                                    setSelectedJadwalId(getScheduleKey(preferActive));
+                                  } else {
+                                    setSelectedJadwalId('');
+                                  }
                                 }}
-                                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition border whitespace-nowrap shrink-0 flex items-center ${
-                                  selectedPresensiKelas === 'SEMUA'
-                                    ? 'btn-3d-yellow text-[#1a1202] shadow-md font-extrabold ring-2 ring-amber-300'
-                                    : 'bg-[#031d13] text-emerald-200 border-[#d4af37]/30 hover:border-[#d4af37]'
+                                className={`min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 border transition-colors duration-150 ${
+                                  isSel
+                                    ? 'btn-3d-gold text-black border-amber-300'
+                                    : 'bg-[#042218] text-emerald-200 border-emerald-400/25 hover:border-emerald-300/50'
                                 }`}
                               >
-                                Semua Kelas Anda ({myTeachingClasses.length})
+                                {kls}
                               </button>
-                            )}
-                            {myTeachingClasses.map((kls) => {
-                              const isSel = selectedPresensiKelas === kls || (myTeachingClasses.length === 1 && selectedPresensiKelas === 'SEMUA');
+                            );
+                          })}
+                        </div>
+
+                        {myTodaySchedulesByClass.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-emerald-400/15">
+                            {myTodaySchedulesByClass.map((j) => {
+                              const jId = getScheduleKey(j);
+                              const isScheduleActive = myActiveSchedule && getScheduleKey(myActiveSchedule) === jId;
+                              const isSessChecked = isScheduleCheckedInToday(j, absensiGuruList, activeSession.todayIso, pengurus, guruList);
                               return (
                                 <button
-                                  key={kls}
+                                  key={jId}
                                   type="button"
                                   onClick={() => {
-                                    setSelectedPresensiKelas(kls);
-                                    const pool = myTodaySchedules.filter(j => j.kelas === kls);
-                                    if (pool.length > 0) {
-                                      const preferActive = pool.find(j => isScheduleWindowActiveNow(j, activeSession, settings.bypass_jam_presensi_testing) && !isScheduleCheckedInToday(j, absensiGuruList, activeSession.todayIso, pengurus, guruList))
-                                        || pool.find(j => !isScheduleCheckedInToday(j, absensiGuruList, activeSession.todayIso, pengurus, guruList))
-                                        || pool[0];
-                                      setSelectedJadwalId(getScheduleKey(preferActive));
-                                    } else {
-                                      setSelectedJadwalId('');
+                                    setSelectedJadwalId(jId);
+                                    if (selectedPresensiKelas !== j.kelas && selectedPresensiKelas !== 'SEMUA') {
+                                      setSelectedPresensiKelas(j.kelas);
                                     }
                                   }}
-                                  className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition border whitespace-nowrap shrink-0 flex items-center ${
-                                    isSel
-                                      ? 'btn-3d-yellow text-[#1a1202] shadow-md font-extrabold ring-2 ring-amber-300'
-                                      : 'bg-[#031d13] text-emerald-200 border-[#d4af37]/30 hover:border-[#d4af37]'
+                                  className={`min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border transition-colors duration-150 ${
+                                    isScheduleActive
+                                      ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-white border-emerald-300/60 shadow'
+                                      : 'bg-[#042218] text-emerald-200/90 border-emerald-400/20 hover:text-white'
                                   }`}
                                 >
-                                  {kls}
+                                  <span className={`w-1.5 h-1.5 rounded-full ${isSessChecked ? 'bg-emerald-400' : isScheduleActive ? 'bg-amber-300' : 'bg-emerald-500/60'}`} />
+                                  <span className="font-mono">Jam {j.jamKe} ({j.waktu})</span>
+                                  <span>• {j.mapel}</span>
+                                  {isSessChecked && <span className="text-emerald-300 font-black">✓</span>}
                                 </button>
                               );
                             })}
                           </div>
-
-                          {/* Tombol Interaktif Jam Pelajaran / Sesi (Cocok Langsung dengan Div) */}
-                          {myTodaySchedulesByClass.length > 0 && (
-                            <div className="pt-2 border-t border-[#d4af37]/20 space-y-1.5">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                                <label className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-                                  <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                  <span>Pilih Jam Pelajaran / Sesi:</span>
-                                </label>
-                                <span className="text-[10px] text-emerald-400 font-mono">
-                                  Klik tombol sesi untuk mencocokkan jadwal
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {myTodaySchedulesByClass.map((j) => {
-                                  const jId = getScheduleKey(j);
-                                  const isScheduleActive = myActiveSchedule && getScheduleKey(myActiveSchedule) === jId;
-                                  const isSessChecked = isScheduleCheckedInToday(j, absensiGuruList, activeSession.todayIso, pengurus, guruList);
-                                  return (
-                                    <button
-                                      key={jId}
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedJadwalId(jId);
-                                        if (selectedPresensiKelas !== j.kelas && selectedPresensiKelas !== 'SEMUA') {
-                                          setSelectedPresensiKelas(j.kelas);
-                                        }
-                                      }}
-                                      className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 border shadow-sm ${
-                                        isScheduleActive
-                                          ? 'btn-3d-yellow text-[#1a1202] shadow-md font-black ring-2 ring-amber-300'
-                                          : 'bg-[#02180e] text-emerald-200 hover:text-white border-[#d4af37]/40 hover:border-[#d4af37]'
-                                      }`}
-                                    >
-                                      <span className={`w-2 h-2 rounded-full ${isScheduleActive ? 'bg-black animate-pulse' : isSessChecked ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                                      <span className="font-mono">Jam Ke-{j.jamKe} ({j.waktu})</span>
-                                      <span className={isScheduleActive ? 'text-black font-black' : 'text-amber-300 font-bold'}>• {j.mapel}</span>
-                                      <span className="text-[10px] opacity-80">({j.kelas})</span>
-                                      {isSessChecked && (
-                                        <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${isScheduleActive ? 'bg-emerald-900 text-emerald-200' : 'bg-emerald-500/20 text-emerald-300'}`}>
-                                          ✓
-                                        </span>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="text-[11px] text-slate-400 italic">
-                          Belum ada penetapan kelas mengajar khusus pada profil Anda.
-                        </div>
-                      )}
-                    </div>
-
-                    {myActiveSchedule ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 w-full max-w-full">
-                        <div className="bg-black/50 border border-[#d4af37]/25 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-[#d4af37]/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(212,175,55,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                          <span className="text-[10px] sm:text-[11px] text-slate-400 block font-medium">Ustadz Pengampu</span>
-                          <span className="text-xs sm:text-sm font-extrabold text-white block truncate">
-                            {myActiveSchedule.nama || pengurus.nama}
-                          </span>
-                          <span className="text-[10px] text-emerald-400 font-mono block truncate">ID: {pengurus.id}</span>
-                        </div>
-
-                        <div className="bg-black/50 border border-[#d4af37]/25 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-[#d4af37]/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(212,175,55,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                          <span className="text-[10px] sm:text-[11px] text-slate-400 block font-medium">Mata Pelajaran</span>
-                          <span className="text-xs sm:text-sm font-black text-[#fde047] block truncate">
-                            {myActiveSchedule.mapel}
-                          </span>
-                          <span className="text-[10px] text-slate-400 block truncate">Kitab Salafiyah</span>
-                        </div>
-
-                        <div className="bg-black/50 border border-[#d4af37]/25 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-[#d4af37]/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(16,185,129,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                          <span className="text-[10px] sm:text-[11px] text-slate-400 block font-medium">Kelas / Tingkat</span>
-                          <span className="text-xs sm:text-sm font-extrabold text-white block truncate">
-                            {myActiveSchedule.kelas}
-                          </span>
-                          <span className="text-[10px] text-emerald-300 font-bold block truncate">
-                            {(myActiveSchedule.kelas || '').includes('ALIYAH') ? 'Aliyah (Malam)' : 'Tsanawiyah (Siang)'}
-                          </span>
-                        </div>
-
-                        <div className="bg-black/50 border border-[#d4af37]/25 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 space-y-1 shadow-sm hover:scale-102 hover:-translate-y-0.5 hover:border-[#d4af37]/50 hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.65),0_0_16px_rgba(16,185,129,0.2)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                          <span className="text-[10px] sm:text-[11px] text-slate-400 block font-medium">Jam & Hari</span>
-                          <span className="text-xs sm:text-sm font-black text-emerald-300 font-mono block truncate">
-                            {myActiveSchedule.waktu || '08:00 - 09:00'}
-                          </span>
-                          <span className="text-[10px] text-amber-300 font-bold block truncate">
-                            Jam {myActiveSchedule.jamKe || 1} • {myActiveSchedule.hari}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-4 sm:p-5 rounded-2xl bg-black/60 border border-amber-500/30 text-slate-300 text-xs space-y-2">
-                        <div className="flex items-center gap-2 text-amber-300">
-                          <AlertTriangle className="w-4 h-4 shrink-0" />
-                          <span className="font-extrabold text-sm text-[#fde047]">
-                            Tidak Ada Jadwal Mengajar Hari Ini ({currentDayName}) untuk {pengurus.nama}
-                          </span>
-                        </div>
-                        <p className="text-slate-300 text-[11px] leading-relaxed">
-                          Sistem hanya menampilkan data jadwal mengajar milik akun pribadi Anda. Anda hanya dapat absen sesuai jadwal pelajaran dan kelas yang Anda ampu sendiri, serta tidak dapat mengabsensikan pengurus lain.
-                        </p>
-                        {myAllSchedules.length > 0 && (
-                          <div className="pt-1.5 border-t border-amber-500/20">
-                            <span className="text-[10px] text-emerald-400 font-semibold block mb-1">
-                              Jadwal Pelajaran Anda di Hari Lain:
-                            </span>
-                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                              {myAllSchedules.map((j, idx) => (
-                                <span key={idx} className="px-2.5 py-1 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-200 text-[10px] whitespace-nowrap shrink-0">
-                                  {j.hari} • {j.kelas} (Jam Ke-{j.jamKe}: {j.mapel})
-                                </span>
-                              ))}
-                            </div>
-                          </div>
                         )}
                       </div>
+                    ) : (
+                      <p className="text-[11px] text-emerald-200/70 italic">Belum ada penetapan kelas mengajar pada profil Anda.</p>
                     )}
 
-                    {/* Status Ringkas Absensi & Tombol HADIR 3D */}
-                    <div className="pt-2 flex flex-col items-center justify-center space-y-3">
-                      {isAlreadyCheckedIn ? (
-                        <div className="w-full max-w-lg p-3.5 sm:p-4 rounded-2xl bg-emerald-950/80 border border-emerald-500/60 text-emerald-200 text-center font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-lg">
-                          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                          <span>Anda sudah berhasil melakukan Presensi Hadir pada sesi ini ({myActiveSchedule?.mapel || 'Pelajaran'} - {myActiveSchedule?.kelas || 'Kelas'}).</span>
-                        </div>
-                      ) : !myActiveSchedule ? (
-                        <div className="w-full max-w-sm text-center p-3 rounded-xl bg-black/40 border border-slate-700/50 text-slate-400 text-xs font-semibold">
-                          Tombol Presensi Dinonaktifkan (Tidak Ada Jadwal Mengajar Anda Hari Ini)
-                        </div>
-                      ) : (!activeSession.isActive && !settings.bypass_jam_presensi_testing) ? (
-                        <div className="w-full max-w-md text-center p-3.5 rounded-2xl bg-amber-950/50 border border-amber-500/50 text-amber-200 text-xs font-semibold space-y-1.5 shadow-xl">
-                          <div className="flex items-center justify-center gap-2 font-black text-amber-300 uppercase tracking-wide">
-                            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                            <span>Presensi Nonaktif (Di Luar Jam Resmi)</span>
-                          </div>
-                          <p className="text-[11px] text-amber-200/90 leading-tight">
-                            Waktu server: <span className="font-mono font-bold text-amber-300">{activeSession.wibTimeStr}</span>.<br />
-                            {activeSession.jadwalBerikutnya ? `Sesi berikutnya: ${activeSession.jadwalBerikutnya.label} (${activeSession.jadwalBerikutnya.jamMulai} - ${activeSession.jadwalBerikutnya.sisaWaktuText})` : 'Presensi otomatis aktif sesuai jam pelajaran resmi madrasah.'}
-                          </p>
-                        </div>
-                      ) : (sessionMismatchInfo.isMismatch && !settings.bypass_jam_presensi_testing) ? (
-                        <div className="w-full max-w-lg text-center p-4 rounded-2xl bg-amber-950/90 border border-amber-500/60 text-amber-100 text-xs font-semibold space-y-2 shadow-md">
-                          <div className="flex items-center justify-center gap-2 font-black text-amber-300 text-sm uppercase tracking-wide">
-                            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
-                            <span>{sessionMismatchInfo.title}</span>
-                          </div>
-                          <p className="text-xs text-amber-200/90 leading-relaxed font-normal">
-                            {sessionMismatchInfo.message}
-                          </p>
-                          <div className="pt-2 border-t border-amber-500/30 flex flex-wrap items-center justify-center gap-2 text-[10px]">
-                            <span className="px-2 py-0.5 rounded-lg bg-black/60 text-amber-300 font-mono font-bold">
-                              Waktu Server: {activeSession.wibTimeStr}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-lg bg-black/60 text-emerald-300 font-bold">
-                              Sesi Aktif: Jam Ke-{activeSession.jamKe} ({activeSession.sesi})
-                            </span>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleHadirNormal}
-                          className="btn-3d-hadir-yellow w-full max-w-xs sm:max-w-sm text-center flex items-center justify-center gap-2.5 py-3 px-5 rounded-2xl shadow-md transition-transform duration-75 active:scale-95 select-none touch-manipulation"
-                        >
-                          <Check className="w-5 h-5 stroke-[3.5] text-[#1a1202]" />
-                          <span className="text-base font-black tracking-wider uppercase text-[#1a1202]">
-                            [ HADIR ]
-                          </span>
-                        </button>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] text-slate-400 pt-1">
-                        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/40 border border-[#d4af37]/20">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${
-                            geofenceCheck.statusText === 'GEOFENCING NONAKTIF' || geofenceCheck.isValid
-                              ? 'bg-emerald-400'
-                              : (geofenceCheck.statusText === 'GPS KURANG AKURAT' || geofenceCheck.statusText === 'GPS BELUM TERDETEKSI')
-                              ? 'bg-amber-400 animate-pulse'
-                              : 'bg-red-400 animate-pulse'
-                          }`} />
-                          <span>
-                            {
-                              geofenceCheck.statusText === 'GEOFENCING NONAKTIF'
-                                ? 'Geofencing Nonaktif'
-                                : geofenceCheck.isValid
-                                ? `Radius Madrasah (${geofenceCheck.distanceMeters.toFixed(0)}m)`
-                                : geofenceCheck.statusText === 'GPS KURANG AKURAT'
-                                ? `GPS Lemah (±${Math.round(geofenceCheck.accuracyMeters)}m)`
-                                : geofenceCheck.statusText === 'GPS BELUM TERDETEKSI'
-                                ? (gpsLoading ? 'Mendeteksi GPS...' : 'GPS Belum Aktif')
-                                : `Luar Radius (${geofenceCheck.distanceMeters.toFixed(0)}m)`
-                            }
-                          </span>
+                    {/* Status Info Peringatan Sesi / Jam Nonaktif jika relevan */}
+                    {!isAlreadyCheckedIn && myActiveSchedule && (!activeSession.isActive && !settings.bypass_jam_presensi_testing) && (
+                      <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/35 text-[11px] text-amber-200 flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                        <span>
+                          Di luar jam presensi ({activeSession.wibTimeStr}).{' '}
+                          {activeSession.jadwalBerikutnya ? `Sesi berikutnya: ${activeSession.jadwalBerikutnya.label} (${activeSession.jadwalBerikutnya.jamMulai}).` : ''}
                         </span>
-                        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/40 border border-[#d4af37]/20">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${activeSession.isActive ? 'bg-emerald-400' : 'bg-slate-500'}`} />
-                          <span>{activeSession.isActive ? `Sesi ${activeSession.status}` : 'Di Luar Jam'}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => acquireFreshGpsPosition(8000)}
-                          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 hover:underline font-bold flex items-center gap-1.5"
-                        >
-                          <RefreshCw className={`w-3.5 h-3.5 ${gpsLoading ? 'animate-spin' : ''}`} />
-                          <span>{gpsLoading ? 'Membaca GPS...' : 'Refresh GPS'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowGeofenceMap(!showGeofenceMap)}
-                          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-black/40 border border-[#d4af37]/30 text-[#d4af37] hover:underline font-bold"
-                        >
-                          {showGeofenceMap ? 'Tutup Peta GPS' : 'Lihat Peta GPS'}
-                        </button>
                       </div>
-                    </div>
+                    )}
+                    {!isAlreadyCheckedIn && myActiveSchedule && sessionMismatchInfo.isMismatch && !settings.bypass_jam_presensi_testing && (
+                      <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/35 text-[11px] text-amber-200 flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+                        <span>{sessionMismatchInfo.title}</span>
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  /* ================= MODE B: ABSENSI PENGGANTI ================= */
-                  <div className="space-y-5">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-amber-500/25">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
-                          <Users className="w-4 h-4" />
+                  <div className="bg-[#02110C] p-3 rounded-2xl border border-emerald-400/25 text-xs">
+                    {approvedSubstituteForMe ? (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <span className="text-emerald-300 font-bold block">Penugasan Pengganti Disetujui:</span>
+                          <span className="text-white font-semibold">
+                            Menggantikan {approvedSubstituteForMe.ustadzTerjadwal} • {approvedSubstituteForMe.mapel} ({approvedSubstituteForMe.kelas})
+                          </span>
                         </div>
-                        <span className="text-sm font-extrabold text-[#fef08a] uppercase tracking-wider">
-                          Mekanisme Resmi: Presensi Ustadz Pengganti
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold text-[10px] w-fit">
+                          ✓ Siap Absen Pengganti
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-950/80 border border-amber-500/40 text-amber-300 font-bold">
-                        Pengganti: {pengurus.nama}
-                      </span>
-                    </div>
-
-                    {approvedSubstituteForMe ? (
-                      <div className="bg-amber-950/30 border border-amber-500/35 rounded-2xl p-4 space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                          <div className="bg-black/50 p-3 rounded-xl border border-amber-500/20">
-                            <span className="text-slate-400 block text-[11px]">Ustadz Terjadwal Asli:</span>
-                            <span className="text-white font-extrabold text-sm">{approvedSubstituteForMe.ustadzTerjadwal}</span>
-                            <span className="text-[10px] text-amber-300 block mt-0.5">(Jadwal asli tetap aman)</span>
-                          </div>
-
-                          <div className="bg-black/50 p-3 rounded-xl border border-amber-500/20">
-                            <span className="text-slate-400 block text-[11px]">Mata Pelajaran & Kelas:</span>
-                            <span className="text-[#fde047] font-extrabold text-sm">{approvedSubstituteForMe.mapel} ({approvedSubstituteForMe.kelas})</span>
-                            <span className="text-[10px] text-slate-400 block mt-0.5">Jam: {approvedSubstituteForMe.jamJadwal}</span>
-                          </div>
-
-                          <div className="bg-black/50 p-3 rounded-xl border border-amber-500/20">
-                            <span className="text-slate-400 block text-[11px]">Status Izin Pengganti:</span>
-                            <span className="text-emerald-400 font-bold text-xs flex items-center gap-1 mt-0.5">
-                              ✓ DISETUJUI RESMI
-                            </span>
-                            <span className="text-[10px] text-slate-300 block truncate">Alasan: {approvedSubstituteForMe.alasan}</span>
-                          </div>
-                        </div>
-
-                        <div className="pt-2 flex flex-col items-center justify-center space-y-3">
-                          <button
-                            type="button"
-                            onClick={handleHadirPengganti}
-                            className="btn-3d-hadir-yellow w-full max-w-md text-center flex items-center justify-center gap-3"
-                          >
-                            <Check className="w-6 h-6 stroke-[3.5] text-[#1a1202]" />
-                            <span className="text-base sm:text-lg font-black tracking-wider uppercase">
-                              [ HADIR ]
-                            </span>
-                          </button>
-
-                          <p className="text-[11px] text-amber-200/90 text-center">
-                            *Presensi Ustadz Pengganti: {approvedSubstituteForMe.ustadzTerjadwal} ({approvedSubstituteForMe.mapel})
-                          </p>
-                        </div>
-                      </div>
                     ) : (
-                      <div className="p-5 rounded-2xl bg-black/60 border border-amber-500/30 text-xs space-y-3">
-                        <div className="flex items-start space-x-3">
-                          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold text-[#fde047] text-sm">
-                              Belum ada penugasan pengganti aktif yang disetujui untuk Anda ({pengurus.nama}) pada hari ini.
-                            </p>
-                            <p className="text-slate-300 text-[11px] mt-1">
-                              Jika Anda menggantikan Ustadz yang berhalangan hadir, silakan ajukan atau konfirmasi penugasan pengganti melalui tombol di bawah:
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="pt-2 flex flex-wrap items-center">
-                          <button
-                            type="button"
-                            onClick={() => setShowAjukanPenggantiModal(true)}
-                            className="btn-3d-yellow px-4 py-2.5 text-xs font-black shadow-lg flex items-center gap-2 max-w-full text-center"
-                          >
-                            <PlusCircle className="w-4 h-4 shrink-0" />
-                            <span className="leading-normal">Ajukan & Daftarkan Pengganti Ustadz Sekarang</span>
-                          </button>
-                        </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span className="text-emerald-200/85 text-[11px]">
+                          Belum ada penugasan ustadz pengganti aktif hari ini untuk {pengurus.nama}.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowAjukanPenggantiModal(true)}
+                          className="btn-3d-gold px-3 py-1.5 rounded-xl text-black font-bold text-[11px] w-fit shrink-0"
+                        >
+                          + Daftarkan Pengganti
+                        </button>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* MODAL / PANEL OPSIONAL GEOFENCING MAP (TERSEMBUNYI SECARA DEFAULT SESUAI PERMINTAAN USER) */}
-                {showGeofenceMap && (
-                  <div className="pt-4 border-t border-[#d4af37]/20 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#fef08a] flex items-center gap-1.5">
-                        <MapPin className="w-4 h-4 text-[#fef08a]" />
-                        <span>Peta Geofencing & Titik Koordinat GPS Madrasah</span>
+                {/* Bar Status GPS Geofencing & Toggle Peta */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${
+                        geofenceCheck.statusText === 'GEOFENCING NONAKTIF' || geofenceCheck.isValid
+                          ? 'bg-emerald-400'
+                          : (geofenceCheck.statusText === 'GPS KURANG AKURAT' || geofenceCheck.statusText === 'GPS BELUM TERDETEKSI')
+                          ? 'bg-amber-400'
+                          : 'bg-rose-400'
+                      }`} />
+                      <span>
+                        {geofenceCheck.statusText === 'GEOFENCING NONAKTIF'
+                          ? 'Geofencing Nonaktif'
+                          : geofenceCheck.isValid
+                          ? `Radius Madrasah (${geofenceCheck.distanceMeters.toFixed(0)}m)`
+                          : geofenceCheck.statusText === 'GPS KURANG AKURAT'
+                          ? `GPS Lemah (±${Math.round(geofenceCheck.accuracyMeters)}m)`
+                          : geofenceCheck.statusText === 'GPS BELUM TERDETEKSI'
+                          ? (gpsLoading ? 'Mendeteksi GPS...' : 'GPS Belum Aktif')
+                          : `Luar Radius (${geofenceCheck.distanceMeters.toFixed(0)}m)`}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowGeofenceMap(false)}
-                        className="text-xs text-slate-400 hover:text-white"
-                      >
-                        ✕ Tutup Peta
-                      </button>
-                    </div>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${activeSession.isActive ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+                      <span>{activeSession.isActive ? `Sesi ${activeSession.status}` : 'Di Luar Jam'}</span>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => acquireFreshGpsPosition(8000)}
+                      className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#02110C] hover:bg-[#06281D] border border-emerald-400/30 text-emerald-300 font-bold flex items-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${gpsLoading ? 'animate-spin' : ''}`} />
+                      <span>{gpsLoading ? 'Membaca GPS...' : 'Refresh GPS'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowGeofenceMap(!showGeofenceMap)}
+                      className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#02110C] hover:bg-[#06281D] border border-emerald-400/30 text-emerald-200 font-bold"
+                    >
+                      {showGeofenceMap ? 'Tutup Peta' : 'Lihat Peta GPS'}
+                    </button>
+                  </div>
+                </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* Panel Opsional Peta Geofencing */}
+                {showGeofenceMap && (
+                  <div className="pt-3 border-t border-emerald-400/20 space-y-3">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
                       <div className="lg:col-span-8">
                         <GoogleMapsGeofence
                           centerLat={settings.geofencing_latitude ?? DEFAULT_GEOFENCE_ZONE.latitude}
@@ -2452,307 +2533,247 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                           userLng={userCoords.lng}
                           userAccuracy={userCoords.accuracy}
                           enabled={settings.geofencing_enabled !== false}
-                          height="220px"
+                          height="200px"
                           interactive={false}
                         />
                       </div>
-
-                      <div className="lg:col-span-4 bg-black/70 border border-[#d4af37]/30 rounded-2xl p-3.5 text-xs space-y-2.5">
-                        <div className="flex justify-between items-center pb-2 border-b border-slate-700">
-                          <span className="text-slate-400">Status Zona:</span>
-                          <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                            geofenceCheck.isValid
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : (geofenceCheck.statusText === 'GPS KURANG AKURAT' || geofenceCheck.statusText === 'GPS BELUM TERDETEKSI')
-                              ? 'bg-amber-500/20 text-amber-300'
-                              : 'bg-red-500/20 text-red-300'
-                          }`}>
-                            {geofenceCheck.isValid ? `✓ ${geofenceCheck.statusText}` : `⚠ ${geofenceCheck.statusText}`}
-                          </span>
+                      <div className="lg:col-span-4 bg-[#02110C] border border-emerald-400/25 rounded-2xl p-3 text-xs space-y-2">
+                        <div className="flex justify-between items-center pb-1.5 border-b border-emerald-400/15">
+                          <span className="text-emerald-300/80">Status Zona</span>
+                          <span className="font-bold text-emerald-200 text-[11px]">{geofenceCheck.statusText}</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-400">Jarak ke Madrasah:</span>
-                          <span className="font-mono font-bold text-white">
-                            {geofenceCheck.hasLocation ? `${geofenceCheck.distanceMeters.toFixed(1)}m` : '-'}
-                          </span>
+                          <span className="text-emerald-300/80">Jarak</span>
+                          <span className="font-mono font-bold text-white">{geofenceCheck.hasLocation ? `${geofenceCheck.distanceMeters.toFixed(1)}m` : '-'}</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-400">Radius Maksimal:</span>
-                          <span className="font-mono text-[#d4af37] font-bold">{geofenceCheck.radiusMeters}m</span>
+                          <span className="text-emerald-300/80">Batas Radius</span>
+                          <span className="font-mono text-emerald-300 font-bold">{geofenceCheck.radiusMeters}m</span>
                         </div>
                         <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-400">Akurasi GPS HP:</span>
-                          <span className={`font-mono ${geofenceCheck.isAccuracyValid ? 'text-emerald-300' : 'text-amber-300'}`}>
-                            {userCoords.accuracy ? `±${Math.round(userCoords.accuracy)}m (Maks ±${geofenceCheck.maxAccuracyMeters}m)` : '-'}
-                          </span>
+                          <span className="text-emerald-300/80">Akurasi GPS</span>
+                          <span className="font-mono text-emerald-200">{userCoords.accuracy ? `±${Math.round(userCoords.accuracy)}m` : '-'}</span>
                         </div>
                       </div>
                     </div>
                   </div>
                 )}
+
+                {/* Panel Opsional Simulasi Uji Jam Server */}
+                {showSimulasiBar && (
+                  <div className="p-3.5 rounded-2xl bg-[#02110C] border border-emerald-400/25 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-emerald-200 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>Simulasi Uji Jam Server (WIB)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowSimulasiBar(false)}
+                        className="text-[11px] text-emerald-300 hover:text-white"
+                      >
+                        Tutup ✕
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: 'Pagi 08:00 (Tepat)', time: '08:00:00' },
+                        { label: 'Pagi 08:15 (Telat)', time: '08:15:00' },
+                        { label: 'Malam 19:00 (Aliyah S1)', time: '19:00:00' },
+                        { label: 'Malam 21:00 (Aliyah S2)', time: '21:00:00' },
+                        { label: 'Siang 14:00 (Tutup)', time: '14:00:00' },
+                      ].map(opt => (
+                        <button
+                          key={opt.time}
+                          type="button"
+                          onClick={() => setSimulatedServerTime(opt.time)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#042218] hover:bg-[#084230] border border-emerald-400/30 text-emerald-200 font-bold text-[11px] transition-colors duration-150"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setSimulatedServerTime(null)}
+                        className="btn-3d-gold px-3 py-1.5 rounded-lg text-[11px] font-bold text-black"
+                      >
+                        Reset Jam Asli
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
+            </section>
 
-              {/* PANEL SIMULASI UJI COBA JAM SERVER (MEMUDAHKAN PENGUJIAN SESUAI PERMINTAAN USER) */}
-              {showSimulasiBar && (
-                <div className="p-4 rounded-2xl bg-black/80 border border-[#d4af37]/40 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#fef08a] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#fef08a]" />
-                      <span>Panel Uji Coba Logika Jam Server (Pilih Jam untuk Menguji):</span>
+            {/* ===================== ZONA 2: GRID KARTU STATISTIK & JADWAL 4 KELAS SEJAJAR (h-full) ===================== */}
+            <section aria-label="Zona 2 Grid Kartu Jadwal dan Statistik Kehadiran" className="space-y-4">
+              {/* 2A. 4 KARTU JADWAL & INFO SESI AKTIF SEJAJAR */}
+              {myActiveSchedule ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch w-full max-w-full">
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between card-3d rounded-2xl p-4 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[11px] text-emerald-300/80 font-bold uppercase tracking-wider">Ustadz Pengampu</span>
+                    <span className="text-sm sm:text-base font-extrabold text-white truncate mt-1.5">
+                      {myActiveSchedule.nama || pengurus.nama}
                     </span>
-                    <span className="text-[10px] text-emerald-300 font-mono">
-                      Real-time test simulator
+                    <span className="text-[11px] text-emerald-400 font-mono mt-2 block truncate">ID: {pengurus.id}</span>
+                  </div>
+
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between card-3d rounded-2xl p-4 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[11px] text-emerald-300/80 font-bold uppercase tracking-wider">Mata Pelajaran</span>
+                    <span className="text-sm sm:text-base font-extrabold text-emerald-200 truncate mt-1.5">
+                      {myActiveSchedule.mapel}
+                    </span>
+                    <span className="text-[11px] text-emerald-300/70 mt-2 block truncate">Kitab Salafiyah</span>
+                  </div>
+
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between card-3d rounded-2xl p-4 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[11px] text-emerald-300/80 font-bold uppercase tracking-wider">Kelas / Tingkat</span>
+                    <span className="text-sm sm:text-base font-extrabold text-white truncate mt-1.5">
+                      {myActiveSchedule.kelas}
+                    </span>
+                    <span className="text-[11px] text-emerald-400 font-bold mt-2 block truncate">
+                      {(myActiveSchedule.kelas || '').includes('ALIYAH') ? 'Aliyah (Malam)' : 'Tsanawiyah (Siang)'}
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('08:00:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[11px] transition"
-                    >
-                      Pagi 08:00 (Tsanawiyah Tepat Waktu)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('08:15:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-500/50 text-amber-300 font-bold text-[11px] transition"
-                    >
-                      Pagi 08:15 (Tsanawiyah Terlambat)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('08:45:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-[11px] transition"
-                    >
-                      Pagi 08:45 (Terkunci / Nonaktif)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('19:00:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[11px] transition"
-                    >
-                      Malam 19:00 (Aliyah S1 Tepat Waktu)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('19:15:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-500/50 text-amber-300 font-bold text-[11px] transition"
-                    >
-                      Malam 19:15 (Aliyah S1 Terlambat)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('21:00:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[11px] transition"
-                    >
-                      Malam 21:00 (Aliyah S2 Tepat Waktu)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('21:15:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-950 hover:bg-amber-900 border border-amber-500/50 text-amber-300 font-bold text-[11px] transition"
-                    >
-                      Malam 21:15 (Aliyah S2 Terlambat)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime('14:00:00')}
-                      className="px-2.5 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 border border-red-500/50 text-red-300 font-bold text-[11px] transition"
-                    >
-                      Siang 14:00 (Di Luar Jadwal - Nonaktif)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSimulatedServerTime(null)}
-                      className="btn-3d-gold px-3 py-1.5 rounded-lg text-[11px] font-semibold"
-                    >
-                      🔄 Reset ke Jam Asli Server
-                    </button>
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between card-3d rounded-2xl p-4 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.75)]">
+                    <span className="text-[11px] text-emerald-300/80 font-bold uppercase tracking-wider">Jam &amp; Hari</span>
+                    <span className="text-sm sm:text-base font-black text-emerald-300 font-mono truncate mt-1.5">
+                      {myActiveSchedule.waktu || '08:00 - 09:00'}
+                    </span>
+                    <span className="text-[11px] text-emerald-200 font-bold mt-2 block truncate">
+                      Jam {myActiveSchedule.jamKe || 1} • {myActiveSchedule.hari}
+                    </span>
                   </div>
+                </div>
+              ) : (
+                <div data-pengurus-reveal className="card-3d rounded-2xl p-4 sm:p-5 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-2.5">
+                  <div className="flex items-center gap-2 text-emerald-200">
+                    <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span className="font-extrabold text-sm text-white">
+                      Tidak Ada Jadwal Mengajar Hari Ini ({currentDayName}) untuk {pengurus.nama}
+                    </span>
+                  </div>
+                  {myAllSchedules.length > 0 && (
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                      {myAllSchedules.map((j, idx) => (
+                        <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200 text-[11px] whitespace-nowrap shrink-0">
+                          {j.hari} • {j.kelas} (Jam {j.jamKe}: {j.mapel})
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
 
-            {/* 3. PROFIL PENGURUS YANG BERSANGKUTAN (Sebelah Presensi di PC/Laptop, Stack di Mobile/Tablet) */}
-            <div data-pengurus-reveal className="xl:col-span-5 h-full flex flex-col card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 relative overflow-hidden space-y-4 sm:space-y-5">
-                <div className="flex items-center justify-between pb-3 border-b border-[#d4af37]/20">
-                  <div className="flex items-center space-x-2">
-                    <Users className="w-4 h-4 text-[#d4af37]" />
-                    <h2 className="text-xs font-bold text-[#d4af37] uppercase tracking-wider">
-                      Profil Pengurus
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowEditModal(true)}
-                    className="text-[11px] text-[#d4af37] hover:underline flex items-center gap-1 font-bold py-1 px-2 rounded-lg bg-[#03140c] border border-[#d4af37]/30"
-                  >
-                    <Sliders className="w-3 h-3" />
-                    <span>Edit Profil</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-row items-center gap-3.5 text-left">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#0b3824] border-2 border-[#d4af37] shadow-xl shrink-0">
-                    <img
-                      src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'}
-                      alt={pengurus.nama}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <h3 className="text-sm sm:text-base font-extrabold text-white text-gold-3d leading-tight truncate">
-                      {pengurus.nama}
-                    </h3>
-                    <div className="inline-block px-2.5 py-0.5 rounded-full bg-[#d4af37]/20 border border-[#d4af37]/50 text-[#d4af37] font-bold text-[11px] sm:text-xs">
-                      {pengurus.jabatan}
-                    </div>
-                    <p className="text-[11px] text-emerald-300 font-mono truncate">
-                      ID: {pengurus.id} • {pengurus.divisi || 'Divisi Kepengurusan'}
-                    </p>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      Status Aktif Khidmah
-                    </span>
-                  </div>
-                </div>
-
-                <div className="bg-[#03140c] border border-[#d4af37]/25 rounded-2xl p-3.5 space-y-2 text-xs">
-                  <div className="flex justify-between gap-2 py-1 border-b border-[#d4af37]/15">
-                    <span className="text-slate-400 shrink-0">Kontak WhatsApp</span>
-                    <span className="text-white font-mono text-right truncate">{pengurus.noWa || pengurus.noHp || '-'}</span>
-                  </div>
-                  <div className="flex justify-between gap-2 py-1 border-b border-[#d4af37]/15">
-                    <span className="text-slate-400 shrink-0">Alamat Domisili</span>
-                    <span className="text-white text-right truncate max-w-[170px]">{pengurus.alamat || 'Pesantren Salafiyah'}</span>
-                  </div>
-                  <div className="flex justify-between gap-2 py-1 border-b border-[#d4af37]/15">
-                    <span className="text-slate-400 shrink-0">Kelas Bimbingan</span>
-                    <span className="text-[#d4af37] font-bold text-right truncate">{waliKelasKelas}</span>
-                  </div>
-                  <div className="flex justify-between gap-2 py-1 border-b border-[#d4af37]/15">
-                    <span className="text-slate-400 shrink-0">Masa Khidmah</span>
-                    <span className="text-[#d4af37] font-bold text-right">{pengurus.masaKhidmah || '2025 - 2027'}</span>
-                  </div>
-                  <div className="flex justify-between gap-2 py-1">
-                    <span className="text-slate-400 shrink-0">Kata Sandi Login</span>
-                    <span className="text-emerald-300 font-mono text-right truncate">•••••••• (Admin Panel)</span>
-                  </div>
-                </div>
-
-                <div className="mt-auto p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[11px] text-emerald-200 italic leading-relaxed">
-                  "{pengurus.catatan || 'Menjaga marwah salafiyah, mendampingi santri dengan ikhlas dan kesabaran demi ridho Allah SWT.'}"
-                </div>
-              </div>
-
-              {/* REKAPAN ABSENSI PRIBADI PENGURUS (KOLOM: HADIR, IZIN, TERLAMBAT, ALPHA) */}
-              <div data-pengurus-reveal className="xl:col-span-12 card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-4 sm:space-y-5">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-[#d4af37]/20">
-                  <div className="flex items-center space-x-2">
+              {/* 2B. 4 KARTU STATISTIK KEHADIRAN PRIBADI SEJAJAR */}
+              <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8)] space-y-4">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-emerald-400/20">
+                  <div className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                     <div>
-                      <h2 className="text-sm font-bold text-white text-gold-3d">
+                      <h2 className="text-sm sm:text-base font-bold text-white">
                         Rekapan Kehadiran Pribadi
                       </h2>
                       <p className="text-[11px] text-emerald-300">
-                        Catatan kehadiran mengajar {pengurus.nama}
+                        Ringkasan kehadiran mengajar {pengurus.nama}
                       </p>
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#03140c] border border-[#d4af37]/40 text-[#d4af37] font-mono text-xs font-bold">
-                    Kehadiran: {personalPercent}%
+                  <span className="px-3 py-1 rounded-full bg-[#02110C] border border-emerald-400/35 text-emerald-200 font-mono text-xs font-bold">
+                    Persentase Hadir: {personalPercent}%
                   </span>
                 </div>
 
-                {/* 4 Cards Stat Kehadiran Pribadi: HADIR, IZIN, TERLAMBAT, ALPHA */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full max-w-full">
-                  <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-3.5 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 text-center space-y-0.5 hover:scale-102 hover:border-emerald-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(16,185,129,0.26)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                    <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block">Hadir</span>
-                    <span className="text-2xl font-black text-emerald-300 font-mono">{personalHadir}</span>
-                    <span className="text-[10px] text-emerald-200/70 block">
-                      {personalTerlambat > 0 ? `${personalHadirTepat} Tepat + ${personalTerlambat} Telat` : 'Pertemuan'}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch w-full max-w-full">
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between items-center text-center card-3d-glass rounded-2xl p-4 bg-[#02110C]/80 border-t border-l border-emerald-400/30 border-b-2 border-r border-black/70">
+                    <span className="text-[11px] text-emerald-400 font-bold uppercase tracking-wider">Hadir</span>
+                    <span className="text-3xl font-black text-emerald-300 font-mono my-1.5">{personalHadir}</span>
+                    <span className="text-[11px] text-emerald-200/75">
+                      {personalTerlambat > 0 ? `${personalHadirTepat} Tepat + ${personalTerlambat} Telat` : 'Total Pertemuan'}
                     </span>
                   </div>
 
-                  <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-3.5 border-t border-l border-amber-400/30 border-b-2 border-r border-black/60 text-center space-y-0.5 hover:scale-102 hover:border-amber-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(245,158,11,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                    <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider block">Izin</span>
-                    <span className="text-2xl font-black text-amber-300 font-mono">{personalIzin}</span>
-                    <span className="text-[10px] text-amber-200/70 block">Udzur Disetujui</span>
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between items-center text-center card-3d-glass rounded-2xl p-4 bg-[#02110C]/80 border-t border-l border-amber-400/30 border-b-2 border-r border-black/70">
+                    <span className="text-[11px] text-amber-400 font-bold uppercase tracking-wider">Izin</span>
+                    <span className="text-3xl font-black text-amber-300 font-mono my-1.5">{personalIzin}</span>
+                    <span className="text-[11px] text-amber-200/75">Udzur Disetujui</span>
                   </div>
 
-                  <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-3.5 border-t border-l border-yellow-400/30 border-b-2 border-r border-black/60 text-center space-y-0.5 hover:scale-102 hover:border-yellow-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(250,204,21,0.22)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                    <span className="text-[10px] text-yellow-400 font-bold uppercase tracking-wider block">Terlambat</span>
-                    <span className="text-2xl font-black text-yellow-300 font-mono">{personalTerlambat}</span>
-                    <span className="text-[10px] text-yellow-200/70 block">Toleransi Waktu</span>
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between items-center text-center card-3d-glass rounded-2xl p-4 bg-[#02110C]/80 border-t border-l border-sky-400/30 border-b-2 border-r border-black/70">
+                    <span className="text-[11px] text-sky-300 font-bold uppercase tracking-wider">Terlambat</span>
+                    <span className="text-3xl font-black text-sky-200 font-mono my-1.5">{personalTerlambat}</span>
+                    <span className="text-[11px] text-sky-200/75">Toleransi Waktu</span>
                   </div>
 
-                  <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-3.5 border-t border-l border-red-400/30 border-b-2 border-r border-black/60 text-center space-y-0.5 hover:scale-102 hover:border-red-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(248,113,113,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                    <span className="text-[10px] text-red-400 font-bold uppercase tracking-wider block">Alpha</span>
-                    <span className="text-2xl font-black text-red-400 font-mono">{personalAlpha}</span>
-                    <span className="text-[10px] text-red-200/70 block">Tanpa Keterangan</span>
-                  </div>
-                </div>
-
-                {/* Log Riwayat Kehadiran Pribadi Terakhir */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-white">Log Presensi Terakhir Anda:</span>
-                    <span className="text-[#d4af37] font-mono text-[11px]">{todayStr}</span>
-                  </div>
-
-                  <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/30">
-                    <table className="w-full text-xs text-left table-luxury-3d">
-                      <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
-                        <tr>
-                          <th className="p-2.5">Tanggal</th>
-                          <th className="p-2.5">Agenda / Pelajaran</th>
-                          <th className="p-2.5">Status</th>
-                          <th className="p-2.5">Ustadz Pengganti</th>
-                          <th className="p-2.5">Keterangan</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
-                        {personalAbsensi.length > 0 ? (
-                          personalAbsensi.slice(0, 5).map((rec, idx) => (
-                            <tr key={idx} className="hover:bg-[#d4af37]/5">
-                              <td className="p-2.5 font-mono text-emerald-300">{rec.tanggal}</td>
-                              <td className="p-2.5 font-bold text-white">{rec.mapel || 'Khidmah Madrasah'}</td>
-                              <td className="p-2.5">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  rec.status === 'Hadir' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
-                                  rec.status === 'Izin' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
-                                  rec.status === 'Terlambat' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/40' :
-                                  'bg-red-500/20 text-red-300 border border-red-500/40'
-                                }`}>
-                                  {rec.status}
-                                </span>
-                              </td>
-                              <td className="p-2.5 text-amber-300 font-medium">
-                                {rec.ustadzPengganti || '-'}
-                              </td>
-                              <td className="p-2.5 text-slate-300">{rec.catatan || 'Tepat Waktu'}</td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={5} className="p-4 text-center text-stone-400 text-xs">
-                              Belum ada riwayat presensi yang tercatat untuk Ustadz {pengurus.nama}. Tekan tombol <b>[ HADIR ]</b> di atas untuk mencatat presensi secara real-time.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                  <div data-pengurus-reveal className="h-full flex flex-col justify-between items-center text-center card-3d-glass rounded-2xl p-4 bg-[#02110C]/80 border-t border-l border-rose-400/30 border-b-2 border-r border-black/70">
+                    <span className="text-[11px] text-rose-400 font-bold uppercase tracking-wider">Alpha</span>
+                    <span className="text-3xl font-black text-rose-300 font-mono my-1.5">{personalAlpha}</span>
+                    <span className="text-[11px] text-rose-200/75">Tanpa Keterangan</span>
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* ===================== ZONA 3: SUSUNAN TABEL DATA & RIWAYAT ABSENSI PRESISI ===================== */}
+            <section aria-label="Zona 3 Tabel Riwayat Absensi" className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8)] space-y-3.5">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-emerald-400/20">
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-white">Log Presensi Terakhir Anda</h2>
+                  <p className="text-[11px] text-emerald-300">Riwayat kehadiran mengajar Ustadz {pengurus.nama}</p>
+                </div>
+                <span className="text-emerald-200 font-mono text-xs px-3 py-1 rounded-full bg-[#02110C] border border-emerald-400/25">
+                  {todayStr}
+                </span>
+              </div>
+
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full text-sm text-left min-w-[640px]">
+                  <thead className="bg-[#031811] text-emerald-300 uppercase tracking-wider text-[11px] font-bold border-b border-emerald-400/25">
+                    <tr>
+                      <th className="px-4 py-3">Tanggal</th>
+                      <th className="px-4 py-3">Agenda / Pelajaran</th>
+                      <th className="px-4 py-3 text-center">Status</th>
+                      <th className="px-4 py-3">Ustadz Pengganti</th>
+                      <th className="px-4 py-3">Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-400/15">
+                    {personalAbsensi.length > 0 ? (
+                      personalAbsensi.slice(0, 6).map((rec, idx) => (
+                        <tr key={idx} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-nowrap">{rec.tanggal}</td>
+                          <td className="px-4 py-3 font-bold text-white">{rec.mapel || 'Khidmah Madrasah'}</td>
+                          <td className="px-4 py-3 text-center">
+                            <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                              rec.status === 'Hadir' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40' :
+                              rec.status === 'Izin' ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' :
+                              rec.status === 'Terlambat' ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40' :
+                              'bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                            }`}>
+                              {rec.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-emerald-200 font-medium">
+                            {rec.ustadzPengganti || '-'}
+                          </td>
+                          <td className="px-4 py-3 text-emerald-100/80 text-xs">{rec.catatan || 'Tepat Waktu'}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-6 text-center text-emerald-200/70 text-xs">
+                          Belum ada riwayat presensi yang tercatat untuk Ustadz {pengurus.nama}. Gunakan tombol <b>Scan QR Absensi Sekarang</b> di atas untuk mencatat kehadiran.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
             {/* 4. BERITA DAN PENGUMUMAN MADRASAH */}
-            <div data-pengurus-reveal className="xl:col-span-12 card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-4">
+            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-4">
               <div className="flex items-center space-x-3 pb-3 border-b border-[#d4af37]/20">
                 <div className="w-8 h-8 rounded-lg bg-[#0b3824] border border-[#d4af37]/40 flex items-center justify-center text-[#d4af37] shrink-0">
                   <Newspaper className="w-4 h-4" />
@@ -2802,7 +2823,6 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
             </div>
-            </div>
           </div>
         )}
 
@@ -2836,41 +2856,41 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 <span className="text-xs text-[#d4af37] font-mono">Total: {myIzinList.length} Pengajuan</span>
               </h3>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
-                <table className="w-full text-xs text-left table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[720px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Tanggal Izin</th>
-                      <th className="p-3">Mata Pelajaran & Kelas</th>
-                      <th className="p-3">Alasan Tidak Mengajar</th>
-                      <th className="p-3">Usulan Pengganti</th>
-                      <th className="p-3">Status Persetujuan</th>
-                      <th className="p-3">Ustadz Pengganti Resmi</th>
-                      <th className="p-3">Catatan Admin</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Tanggal Izin</th>
+                      <th className="px-4 py-3">Mata Pelajaran &amp; Kelas</th>
+                      <th className="px-4 py-3">Alasan Tidak Mengajar</th>
+                      <th className="px-4 py-3">Usulan Pengganti</th>
+                      <th className="px-4 py-3 text-center">Status Persetujuan</th>
+                      <th className="px-4 py-3">Ustadz Pengganti Resmi</th>
+                      <th className="px-4 py-3">Catatan Admin</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {myIzinList.length > 0 ? (
                       myIzinList.map((iz) => (
-                        <tr key={iz.id} className="hover:bg-[#d4af37]/5">
-                          <td className="p-3 font-mono text-emerald-300 font-bold whitespace-nowrap">
-                            {iz.tanggal} <span className="text-[10px] text-slate-400 block">Jam Ke-{iz.jamKe || 1}</span>
+                        <tr key={iz.id} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 font-mono text-emerald-300 font-bold whitespace-nowrap">
+                            {iz.tanggal} <span className="text-[11px] text-emerald-200/70 block">Jam Ke-{iz.jamKe || 1}</span>
                           </td>
-                          <td className="p-3">
+                          <td className="px-4 py-3">
                             <span className="font-bold text-white block">{iz.mapel}</span>
-                            <span className="text-[10px] text-[#d4af37] font-mono">{iz.kelas}</span>
+                            <span className="text-[11px] text-emerald-300 font-mono">{iz.kelas}</span>
                           </td>
-                          <td className="p-3 text-slate-200 max-w-[200px] leading-relaxed">
+                          <td className="px-4 py-3 text-emerald-100/90 max-w-[220px] leading-relaxed">
                             {iz.alasan}
                           </td>
-                          <td className="p-3 text-slate-300">
+                          <td className="px-4 py-3 text-emerald-100/80">
                             {iz.ustadzPengganti || '-'}
                           </td>
-                          <td className="p-3">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 w-fit ${
+                          <td className="px-4 py-3 text-center">
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 ${
                               iz.status === 'Disetujui' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
-                              iz.status === 'Ditolak' ? 'bg-red-500/20 text-red-300 border border-red-500/40' :
-                              'bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse'
+                              iz.status === 'Ditolak' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
+                              'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                             }`}>
                               {iz.status === 'Disetujui' && <Check className="w-3 h-3" />}
                               {iz.status === 'Ditolak' && <X className="w-3 h-3" />}
@@ -2878,17 +2898,17 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                               <span>{iz.status}</span>
                             </span>
                           </td>
-                          <td className="p-3 text-amber-300 font-bold">
+                          <td className="px-4 py-3 text-emerald-200 font-bold">
                             {iz.status === 'Disetujui' ? (iz.ustadzPengganti || 'Telah Ditugaskan') : '-'}
                           </td>
-                          <td className="p-3 text-slate-300 text-[11px]">
+                          <td className="px-4 py-3 text-emerald-200/80 text-xs">
                             {iz.catatanAdmin || 'Menunggu verifikasi admin'}
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={7} className="p-8 text-center text-slate-400">
+                        <td colSpan={7} className="px-4 py-8 text-center text-emerald-200/60">
                           Belum ada riwayat pengajuan izin tidak mengajar. Klik tombol <b>+ Buat Permohonan Izin Baru</b> untuk mengajukan.
                         </td>
                       </tr>
@@ -2992,50 +3012,57 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
-                <table className="w-full text-xs text-left table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[700px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Santri & NIS</th>
-                      <th className="p-3">Kamar</th>
-                      <th className="p-3">Wali Santri & Kontak</th>
-                      <th className="p-3">Saldo Saku</th>
-                      <th className="p-3">Status Hari Ini</th>
+                      <th className="px-4 py-3">Santri &amp; NIS</th>
+                      <th className="px-4 py-3">Kamar</th>
+                      <th className="px-4 py-3">Wali Santri &amp; Kontak</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Saldo Saku</th>
+                      <th className="px-4 py-3 text-center">Status Hari Ini</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {myStudents.map((s, idx) => {
                       const currentStatus = localSantriAbsensi[s.id] || 'Hadir';
                       return (
-                        <tr key={`mystudent-${s.id}-${idx}`} className="hover:bg-[#d4af37]/5">
-                          <td className="p-3">
+                        <tr key={`mystudent-${s.id}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3">
                             <div className="flex items-center space-x-2.5">
                               <img
-                                src={s.foto || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=80&auto=format&fit=crop&q=80'}
+                                src={s.foto || DEFAULT_SANTRI_AVATAR}
                                 alt={s.nama}
-                                className="w-8 h-8 rounded-full object-cover border border-[#d4af37]/40"
+                                referrerPolicy="no-referrer"
+                                onError={(e) => {
+                                  if (e.currentTarget.src !== DEFAULT_SANTRI_AVATAR) {
+                                    e.currentTarget.src = DEFAULT_SANTRI_AVATAR;
+                                  }
+                                }}
+                                className="w-9 h-9 rounded-full object-cover border border-emerald-400/35 shrink-0"
                               />
                               <div>
                                 <span className="font-bold text-white block">{s.nama}</span>
-                                <span className="text-[10px] text-[#d4af37] font-mono">NIS: {s.id}</span>
+                                <span className="text-[11px] text-emerald-300 font-mono">NIS: {s.id}</span>
                               </div>
                             </div>
                           </td>
-                          <td className="p-3 text-emerald-200">{s.kamar}</td>
-                          <td className="p-3">
+                          <td className="px-4 py-3 text-emerald-200">{s.kamar}</td>
+                          <td className="px-4 py-3">
                             <span className="text-white block font-medium">{s.namaOrangTua || '-'}</span>
-                            <span className="text-[10px] text-emerald-300 font-mono">{s.noWaWaliKelas || 'Kontak Diniyah'}</span>
+                            <span className="text-[11px] text-emerald-300 font-mono">{s.noWaWaliKelas || 'Kontak Diniyah'}</span>
                           </td>
-                          <td className="p-3 font-mono text-[#d4af37] font-bold">
+                          <td className="px-4 py-3 font-mono text-emerald-200 font-bold whitespace-nowrap">
                             Rp {(s.saldoUangSaku || 0).toLocaleString('id-ID')}
                           </td>
-                          <td className="p-3">
-                            <div className="flex flex-wrap items-center gap-1 min-w-[155px]">
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center justify-center gap-1 min-w-[170px]">
                               {(['Hadir', 'Izin', 'Sakit', 'Alpha'] as const).map(st => (
                                 <button
                                   key={st}
+                                  type="button"
                                   onClick={() => setLocalSantriAbsensi({ ...localSantriAbsensi, [s.id]: st })}
-                                  className={`px-2 py-1 rounded text-[10px] font-bold transition-colors duration-150 ${
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors duration-150 ${
                                     currentStatus === st
                                       ? st === 'Hadir' ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/40' :
                                         st === 'Izin' ? 'bg-gradient-to-b from-teal-700 to-teal-900 text-teal-50 border border-teal-300/40' :
@@ -3057,39 +3084,39 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
 
             {/* JADWAL PELAJARAN KELAS BIMBINGAN */}
-            <div data-pengurus-reveal className="card-3d rounded-3xl p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-4">
-              <h3 className="text-sm font-bold text-white text-gold-3d flex items-center justify-between">
+            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-4">
+              <h3 className="text-sm font-bold text-white text-gold-3d flex items-center justify-between gap-2">
                 <span>Jadwal Pelajaran Anak Didik ({waliKelasKelas})</span>
                 <span className="text-xs text-emerald-300 font-mono">Terkoneksi Database Admin</span>
               </h3>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
-                <table className="w-full text-xs text-left min-w-[650px] table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[680px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Hari</th>
-                      <th className="p-3">Waktu</th>
-                      <th className="p-3">Jam Ke</th>
-                      <th className="p-3">Kitab Kuning / Pelajaran</th>
-                      <th className="p-3">Ustadz Pengampu</th>
-                      <th className="p-3">Ruang / Aula</th>
+                      <th className="px-4 py-3">Hari</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Waktu</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Jam Ke</th>
+                      <th className="px-4 py-3">Kitab Kuning / Pelajaran</th>
+                      <th className="px-4 py-3">Ustadz Pengampu</th>
+                      <th className="px-4 py-3">Ruang / Aula</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {myClassSchedules.length > 0 ? (
                       myClassSchedules.map((j, idx) => (
-                        <tr key={idx} className="hover:bg-[#d4af37]/5">
-                          <td className="p-3 font-bold text-[#d4af37]">{j.hari}</td>
-                          <td className="p-3 font-mono text-emerald-300">{j.waktu}</td>
-                          <td className="p-3 font-mono text-slate-300">{j.jamKe}</td>
-                          <td className="p-3 font-bold text-white font-serif">{j.mapel}</td>
-                          <td className="p-3 text-slate-200">{j.nama}</td>
-                          <td className="p-3 text-slate-400">{j.keterangan || 'Gedung Madrasah'}</td>
+                        <tr key={idx} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 font-bold text-emerald-200">{j.hari}</td>
+                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-nowrap">{j.waktu}</td>
+                          <td className="px-4 py-3 text-center font-mono text-emerald-100/80">{j.jamKe}</td>
+                          <td className="px-4 py-3 font-bold text-white font-serif">{j.mapel}</td>
+                          <td className="px-4 py-3 text-emerald-100/90">{j.nama}</td>
+                          <td className="px-4 py-3 text-emerald-200/70">{j.keterangan || 'Gedung Madrasah'}</td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={6} className="p-6 text-center text-slate-400">
+                        <td colSpan={6} className="px-4 py-8 text-center text-emerald-200/60">
                           Tidak ada jadwal tersimpan untuk kelas ini di database.
                         </td>
                       </tr>
@@ -3219,51 +3246,57 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
 
             {/* Tabel Input Presensi Santri Interaktif */}
-            <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
-              <table className="w-full text-xs text-left min-w-[750px] table-luxury-3d">
-                <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+            <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+              <table className="w-full min-w-[750px] text-sm text-left">
+                <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                   <tr>
-                    <th className="p-3 w-12 text-center">NO</th>
-                    <th className="p-3">SANTRI & NIS</th>
-                    <th className="p-3 w-36">ANGKATAN / KELAS</th>
-                    <th className="p-3 w-40 text-center">STATUS PRESENSI</th>
-                    <th className="p-3">KETERANGAN / CATATAN PENGURUS</th>
+                    <th className="px-4 py-3 w-12 text-center">NO</th>
+                    <th className="px-4 py-3">SANTRI &amp; NIS</th>
+                    <th className="px-4 py-3 w-40">ANGKATAN / KELAS</th>
+                    <th className="px-4 py-3 w-44 text-center">STATUS PRESENSI</th>
+                    <th className="px-4 py-3">KETERANGAN / CATATAN PENGURUS</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
+                <tbody className="divide-y divide-emerald-400/15">
                   {santriList
                     .filter(s => selectedClassSantriTab === 'SEMUA' || s.kelas === selectedClassSantriTab)
                     .map((s, idx) => {
                       const cur = globalSantriAbsensi[s.id] || { status: 'Hadir', ket: '' };
                       return (
-                        <tr key={`peng-santri-${s.id}-${idx}`} className="hover:bg-[#d4af37]/5 transition">
-                          <td className="p-3 text-center text-emerald-300 font-mono">{idx + 1}</td>
-                          <td className="p-3">
+                        <tr key={`peng-santri-${s.id}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 text-center text-emerald-300 font-mono">{idx + 1}</td>
+                          <td className="px-4 py-3">
                             <div className="flex items-center space-x-2.5">
                               <img
-                                src={s.foto || 'https://images.unsplash.com/photo-1544717305-2782549b5136?w=80&auto=format&fit=crop&q=80'}
+                                src={s.foto || DEFAULT_SANTRI_AVATAR}
                                 alt={s.nama}
-                                className="w-8 h-8 rounded-full object-cover border border-[#d4af37]/40 shrink-0"
+                                referrerPolicy="no-referrer"
+                                onError={(e) => {
+                                  if (e.currentTarget.src !== DEFAULT_SANTRI_AVATAR) {
+                                    e.currentTarget.src = DEFAULT_SANTRI_AVATAR;
+                                  }
+                                }}
+                                className="w-9 h-9 rounded-full object-cover border border-emerald-400/35 shrink-0"
                               />
                               <div>
                                 <span className="font-bold text-white block">{s.nama}</span>
-                                <span className="text-[10px] text-[#d4af37] font-mono">NIS: {s.id}</span>
+                                <span className="text-[11px] text-emerald-300 font-mono">NIS: {s.id}</span>
                               </div>
                             </div>
                           </td>
-                          <td className="p-3 text-emerald-200 font-semibold">{s.kelas}</td>
-                          <td className="p-3 text-center">
+                          <td className="px-4 py-3 text-emerald-200 font-semibold whitespace-nowrap">{s.kelas}</td>
+                          <td className="px-4 py-3 text-center">
                             <select
                               value={cur.status}
                               onChange={(e) => setGlobalSantriAbsensi({
                                 ...globalSantriAbsensi,
                                 [s.id]: { ...cur, status: e.target.value as any }
                               })}
-                              className={`w-full font-bold text-xs rounded-xl p-1.5 border shadow-inner ${
+                              className={`w-full font-bold text-xs rounded-xl px-2.5 py-1.5 border shadow-inner ${
                                 cur.status === 'Hadir' ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50' :
                                 cur.status === 'Izin' ? 'bg-amber-950 text-amber-300 border-amber-500/50' :
                                 cur.status === 'Sakit' ? 'bg-blue-950 text-blue-300 border-blue-500/50' :
-                                'bg-red-950 text-red-300 border-red-500/50'
+                                'bg-rose-950 text-rose-300 border-rose-500/50'
                               }`}
                             >
                               <option value="Hadir">✓ Hadir</option>
@@ -3272,7 +3305,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                               <option value="Alpha">✗ Alpha</option>
                             </select>
                           </td>
-                          <td className="p-3">
+                          <td className="px-4 py-3">
                             <input
                               type="text"
                               value={cur.ket}
@@ -3281,7 +3314,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                                 ...globalSantriAbsensi,
                                 [s.id]: { ...cur, ket: e.target.value }
                               })}
-                              className="w-full bg-[#052216] border border-[#d4af37]/40 rounded-xl p-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#d4af37]"
+                              className="w-full bg-[#031811] border border-emerald-400/30 rounded-xl px-3 py-1.5 text-xs text-white placeholder-emerald-200/40 focus:outline-none focus:border-emerald-300"
                             />
                           </td>
                         </tr>
@@ -3384,20 +3417,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl">
-                <table className="w-full text-xs text-left min-w-[750px] table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[750px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Hari</th>
-                      <th className="p-3">Jam Ke</th>
-                      <th className="p-3">Waktu</th>
-                      <th className="p-3">Kelas</th>
-                      <th className="p-3">Mata Pelajaran / Kitab</th>
-                      <th className="p-3">Ustadz / Guru Pengampu</th>
-                      <th className="p-3">Ruangan</th>
+                      <th className="px-4 py-3">Hari</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Jam Ke</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Waktu</th>
+                      <th className="px-4 py-3">Kelas</th>
+                      <th className="px-4 py-3">Mata Pelajaran / Kitab</th>
+                      <th className="px-4 py-3">Ustadz / Guru Pengampu</th>
+                      <th className="px-4 py-3">Ruangan</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-emerald-500/15 bg-[#020e08]/80">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {jadwalList
                       .filter(j => {
                         const isTs = j.kelas.toUpperCase().includes('TSANAWIYAH') || j.tingkatan === 'Tsanawiyah';
@@ -3406,14 +3439,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                         return isTs && matchClass && matchDay;
                       })
                       .map((j, idx) => (
-                        <tr key={j.id || `${j.hari}-${j.jamKe}-${j.kelas}-${idx}`} className="hover:bg-emerald-500/10 transition">
-                          <td className="p-3 font-bold text-[#d4af37]">{j.hari}</td>
-                          <td className="p-3 text-slate-300 font-mono">Ke-{j.jamKe || 1}</td>
-                          <td className="p-3 font-mono text-emerald-300">{j.waktu}</td>
-                          <td className="p-3 text-white font-bold">{j.kelas}</td>
-                          <td className="p-3 text-emerald-200 font-serif italic font-semibold">{j.mapel}</td>
-                          <td className="p-3 text-slate-300">{j.nama}</td>
-                          <td className="p-3 text-slate-400">{j.keterangan || 'Gedung Tsanawiyah'}</td>
+                        <tr key={j.id || `${j.hari}-${j.jamKe}-${j.kelas}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 font-bold text-emerald-200">{j.hari}</td>
+                          <td className="px-4 py-3 text-center text-emerald-100/80 font-mono">Ke-{j.jamKe || 1}</td>
+                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-nowrap">{j.waktu}</td>
+                          <td className="px-4 py-3 text-white font-bold whitespace-nowrap">{j.kelas}</td>
+                          <td className="px-4 py-3 text-emerald-200 font-serif italic font-semibold">{j.mapel}</td>
+                          <td className="px-4 py-3 text-emerald-100/90">{j.nama}</td>
+                          <td className="px-4 py-3 text-emerald-200/70">{j.keterangan || 'Gedung Tsanawiyah'}</td>
                         </tr>
                       ))}
                     {jadwalList.filter(j => {
@@ -3423,8 +3456,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       return isTs && matchClass && matchDay;
                     }).length === 0 && (
                       <tr>
-                        <td colSpan={7} className="p-6 text-center text-slate-400">
-                          Tidak ada data jadwal Tsanawiyah untuk filter kelas & hari yang dipilih.
+                        <td colSpan={7} className="px-4 py-8 text-center text-emerald-200/60">
+                          Tidak ada data jadwal Tsanawiyah untuk filter kelas &amp; hari yang dipilih.
                         </td>
                       </tr>
                     )}
@@ -3504,20 +3537,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl">
-                <table className="w-full text-xs text-left min-w-[750px] table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[750px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Hari (Format Malam)</th>
-                      <th className="p-3">Jam Ke</th>
-                      <th className="p-3">Waktu</th>
-                      <th className="p-3">Kelas</th>
-                      <th className="p-3">Mata Pelajaran / Kitab</th>
-                      <th className="p-3">Ustadz / Guru Pengampu</th>
-                      <th className="p-3">Ruangan</th>
+                      <th className="px-4 py-3">Hari (Format Malam)</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Jam Ke</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Waktu</th>
+                      <th className="px-4 py-3">Kelas</th>
+                      <th className="px-4 py-3">Mata Pelajaran / Kitab</th>
+                      <th className="px-4 py-3">Ustadz / Guru Pengampu</th>
+                      <th className="px-4 py-3">Ruangan</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-indigo-500/15 bg-[#020e08]/80">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {jadwalList
                       .filter(j => {
                         const isAl = j.kelas.toUpperCase().includes('ALIYAH') || j.tingkatan === 'Aliyah';
@@ -3526,14 +3559,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                         return isAl && matchClass && matchDay;
                       })
                       .map((j, idx) => (
-                        <tr key={j.id || `${j.hari}-${j.jamKe}-${j.kelas}-${idx}`} className="hover:bg-indigo-500/10 transition">
-                          <td className="p-3 font-bold text-indigo-300">{j.hari}</td>
-                          <td className="p-3 text-slate-300 font-mono">Ke-{j.jamKe || 1}</td>
-                          <td className="p-3 font-mono text-emerald-300">{j.waktu}</td>
-                          <td className="p-3 text-white font-bold">{j.kelas}</td>
-                          <td className="p-3 text-emerald-200 font-serif italic font-semibold">{j.mapel}</td>
-                          <td className="p-3 text-slate-300">{j.nama}</td>
-                          <td className="p-3 text-slate-400">{j.keterangan || 'Gedung Aliyah / Musholla'}</td>
+                        <tr key={j.id || `${j.hari}-${j.jamKe}-${j.kelas}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 font-bold text-indigo-300">{j.hari}</td>
+                          <td className="px-4 py-3 text-center text-emerald-100/80 font-mono">Ke-{j.jamKe || 1}</td>
+                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-nowrap">{j.waktu}</td>
+                          <td className="px-4 py-3 text-white font-bold whitespace-nowrap">{j.kelas}</td>
+                          <td className="px-4 py-3 text-emerald-200 font-serif italic font-semibold">{j.mapel}</td>
+                          <td className="px-4 py-3 text-emerald-100/90">{j.nama}</td>
+                          <td className="px-4 py-3 text-emerald-200/70">{j.keterangan || 'Gedung Aliyah / Musholla'}</td>
                         </tr>
                       ))}
                     {jadwalList.filter(j => {
@@ -3543,8 +3576,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       return isAl && matchClass && matchDay;
                     }).length === 0 && (
                       <tr>
-                        <td colSpan={7} className="p-6 text-center text-slate-400">
-                          Tidak ada data jadwal Aliyah untuk filter kelas & hari yang dipilih.
+                        <td colSpan={7} className="px-4 py-8 text-center text-emerald-200/60">
+                          Tidak ada data jadwal Aliyah untuk filter kelas &amp; hari yang dipilih.
                         </td>
                       </tr>
                     )}
@@ -3647,23 +3680,23 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
-                <table className="w-full text-xs text-left min-w-[1050px] table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[1050px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Nama Ustadz Pengampu</th>
-                      <th className="p-3">Kitab Kuning</th>
-                      <th className="p-3">Kelas / Angkatan</th>
-                      <th className="p-3">Semester</th>
-                      <th className="p-3">Mulai Memaknai (Materi Awal)</th>
-                      <th className="p-3">Batas Akhir (Target Khatam)</th>
-                      <th className="p-3">Materi Saat Ini</th>
-                      <th className="p-3 text-center">Status Pencocokan</th>
-                      <th className="p-3">Keterangan</th>
-                      {onSaveSilabus && <th className="p-3 text-center">Aksi</th>}
+                      <th className="px-4 py-3">Nama Ustadz Pengampu</th>
+                      <th className="px-4 py-3">Kitab Kuning</th>
+                      <th className="px-4 py-3">Kelas / Angkatan</th>
+                      <th className="px-4 py-3 text-center">Semester</th>
+                      <th className="px-4 py-3">Mulai Memaknai</th>
+                      <th className="px-4 py-3">Batas Akhir</th>
+                      <th className="px-4 py-3">Materi Saat Ini</th>
+                      <th className="px-4 py-3 text-center">Status Pencocokan</th>
+                      <th className="px-4 py-3">Keterangan</th>
+                      {onSaveSilabus && <th className="px-4 py-3 text-center">Aksi</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {silabusList
                       .filter(s => {
                         const matchClass = silabusAngkatanFilter === 'SEMUA' || s.kelas.toUpperCase().trim() === silabusAngkatanFilter.toUpperCase().trim();
@@ -3674,35 +3707,37 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                         const statusColor = 
                           s.status === 'Sesuai Target' ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/50' :
                           s.status === 'Khatam / Tercapai' ? 'bg-amber-950/90 text-amber-300 border-amber-500/50' :
-                          s.status === 'Belum Tercapai / Tertinggal' ? 'bg-red-950/90 text-red-300 border-red-500/50' :
+                          s.status === 'Belum Tercapai / Tertinggal' ? 'bg-rose-950/90 text-rose-300 border-rose-500/50' :
                           'bg-blue-950/90 text-blue-300 border-blue-500/50';
 
                         return (
-                          <tr key={s.id || idx} className="hover:bg-[#d4af37]/5">
-                            <td className="p-3 font-bold text-white flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-[#d4af37]"></span>
-                              {s.ustadzPengampu}
+                          <tr key={s.id || idx} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                            <td className="px-4 py-3 font-bold text-white">
+                              <span className="inline-flex items-center gap-2">
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                                <span>{s.ustadzPengampu}</span>
+                              </span>
                             </td>
-                            <td className="p-3 text-[#d4af37] font-serif font-bold text-sm">
+                            <td className="px-4 py-3 text-emerald-200 font-serif font-bold">
                               {s.namaKitab}
                             </td>
-                            <td className="p-3 text-emerald-200 font-semibold">{s.kelas}</td>
-                            <td className="p-3">
-                              <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-bold">
+                            <td className="px-4 py-3 text-emerald-100 font-semibold whitespace-nowrap">{s.kelas}</td>
+                            <td className="px-4 py-3 text-center">
+                              <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[11px] font-bold">
                                 {s.semester || silabusSemester}
                               </span>
                             </td>
-                            <td className="p-3 text-emerald-300">{s.mulai || '-'}</td>
-                            <td className="p-3 text-amber-300">{s.batasAkhir || '-'}</td>
-                            <td className="p-3 text-teal-200 font-bold">{s.materiSaatIni || 'Bab Awal'}</td>
-                            <td className="p-3 text-center">
-                              <span className={`px-2.5 py-1 rounded-full border text-[10px] font-bold whitespace-nowrap ${statusColor}`}>
+                            <td className="px-4 py-3 text-emerald-300">{s.mulai || '-'}</td>
+                            <td className="px-4 py-3 text-amber-300">{s.batasAkhir || '-'}</td>
+                            <td className="px-4 py-3 text-teal-200 font-bold">{s.materiSaatIni || 'Bab Awal'}</td>
+                            <td className="px-4 py-3 text-center">
+                              <span className={`px-2.5 py-1 rounded-full border text-[11px] font-bold whitespace-nowrap ${statusColor}`}>
                                 {s.status || 'Sesuai Target'}
                               </span>
                             </td>
-                            <td className="p-3 text-slate-300">{s.keterangan || '-'}</td>
+                            <td className="px-4 py-3 text-emerald-100/80">{s.keterangan || '-'}</td>
                             {onSaveSilabus && (
-                              <td className="p-3 text-center">
+                              <td className="px-4 py-3 text-center">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -4072,21 +4107,21 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 </span>
               </div>
 
-              <div className="table-container-3d w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30">
-                <table className="w-full text-xs text-left min-w-[850px] table-luxury-3d">
-                  <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[850px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
                     <tr>
-                      <th className="p-3">Tanggal Setor</th>
-                      <th className="p-3">Nama Santri & NIS</th>
-                      <th className="p-3">Kelas</th>
-                      <th className="p-3">Kitab Nadzhom</th>
-                      <th className="p-3 text-center">Jumlah Bait</th>
-                      <th className="p-3 text-center">Predikat / Nilai</th>
-                      <th className="p-3">Keterangan / Evaluasi Menyimak</th>
-                      <th className="p-3 text-center">Aksi</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Tanggal Setor</th>
+                      <th className="px-4 py-3">Nama Santri &amp; NIS</th>
+                      <th className="px-4 py-3">Kelas</th>
+                      <th className="px-4 py-3">Kitab Nadzhom</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Jumlah Bait</th>
+                      <th className="px-4 py-3 text-center">Predikat / Nilai</th>
+                      <th className="px-4 py-3">Keterangan / Evaluasi Menyimak</th>
+                      <th className="px-4 py-3 text-center">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
+                  <tbody className="divide-y divide-emerald-400/15">
                     {(() => {
                       const filtered = liveNadzhomList.filter(n => {
                         const matchKelas = selectedNadzhomKelas === 'SEMUA' || n.kelas === selectedNadzhomKelas;
@@ -4097,8 +4132,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       if (filtered.length === 0) {
                         return (
                           <tr>
-                            <td colSpan={8} className="p-8 text-center text-slate-400">
-                              <BookOpen className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-50" />
+                            <td colSpan={8} className="px-4 py-8 text-center text-emerald-200/60">
+                              <BookOpen className="w-8 h-8 text-emerald-400/40 mx-auto mb-2" />
                               <p className="font-semibold">Belum ada catatan setoran nadzhom untuk kriteria ini.</p>
                               <button
                                 type="button"
@@ -4113,23 +4148,23 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       }
 
                       return filtered.map((n, idx) => (
-                        <tr key={`p-ndz-${n.idSantri}-${idx}`} className="hover:bg-emerald-950/30 transition-colors duration-150">
-                          <td className="p-3 font-mono text-emerald-300 font-bold whitespace-nowrap">
+                        <tr key={`p-ndz-${n.idSantri}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                          <td className="px-4 py-3 font-mono text-emerald-300 font-bold whitespace-nowrap">
                             {n.tanggal || activeSession.todayIso}
                           </td>
-                          <td className="p-3">
+                          <td className="px-4 py-3">
                             <span className="font-bold text-white block">{n.nama}</span>
-                            <span className="text-[10px] text-emerald-300 font-mono">NIS: {n.idSantri}</span>
+                            <span className="text-[11px] text-emerald-300 font-mono">NIS: {n.idSantri}</span>
                           </td>
-                          <td className="p-3 text-emerald-200">{n.kelas || '-'}</td>
-                          <td className="p-3 font-semibold text-emerald-100">{n.kitab}</td>
-                          <td className="p-3 text-center">
-                            <span className="px-2.5 py-1 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200 font-mono font-black text-xs">
+                          <td className="px-4 py-3 text-emerald-200 whitespace-nowrap">{n.kelas || '-'}</td>
+                          <td className="px-4 py-3 font-semibold text-emerald-100">{n.kitab}</td>
+                          <td className="px-4 py-3 text-center">
+                            <span className="px-2.5 py-1 rounded-xl bg-[#031811] border border-emerald-400/25 text-emerald-200 font-mono font-black text-xs">
                               {n.bait} Bait
                             </span>
                           </td>
-                          <td className="p-3 text-center">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          <td className="px-4 py-3 text-center">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-block ${
                               n.nilai === 'Mumtaz' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
                               n.nilai === 'Jayyid Jiddan' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' :
                               n.nilai === 'Jayyid' ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40' :
@@ -4138,14 +4173,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                               {n.nilai || 'Mumtaz'}
                             </span>
                           </td>
-                          <td className="p-3 text-slate-300 max-w-xs leading-relaxed text-[11px]">
+                          <td className="px-4 py-3 text-emerald-100/80 max-w-xs leading-relaxed text-xs">
                             {n.catatan || '-'}
                           </td>
-                          <td className="p-3 text-center">
+                          <td className="px-4 py-3 text-center">
                             <button
                               type="button"
                               onClick={() => handleEditNadzhom(n)}
-                              className="px-2.5 py-1 rounded-lg bg-[#02110C] hover:bg-[#06281D] text-emerald-200 border border-emerald-400/25 text-[10px] font-bold inline-flex items-center gap-1 transition-colors duration-150"
+                              className="px-2.5 py-1 rounded-lg bg-[#02110C] hover:bg-[#06281D] text-emerald-200 border border-emerald-400/25 text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-150"
                             >
                               <Edit3 className="w-3 h-3" />
                               <span>Edit</span>
@@ -4387,111 +4422,208 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </p>
             </div>
 
-            <div data-pengurus-reveal className="table-container-3d card-3d w-full max-w-full rounded-2xl p-5 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[850px] table-luxury-3d">
-                <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
-                  <tr>
-                    <th className="p-3">Santri & NIS</th>
-                    <th className="p-3">Kelas</th>
-                    <th className="p-3">Nilai Koreksian Kitab</th>
-                    <th className="p-3">Nilai Muhafadzoh</th>
-                    <th className="p-3">Nilai Baca Kitab</th>
-                    <th className="p-3">Penguji</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
-                  {santriList.map((s, idx) => (
-                    <tr key={`peng-santri-uj-${s.id}-${idx}`} className="hover:bg-[#d4af37]/5">
-                      <td className="p-3">
-                        <span className="font-bold text-white block">{s.nama}</span>
-                        <span className="text-[10px] text-[#d4af37] font-mono">NIS: {s.id}</span>
-                      </td>
-                      <td className="p-3 text-emerald-200">{s.kelas}</td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-[#d4af37]/20 border border-[#d4af37]/40 text-[#d4af37] font-mono font-bold">
-                          {s.nilaiKoreksianKitab ?? 90}
-                        </span>
-                        <span className="text-[10px] text-slate-300 ml-2">({s.predikatKoreksianKitab || 'Mumtaz'})</span>
-                      </td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-bold">
-                          {s.nilaiMuhafadzoh ?? 92}
-                        </span>
-                        <span className="text-[10px] text-slate-300 ml-2">({s.predikatMuhafadzoh || 'Mumtaz'})</span>
-                      </td>
-                      <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-blue-500/20 border border-blue-500/40 text-blue-300 font-mono font-bold">
-                          {s.nilaiBacaKitab ?? 88}
-                        </span>
-                        <span className="text-[10px] text-slate-300 ml-2">({s.predikatBacaKitab || 'Jayyid Jiddan'})</span>
-                      </td>
-                      <td className="p-3 text-slate-400">{s.ustadzPengujiKitab || 'Ust. Ilyas'}</td>
+            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60">
+              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
+                <table className="w-full min-w-[850px] text-sm text-left">
+                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3">Santri &amp; NIS</th>
+                      <th className="px-4 py-3">Kelas</th>
+                      <th className="px-4 py-3">Nilai Koreksian Kitab</th>
+                      <th className="px-4 py-3">Nilai Muhafadzoh</th>
+                      <th className="px-4 py-3">Nilai Baca Kitab</th>
+                      <th className="px-4 py-3">Penguji</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-400/15">
+                    {santriList.map((s, idx) => (
+                      <tr key={`peng-santri-uj-${s.id}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
+                        <td className="px-4 py-3">
+                          <span className="font-bold text-white block">{s.nama}</span>
+                          <span className="text-[11px] text-emerald-300 font-mono">NIS: {s.id}</span>
+                        </td>
+                        <td className="px-4 py-3 text-emerald-200 whitespace-nowrap">{s.kelas}</td>
+                        <td className="px-4 py-3">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-mono font-bold">
+                            {s.nilaiKoreksianKitab ?? 90}
+                          </span>
+                          <span className="text-xs text-emerald-200/75 ml-2">({s.predikatKoreksianKitab || 'Mumtaz'})</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-teal-500/20 border border-teal-400/40 text-teal-200 font-mono font-bold">
+                            {s.nilaiMuhafadzoh ?? 92}
+                          </span>
+                          <span className="text-xs text-emerald-200/75 ml-2">({s.predikatMuhafadzoh || 'Mumtaz'})</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-300 font-mono font-bold">
+                            {s.nilaiBacaKitab ?? 88}
+                          </span>
+                          <span className="text-xs text-emerald-200/75 ml-2">({s.predikatBacaKitab || 'Jayyid Jiddan'})</span>
+                        </td>
+                        <td className="px-4 py-3 text-emerald-200/80">{s.ustadzPengujiKitab || 'Ust. Ilyas'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
 
         {/* ===================== TAB 8: PROFIL PENGURUS ===================== */}
         {activeTab === 'profil-saya' && (
-          <div data-pengurus-reveal className="max-w-2xl mx-auto card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-5 sm:space-y-6">
-            <div className="flex items-center space-x-3 pb-4 border-b border-[#d4af37]/20">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#0b3824] border border-[#d4af37]/50 flex items-center justify-center text-[#d4af37] shrink-0">
+          <div data-pengurus-reveal className="max-w-2xl mx-auto card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-5 sm:space-y-6">
+            <div className="flex items-center space-x-3 pb-4 border-b border-emerald-400/20">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300 shrink-0">
                 <Users className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div>
                 <h2 className="text-base font-bold text-white text-gold-3d">Biodata Lengkap Pengurus</h2>
-                <p className="text-xs text-emerald-300">Data akun khidmah resmi di Pondok Pesantren Salafiyah.</p>
+                <p className="text-xs text-emerald-300">Data akun khidmah resmi di Pondok Pesantren Salafiyah (Tersinkron ke Supabase).</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#0b3824] border-2 border-[#d4af37] shadow-xl shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[#02110C] border-2 border-emerald-300/60 shadow-xl shrink-0">
                 <img
-                  src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'}
+                  src={displayPengurusAvatar}
                   alt={pengurus.nama}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== DEFAULT_PENGURUS_AVATAR) {
+                      e.currentTarget.src = DEFAULT_PENGURUS_AVATAR;
+                    }
+                  }}
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-base sm:text-lg font-bold text-white truncate">{pengurus.nama}</h3>
-                <span className="text-xs text-[#d4af37] font-bold block truncate">{pengurus.jabatan}</span>
-                <span className="text-xs text-emerald-300 font-mono block mt-1">ID Pengurus: {pengurus.id}</span>
+                <span className="text-xs text-emerald-300 font-bold block truncate">{pengurus.jabatan}</span>
+                <span className="text-xs text-emerald-200/80 font-mono block mt-1">ID Pengurus: {pengurus.id}</span>
                 <button
-                  onClick={() => setShowEditModal(true)}
-                  className="mt-2 text-xs text-black font-extrabold px-3 py-1.5 rounded-lg btn-3d-gold shadow"
+                  type="button"
+                  onClick={openEditProfileModal}
+                  className="mt-2.5 text-xs font-extrabold px-3.5 py-2 rounded-xl btn-3d-gold shadow inline-flex items-center gap-1.5"
                 >
-                  Edit Biodata & Foto
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>Edit Biodata Lengkap</span>
                 </button>
               </div>
             </div>
 
-            <div className="space-y-3 bg-[#03140c] rounded-2xl p-4 border border-[#d4af37]/20 text-xs">
-              <div className="flex justify-between gap-2 py-1.5 border-b border-[#d4af37]/15">
-                <span className="text-slate-400 shrink-0">Divisi / Bidang</span>
+            {/* FORM SIMPAN URL FOTO PROFIL PERMANEN KE SUPABASE + LIVE PREVIEW */}
+            <form
+              onSubmit={handleSaveQuickFotoOnly}
+              className="rounded-2xl p-4 bg-[#02110C]/90 border border-emerald-400/25 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span>Foto Profil Pengurus (Permanen Supabase)</span>
+                </label>
+                <span className="text-[11px] font-semibold">
+                  {!quickFotoUrl.trim() ? (
+                    <span className="text-emerald-200/60">Foto bawaan (kosong di DB)</span>
+                  ) : quickPreviewError ? (
+                    <span className="text-rose-300">⚠️ URL gambar gagal dimuat</span>
+                  ) : (
+                    <span className="text-emerald-300">✓ Pratinjau Foto Valid</span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                <div className="w-16 h-16 rounded-full overflow-hidden bg-[#031811] border-2 border-emerald-400/45 shadow-lg shrink-0">
+                  <img
+                    src={quickFotoUrl.trim() && !quickPreviewError ? quickFotoUrl.trim() : DEFAULT_PENGURUS_AVATAR}
+                    alt="Pratinjau Foto Profil"
+                    referrerPolicy="no-referrer"
+                    onLoad={() => setQuickPreviewError(false)}
+                    onError={() => {
+                      if (quickFotoUrl.trim()) setQuickPreviewError(true);
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="w-full flex-1 space-y-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={quickFotoUrl}
+                      onChange={(e) => {
+                        setQuickFotoUrl(e.target.value);
+                        setQuickPreviewError(false);
+                      }}
+                      placeholder="Tempel link URL foto profil Anda (https://...)"
+                      className="flex-1 bg-[#031811] border border-emerald-400/35 rounded-xl px-3 py-2 text-xs text-white placeholder-emerald-200/40 focus:outline-none focus:border-emerald-300"
+                    />
+                    {quickFotoUrl.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickFotoUrl('');
+                          setQuickPreviewError(false);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-400/30 text-rose-200 text-xs font-bold inline-flex items-center justify-center gap-1 shrink-0"
+                        title="Hapus URL foto"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-emerald-200/70">
+                      Foto langsung dipratinjau di lingkaran sebelah kiri sebelum disimpan ke server.
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={isSavingProfile}
+                      className="btn-3d-gold px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                      {isSavingProfile ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>Menyimpan ke Server...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Simpan Profil</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+
+            <div className="space-y-3 bg-[#02110C] rounded-2xl p-4 border border-emerald-400/20 text-xs">
+              <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
+                <span className="text-emerald-200/70 shrink-0">Divisi / Bidang</span>
                 <span className="text-white font-bold text-right">{pengurus.divisi || 'Kepengurusan Pondok'}</span>
               </div>
-              <div className="flex justify-between gap-2 py-1.5 border-b border-[#d4af37]/15">
-                <span className="text-slate-400 shrink-0">Nomor WhatsApp</span>
+              <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
+                <span className="text-emerald-200/70 shrink-0">Nomor WhatsApp</span>
                 <span className="text-emerald-300 font-mono text-right">{pengurus.noWa || pengurus.noHp || '-'}</span>
               </div>
-              <div className="flex justify-between gap-2 py-1.5 border-b border-[#d4af37]/15">
-                <span className="text-slate-400 shrink-0">Kelas Bimbingan (Wali Kelas)</span>
-                <span className="text-[#d4af37] font-bold text-right">{waliKelasKelas}</span>
+              <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
+                <span className="text-emerald-200/70 shrink-0">Kelas Bimbingan (Wali Kelas)</span>
+                <span className="text-emerald-200 font-bold text-right">{waliKelasKelas}</span>
               </div>
-              <div className="flex justify-between gap-2 py-1.5 border-b border-[#d4af37]/15">
-                <span className="text-slate-400 shrink-0">Alamat Domisili</span>
+              <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
+                <span className="text-emerald-200/70 shrink-0">Alamat Domisili</span>
                 <span className="text-white text-right">{pengurus.alamat || 'Komplek Asrama Pengurus'}</span>
               </div>
-              <div className="flex justify-between gap-2 py-1.5 border-b border-[#d4af37]/15">
-                <span className="text-slate-400 shrink-0">Masa Khidmah</span>
-                <span className="text-[#d4af37] font-bold text-right">{pengurus.masaKhidmah || '2025 - 2027'}</span>
+              <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
+                <span className="text-emerald-200/70 shrink-0">Masa Khidmah</span>
+                <span className="text-emerald-200 font-bold text-right">{pengurus.masaKhidmah || '2025 - 2027'}</span>
               </div>
               <div className="flex flex-wrap justify-between gap-2 py-1.5">
-                <span className="text-slate-400 shrink-0">Sandi Login Saat Ini</span>
-                <span className="text-[#d4af37] font-mono font-bold text-right">
+                <span className="text-emerald-200/70 shrink-0">Sandi Login Saat Ini</span>
+                <span className="text-emerald-200 font-mono font-bold text-right">
                   {pengurus.password || 'pengurus123'}
                 </span>
               </div>
@@ -4635,67 +4767,153 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
       {/* MODAL 2: EDIT PROFIL & BIODATA PENGURUS */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
-          <div className="card-3d rounded-3xl p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 max-w-lg w-full space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#d4af37]/20">
+          <div className="card-3d rounded-3xl p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 max-w-lg w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-[0_24px_55px_rgba(0,0,0,0.85)]">
+            <div className="flex items-center justify-between pb-2 border-b border-emerald-400/20">
               <h3 className="text-base font-bold text-white text-gold-3d flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-[#d4af37]" />
-                <span>Edit Biodata Pengurus</span>
+                <Sliders className="w-4 h-4 text-emerald-300" />
+                <span>Edit Biodata &amp; Foto Profil Pengurus</span>
               </h3>
-              <button onClick={() => setShowEditModal(false)} className="text-slate-400 hover:text-white">
+              <button
+                type="button"
+                disabled={isSavingProfile}
+                onClick={() => setShowEditModal(false)}
+                className="text-emerald-200/70 hover:text-white disabled:opacity-50"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
+              {/* LIVE PREVIEW KOTAK/LINGKARAN FOTO PROFIL */}
+              <div className="p-3.5 rounded-2xl bg-[#02110C]/90 border border-emerald-400/25 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-emerald-200 font-bold flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>URL Foto Profil (Simpan Permanen ke Server)</span>
+                  </label>
+                  <span className="text-[11px] font-semibold">
+                    {!(editedPengurus.foto || '').trim() ? (
+                      <span className="text-emerald-200/60">Foto bawaan</span>
+                    ) : previewImageError ? (
+                      <span className="text-rose-300">⚠️ URL gambar gagal dimuat</span>
+                    ) : (
+                      <span className="text-emerald-300">✓ Pratinjau Foto Valid</span>
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 h-16 rounded-full overflow-hidden bg-[#031811] border-2 border-emerald-300/60 shadow-lg shrink-0">
+                    <img
+                      src={
+                        (editedPengurus.foto || '').trim() && !previewImageError
+                          ? (editedPengurus.foto || '').trim()
+                          : DEFAULT_PENGURUS_AVATAR
+                      }
+                      alt="Pratinjau Avatar Pengurus"
+                      referrerPolicy="no-referrer"
+                      onLoad={() => setPreviewImageError(false)}
+                      onError={() => {
+                        if ((editedPengurus.foto || '').trim()) {
+                          setPreviewImageError(true);
+                        }
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={editedPengurus.foto || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setPreviewImageError(false);
+                          setEditedPengurus({
+                            ...editedPengurus,
+                            foto: val,
+                            foto_url: val,
+                            avatar_url: val
+                          });
+                        }}
+                        placeholder="Tempel URL gambar foto (https://...)"
+                        className="flex-1 min-w-0 bg-[#031811] border border-emerald-400/35 rounded-xl px-3 py-2 text-white placeholder-emerald-200/40 focus:outline-none focus:border-emerald-300"
+                      />
+                      {(editedPengurus.foto || '').trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreviewImageError(false);
+                            setEditedPengurus({
+                              ...editedPengurus,
+                              foto: '',
+                              foto_url: '',
+                              avatar_url: ''
+                            });
+                          }}
+                          className="px-2.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-400/30 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                          title="Hapus URL Foto"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Hapus Foto</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-emerald-200/65">
+                      Pratinjau langsung muncul saat Anda menempelkan URL. Klik &quot;Simpan Profil&quot; untuk menyimpan permanen.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <div>
-                <label className="block text-[#d4af37] font-bold mb-1">Nama Lengkap & Gelar</label>
+                <label className="block text-emerald-200 font-bold mb-1">Nama Lengkap &amp; Gelar</label>
                 <input
                   type="text"
                   value={editedPengurus.nama}
                   onChange={(e) => setEditedPengurus({ ...editedPengurus, nama: e.target.value })}
-                  className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
+                  className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-300"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-[#d4af37] font-bold mb-1">Amanah / Jabatan</label>
+                <label className="block text-emerald-200 font-bold mb-1">Amanah / Jabatan</label>
                 <input
                   type="text"
                   value={editedPengurus.jabatan}
                   onChange={(e) => setEditedPengurus({ ...editedPengurus, jabatan: e.target.value })}
-                  className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
+                  className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-300"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[#d4af37] font-bold mb-1">Nomor WhatsApp</label>
+                  <label className="block text-emerald-200 font-bold mb-1">Nomor WhatsApp</label>
                   <input
                     type="text"
                     value={editedPengurus.noWa || editedPengurus.noHp || ''}
                     onChange={(e) => setEditedPengurus({ ...editedPengurus, noWa: e.target.value, noHp: e.target.value })}
-                    className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
+                    className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-300"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#d4af37] font-bold mb-1">Masa Khidmah</label>
+                  <label className="block text-emerald-200 font-bold mb-1">Masa Khidmah</label>
                   <input
                     type="text"
                     value={editedPengurus.masaKhidmah || ''}
                     onChange={(e) => setEditedPengurus({ ...editedPengurus, masaKhidmah: e.target.value })}
-                    className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
+                    className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-300"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[#d4af37] font-bold mb-1">Kelas Bimbingan (Wali Kelas)</label>
+                  <label className="block text-emerald-200 font-bold mb-1">Kelas Bimbingan (Wali Kelas)</label>
                   <select
                     value={editedPengurus.kelasBimbingan || '1 TSANAWIYAH'}
                     onChange={(e) => setEditedPengurus({ ...editedPengurus, kelasBimbingan: e.target.value })}
-                    className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
+                    className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-300"
                   >
                     {['1 TSANAWIYAH', '2 TSANAWIYAH', '3 TSANAWIYAH', '1 ALIYAH', '2 ALIYAH', '3 ALIYAH', 'Dewan Asatidz'].map(c => (
                       <option key={c} value={c}>{c}</option>
@@ -4703,48 +4921,50 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#d4af37] font-bold mb-1">Mata Pelajaran Diampu</label>
+                  <label className="block text-emerald-200 font-bold mb-1">Mata Pelajaran Diampu</label>
                   <input
                     type="text"
                     value={editedPengurus.mapel || ''}
                     onChange={(e) => setEditedPengurus({ ...editedPengurus, mapel: e.target.value })}
-                    className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
+                    className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-300"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[#d4af37] font-bold mb-1">URL Foto Profil</label>
-                <input
-                  type="text"
-                  value={editedPengurus.foto || ''}
-                  onChange={(e) => setEditedPengurus({ ...editedPengurus, foto: e.target.value })}
-                  className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[#d4af37] font-bold mb-1">Catatan Amanah & Khidmah</label>
+                <label className="block text-emerald-200 font-bold mb-1">Catatan Amanah &amp; Khidmah</label>
                 <textarea
                   value={editedPengurus.catatan || ''}
                   onChange={(e) => setEditedPengurus({ ...editedPengurus, catatan: e.target.value })}
-                  className="w-full bg-[#03140c] border border-[#d4af37]/40 rounded-xl p-2.5 text-white h-16"
+                  className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl p-2.5 text-white h-16 focus:outline-none focus:border-emerald-300"
                 />
               </div>
 
-              <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#d4af37]/20 w-full">
+              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-emerald-400/20 w-full">
                 <button
                   type="button"
+                  disabled={isSavingProfile}
                   onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold"
+                  className="px-4 py-2 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200 font-bold hover:bg-[#06281D] disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl btn-3d-gold text-black font-extrabold shadow"
+                  disabled={isSavingProfile}
+                  className="px-5 py-2 rounded-xl btn-3d-gold font-extrabold shadow inline-flex items-center gap-2 disabled:opacity-60"
                 >
-                  Simpan Perubahan
+                  {isSavingProfile ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Menyimpan ke Server...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Simpan Profil</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -4989,6 +5209,106 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* MODAL SCAN QR ABSENSI MADRASAH */}
+      {showQrModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
+          <div className="card-3d max-w-md w-full rounded-3xl p-5 sm:p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_24px_55px_rgba(0,0,0,0.85)] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-400/20">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#02110C] border border-emerald-300/35 flex items-center justify-center text-emerald-300 shrink-0">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white text-gold-3d">
+                    Scan QR Absensi Madrasah
+                  </h3>
+                  <p className="text-[11px] text-emerald-300">
+                    Mode: {absensiMode === 'pengganti' ? 'Ustadz Pengganti' : 'Kehadiran Normal'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="text-emerald-200/70 hover:text-white p-1"
+                aria-label="Tutup Scanner QR"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative w-full aspect-square max-h-[260px] rounded-2xl overflow-hidden bg-[#02110C] border border-emerald-400/30 flex items-center justify-center">
+              <video
+                ref={qrVideoRef}
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-6 border-2 border-emerald-400/70 rounded-2xl shadow-[0_0_0_9999px_rgba(2,17,12,0.35)]" />
+              <div className="pointer-events-none absolute bottom-2 inset-x-3 text-center">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#02110C]/90 border border-emerald-400/30 text-[10px] font-bold text-emerald-200">
+                  <Camera className="w-3 h-3 text-emerald-300" />
+                  <span>{geofenceCheck.isValid ? `GPS Valid (${geofenceCheck.distanceMeters.toFixed(0)}m)` : geofenceCheck.statusText}</span>
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-emerald-200/85 text-center leading-relaxed">
+              {qrScanStatus}
+            </p>
+
+            <div className="space-y-1.5 text-xs">
+              <label className="block text-emerald-200 font-bold">
+                Kode / Token QR Manual (Opsional)
+              </label>
+              <input
+                type="text"
+                value={qrManualCode}
+                onChange={(e) => setQrManualCode(e.target.value)}
+                placeholder="Terisi otomatis saat QR terbaca atau ketik kode..."
+                className="w-full bg-[#02110C] border border-emerald-400/30 rounded-xl px-3 py-2 text-white placeholder-emerald-200/40 focus:outline-none focus:border-emerald-300"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-400/20">
+              <button
+                type="button"
+                onClick={() => acquireFreshGpsPosition(8000)}
+                className="px-3 py-2 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200 hover:bg-[#06281D] text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${gpsLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh GPS</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowQrModal(false)}
+                  className="px-3.5 py-2 rounded-xl bg-[#02110C] border border-emerald-400/25 text-emerald-200 font-bold text-xs"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShowQrModal(false);
+                    if (absensiMode === 'pengganti') {
+                      await handleHadirPengganti();
+                    } else {
+                      await handleHadirNormal();
+                    }
+                  }}
+                  className="btn-3d-gold px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Konfirmasi &amp; Catat Presensi</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* BACKDROP TUTUP RADIAL MENU SAAT TAP DI LUAR */}
       {showRadialMenu && (
         <div
@@ -5256,8 +5576,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-full overflow-hidden bg-[#02110C] border border-emerald-300/40 shrink-0">
                   <img
-                    src={pengurus.foto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'}
+                    src={displayPengurusAvatar}
                     alt={pengurus.nama}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      if (e.currentTarget.src !== DEFAULT_PENGURUS_AVATAR) {
+                        e.currentTarget.src = DEFAULT_PENGURUS_AVATAR;
+                      }
+                    }}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -5269,7 +5595,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => { setShowEditModal(true); setShowMobileMenu(false); }}
+                  onClick={() => { openEditProfileModal(); setShowMobileMenu(false); }}
                   style={{ touchAction: 'manipulation' }}
                   className="px-3 min-h-[36px] rounded-xl bg-[#02110C] border border-emerald-400/20 hover:bg-[#06281D] text-[11px] font-bold text-emerald-200 active:scale-95 transition-[transform,colors] duration-150"
                 >

@@ -122,6 +122,8 @@ export interface Pengurus {
   noWa: string;
   noHp?: string;
   foto?: string;
+  foto_url?: string;
+  avatar_url?: string;
   email?: string;
   divisi?: string;
   alamat?: string;
@@ -314,6 +316,8 @@ export interface GuruPengajar {
   nama: string;
   mapel: string;
   foto?: string;
+  foto_url?: string;
+  avatar_url?: string;
   kitab?: string;
   noWa?: string;
   keterangan?: string;

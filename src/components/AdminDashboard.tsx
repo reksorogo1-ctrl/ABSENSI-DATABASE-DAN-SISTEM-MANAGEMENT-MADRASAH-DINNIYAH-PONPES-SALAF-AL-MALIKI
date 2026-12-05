@@ -59,8 +59,26 @@ import {
 import { INITIAL_KURIKULUM_LIST } from '../data';
 import {
   loadMasterDataFromSupabase,
-  subscribeMasterDataFromSupabase
+  subscribeMasterDataFromSupabase,
+  deleteExportedAttendanceFromSupabase,
+  getSantriAttendanceMatchKey,
+  getGuruAttendanceMatchKey,
+  getGuruResetEntryKey,
+  resetGuruRekap30HariOnlyInSupabase,
+  clearGuruLogAktivitasOnlyInSupabase
 } from '../services/supabase';
+import {
+  ExportWordCleanupButton,
+  ExportWordCleanupModal,
+  ExportCleanupToast,
+  GuruRekap30HariWordButton,
+  GuruRekap30HariWordModal,
+  GuruLogAktivitasWordButton,
+  GuruLogAktivitasWordModal,
+  downloadGuruRekap30HariWordDoc,
+  downloadGuruLogAktivitasWordDoc
+} from './ExportWordCleanupModal';
+import { AttendanceExportScope, GuruRekap30HariRow } from '../lib/wordExportService';
 
 
 interface AdminDashboardProps {
@@ -89,6 +107,8 @@ interface AdminDashboardProps {
   onSaveAbsensiGuru: (records: AbsensiGuruRecord[]) => void;
   onDeleteAbsensiSantri?: (record: AbsensiSantriRecord) => void;
   onDeleteAbsensiGuru?: (record: AbsensiGuruRecord) => void;
+  onBatchDeleteExportedAbsensiSantri?: (exportedRecords: AbsensiSantriRecord[]) => Promise<{ deletedCount: number; supabaseSuccess: boolean }>;
+  onBatchDeleteExportedAbsensiGuru?: (exportedRecords: AbsensiGuruRecord[]) => Promise<{ deletedCount: number; supabaseSuccess: boolean }>;
   onSaveNewSantri: (newSantri: Santri) => void;
   onSaveNewGuru: (newGuru: GuruPengajar) => void;
   onDeleteGuru?: (idOrName: string) => void;
@@ -121,8 +141,16 @@ interface AdminDashboardProps {
   onDeleteSantri?: (id: string) => void;
   rekapSantriHistoryList?: AbsensiSantriRecord[];
   rekapGuruHistoryList?: AbsensiGuruRecord[];
+  rekapGuruResetKeys?: string[];
   onSaveRekapSantriHistory?: (records: AbsensiSantriRecord[]) => Promise<void> | void;
   onSaveRekapGuruHistory?: (records: AbsensiGuruRecord[]) => Promise<void> | void;
+  onResetGuruRekap30HariOnly?: (
+    targetRecordsToReset: AbsensiGuruRecord[],
+    liveLogsToExcludeFrom30Day: AbsensiGuruRecord[]
+  ) => Promise<{ resetCount: number; supabaseSuccess: boolean }>;
+  onClearGuruLogAktivitasOnly?: (
+    exportedLogs: AbsensiGuruRecord[]
+  ) => Promise<{ deletedCount: number; supabaseSuccess: boolean }>;
   onDataImported?: (data: any) => void;
 }
 
@@ -138,8 +166,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   absensiGuruList = [],
   rekapSantriHistoryList = [],
   rekapGuruHistoryList = [],
+  rekapGuruResetKeys = [],
   onSaveRekapSantriHistory,
   onSaveRekapGuruHistory,
+  onResetGuruRekap30HariOnly,
+  onClearGuruLogAktivitasOnly,
   syahriyahList = [],
   uangSakuList = [],
   kurikulumList = [],
@@ -156,6 +187,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSaveAbsensiGuru,
   onDeleteAbsensiSantri,
   onDeleteAbsensiGuru,
+  onBatchDeleteExportedAbsensiSantri,
+  onBatchDeleteExportedAbsensiGuru,
   onSaveNewSantri,
   onSaveNewGuru,
   onDeleteGuru,
@@ -349,7 +382,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Sinkronisasi realtime saat rekapSantriHistoryList atau rekapGuruHistoryList dari Firestore diupdate
   useEffect(() => {
-    if (rekapGuruHistoryList && rekapGuruHistoryList.length > 0) {
+    if (Array.isArray(rekapGuruHistoryList)) {
       setRekapGuruLog(rekapGuruHistoryList.filter((x): x is AbsensiGuruRecord => Boolean(x && typeof x === 'object')));
     }
   }, [rekapGuruHistoryList]);
@@ -426,6 +459,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return String(b?.tanggal || '').localeCompare(String(a?.tanggal || ''));
     });
   }, [absensiGuruList, rekapGuruHistoryList, rekapGuruLog]);
+
+  const rekapGuruResetKeysSet = useMemo(() => {
+    return new Set<string>(Array.isArray(rekapGuruResetKeys) ? rekapGuruResetKeys : []);
+  }, [rekapGuruResetKeys]);
+
+  // Sumber data terisolasi KHUSUS Log Aktivitas Absensi Ustadz/Ustadzah Terkini (absensi_guru)
+  // Agar pembersihan Log Aktivitas Terkini tidak memengaruhi Rekapan 30 Hari & sebaliknya
+  const liveGuruActivityLogs = useMemo(() => {
+    return (Array.isArray(absensiGuruList) ? absensiGuruList : [])
+      .filter((item): item is AbsensiGuruRecord => Boolean(item && typeof item === 'object'))
+      .sort((a, b) => {
+        const dateCmp = String(b?.tanggal || '').localeCompare(String(a?.tanggal || ''));
+        if (dateCmp !== 0) return dateCmp;
+        const timeA = String(a?.waktuPencatatan || a?.jamAbsen || a?.waktu || '');
+        const timeB = String(b?.waktuPencatatan || b?.jamAbsen || b?.waktu || '');
+        return timeB.localeCompare(timeA);
+      });
+  }, [absensiGuruList]);
 
   // Gabungkan absensiSantriList (live real-time dari props/pengurus) dengan rekapSantriLog (arsip riwayat Firestore Single Source of Truth)
   const combinedSantriLog = useMemo(() => {
@@ -598,6 +649,96 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // State Dialog Konfirmasi Reset Rekapan ke Nol (0)
   const [showResetConfirmModal, setShowResetConfirmModal] = useState<boolean>(false);
+
+  // State Export ke Word (.doc) & Otomatis Bersihkan Database Supabase
+  const [wordCleanupModalState, setWordCleanupModalState] = useState<{
+    isOpen: boolean;
+    targetType: 'santri' | 'guru';
+    initialScope: AttendanceExportScope;
+    defaultClassFilter?: string;
+  }>({
+    isOpen: false,
+    targetType: 'santri',
+    initialScope: 'all',
+  });
+  const [exportCleanupToast, setExportCleanupToast] = useState<{
+    exportedCount: number;
+    deletedCount: number;
+    fileName: string;
+    targetType: 'santri' | 'guru' | 'guru_rekap_30' | 'guru_log_aktivitas';
+    supabaseSuccess: boolean;
+  } | null>(null);
+
+  // State terisolasi untuk Export Word Rekap 30 Hari Ustadz/Ustadzah & Reset
+  const [showGuruRekap30Modal, setShowGuruRekap30Modal] = useState<boolean>(false);
+
+  // State terisolasi untuk Export Word Log Aktivitas Terkini Ustadz/Ustadzah & Bersihkan
+  const [guruLogAktivitasModalState, setGuruLogAktivitasModalState] = useState<{
+    isOpen: boolean;
+    logs: AbsensiGuruRecord[];
+    filterLabel: string;
+  }>({
+    isOpen: false,
+    logs: [],
+    filterLabel: 'SEMUA',
+  });
+
+  const openWordCleanupModal = (
+    targetType: 'santri' | 'guru',
+    initialScope: AttendanceExportScope = 'all',
+    defaultClassFilter: string = 'SEMUA'
+  ) => {
+    setWordCleanupModalState({
+      isOpen: true,
+      targetType,
+      initialScope,
+      defaultClassFilter,
+    });
+  };
+
+  const handleExecuteWordExportCleanup = async (
+    exportedRecords: (AbsensiSantriRecord | AbsensiGuruRecord)[]
+  ) => {
+    if (wordCleanupModalState.targetType === 'santri') {
+      const santriExported = exportedRecords as AbsensiSantriRecord[];
+      const exportedKeySet = new Set(santriExported.map(getSantriAttendanceMatchKey));
+      let res: { deletedCount: number; supabaseSuccess: boolean };
+      if (onBatchDeleteExportedAbsensiSantri) {
+        res = await onBatchDeleteExportedAbsensiSantri(santriExported);
+      } else {
+        const fallback = await deleteExportedAttendanceFromSupabase({
+          targetType: 'santri',
+          exportedRecords: santriExported,
+          fallbackActiveList: absensiSantriList,
+          fallbackHistoryList: rekapSantriLog,
+        });
+        res = { deletedCount: fallback.deletedCount, supabaseSuccess: fallback.supabaseSuccess };
+      }
+      setRekapSantriLog((prev) =>
+        prev.filter((item) => !exportedKeySet.has(getSantriAttendanceMatchKey(item)))
+      );
+      return res;
+    } else {
+      const guruExported = exportedRecords as AbsensiGuruRecord[];
+      const exportedKeySet = new Set(guruExported.map(getGuruAttendanceMatchKey));
+      let res: { deletedCount: number; supabaseSuccess: boolean };
+      if (onBatchDeleteExportedAbsensiGuru) {
+        res = await onBatchDeleteExportedAbsensiGuru(guruExported);
+      } else {
+        const fallback = await deleteExportedAttendanceFromSupabase({
+          targetType: 'guru',
+          exportedRecords: guruExported,
+          fallbackActiveList: absensiGuruList,
+          fallbackHistoryList: rekapGuruLog,
+        });
+        res = { deletedCount: fallback.deletedCount, supabaseSuccess: fallback.supabaseSuccess };
+      }
+      setRekapGuruLog((prev) =>
+        prev.filter((item) => !exportedKeySet.has(getGuruAttendanceMatchKey(item)))
+      );
+      return res;
+    }
+  };
 
   // State Migration LocalStorage ke Firestore Single Source of Truth
   const [localMigrationInfo, setLocalMigrationInfo] = useState<{
@@ -1214,17 +1355,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Kalkulasi Rekapan Bulanan Guru berdasarkan Bulan + Tahun terpilih (Otomatis dari 0 untuk bulan baru)
   // Ketentuan: Guru yang Telat tetap dihitung Hadir, namun Telat memengaruhi persentase penilaian.
+  // Mengecualikan entri yang sudah di-reset melalui tombol "Export Word Rekap 30 Hari & Reset"
+  // sehingga reset Rekap 30 Hari tidak menghapus Log Aktivitas Absensi Terkini.
   const rekapBulananGuru = useMemo(() => {
-    // Saring log absensi guru yang hanya sesuai dengan Bulan + Tahun yang dipilih
-    const monthFilteredLogs = combinedGuruLog.filter(l => l && isDateInSelectedMonth(l.tanggal, selectedBulanGuru));
+    const monthFilteredLogs = combinedGuruLog.filter(
+      (l) =>
+        l &&
+        isDateInSelectedMonth(l.tanggal, selectedBulanGuru) &&
+        !rekapGuruResetKeysSet.has(getGuruResetEntryKey(l))
+    );
 
     return (guruList || []).filter(Boolean).map((guru) => {
-      // Cari rekap guru dari log yang cocok HANYA pada bulan terpilih
-      const logs = monthFilteredLogs.filter(l => (l.nama || '').trim().toLowerCase() === (guru.nama || '').trim().toLowerCase());
-      const actualHadir = logs.filter(l => l.status === 'Hadir').length;
-      const actualTerlambat = logs.filter(l => l.status === 'Terlambat').length;
-      const actualIzin = logs.filter(l => l.status === 'Izin').length;
-      const actualAlpha = logs.filter(l => l.status === 'Alpha').length;
+      const logs = monthFilteredLogs.filter((l) => (l.nama || '').trim().toLowerCase() === (guru.nama || '').trim().toLowerCase());
+      const actualHadir = logs.filter((l) => l.status === 'Hadir').length;
+      const actualTerlambat = logs.filter((l) => l.status === 'Terlambat').length;
+      const actualIzin = logs.filter((l) => l.status === 'Izin').length;
+      const actualSakit = logs.filter((l) => (l as any).status === 'Sakit').length;
+      const actualAlpha = logs.filter((l) => l.status === 'Alpha').length;
 
       const score = calculateGuruAttendanceScore(
         actualHadir,
@@ -1235,7 +1382,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       );
 
       let predikat = 'Belum Ada Sesi';
-      if (score.totalSesi > 0) {
+      const totalSesiCombined = score.totalSesi + actualSakit;
+      if (totalSesiCombined > 0) {
         predikat = score.persentasePenilaian >= 95 ? 'Sangat Teladan' : score.persentasePenilaian >= 85 ? 'Tertib' : 'Evaluasi Disiplin';
       }
 
@@ -1243,10 +1391,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         nama: guru.nama,
         mapel: guru.mapel,
         kelas: guru.kelas,
-        totalSesi: score.totalSesi,
+        totalSesi: totalSesiCombined,
         hadir: score.totalHadir,
         hadirTepatWaktu: score.hadirTepatWaktu,
         izin: score.izin,
+        sakit: actualSakit,
         telat: score.telat,
         sakitTelat: score.telat,
         alpha: score.alpha,
@@ -1254,7 +1403,136 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         predikat
       };
     });
-  }, [guruList, combinedGuruLog, selectedBulanGuru, bobotNilaiTelatGuru]);
+  }, [guruList, combinedGuruLog, selectedBulanGuru, bobotNilaiTelatGuru, rekapGuruResetKeysSet]);
+
+  const guruRekap30HariRows = useMemo<GuruRekap30HariRow[]>(() => {
+    return rekapBulananGuru.map((g) => ({
+      nama: g.nama,
+      totalHadir: g.hadir,
+      izin: g.izin,
+      sakit: g.sakit || 0,
+      alfa: g.alpha,
+      totalSesi: g.totalSesi,
+      persentase: g.persentase,
+    }));
+  }, [rekapBulananGuru]);
+
+  const filteredLiveGuruLogs = useMemo(() => {
+    return liveGuruActivityLogs.filter((rec) => {
+      if (filterGuruAbsensiTipe === 'SEMUA') return true;
+      if (filterGuruAbsensiTipe === 'NORMAL') return rec.tipeAbsensi !== 'Pengganti';
+      if (filterGuruAbsensiTipe === 'PENGGANTI') return rec.tipeAbsensi === 'Pengganti' || Boolean(rec.ustadzPengganti);
+      if (filterGuruAbsensiTipe === 'TERLAMBAT') return rec.status === 'Terlambat';
+      if (filterGuruAbsensiTipe === 'BERHALANGAN') return rec.status === 'Izin' || rec.status === 'Alpha';
+      if (filterGuruAbsensiTipe === 'BELUM HADIR') return rec.status === 'Alpha';
+      return true;
+    });
+  }, [liveGuruActivityLogs, filterGuruAbsensiTipe]);
+
+  const handleExecuteGuruRekap30HariReset = async () => {
+    const exportResult = downloadGuruRekap30HariWordDoc({
+      periodeBulan: selectedBulanGuru,
+      rows: guruRekap30HariRows,
+    });
+    if (!exportResult.success) {
+      throw new Error('Unduhan file Word Rekapan 30 Hari gagal dipicu.');
+    }
+
+    const targetRecordsToReset = combinedGuruLog.filter(
+      (l) => l && isDateInSelectedMonth(l.tanggal, selectedBulanGuru)
+    );
+    const liveLogsToExcludeFrom30Day = liveGuruActivityLogs.filter(
+      (l) => l && isDateInSelectedMonth(l.tanggal, selectedBulanGuru)
+    );
+
+    let resetRes: { resetCount: number; supabaseSuccess: boolean };
+    if (onResetGuruRekap30HariOnly) {
+      resetRes = await onResetGuruRekap30HariOnly(
+        targetRecordsToReset,
+        liveLogsToExcludeFrom30Day
+      );
+    } else {
+      const fallback = await resetGuruRekap30HariOnlyInSupabase({
+        targetRecordsToReset,
+        liveLogsToExcludeFrom30Day,
+        existingResetKeys: rekapGuruResetKeys,
+        fallbackHistoryList: rekapGuruLog,
+      });
+      resetRes = { resetCount: fallback.resetCount, supabaseSuccess: fallback.supabaseSuccess };
+    }
+
+    const targetMatchKeys = new Set(
+      targetRecordsToReset.map(getGuruAttendanceMatchKey).filter(Boolean)
+    );
+    setRekapGuruLog((prev) =>
+      prev.filter((item) => !targetMatchKeys.has(getGuruAttendanceMatchKey(item)))
+    );
+
+    setExportCleanupToast({
+      exportedCount: exportResult.exportedCount,
+      deletedCount: resetRes.resetCount,
+      fileName: exportResult.fileName,
+      targetType: 'guru_rekap_30',
+      supabaseSuccess: resetRes.supabaseSuccess,
+    });
+    setTimeout(() => {
+      setExportCleanupToast((curr) =>
+        curr && curr.fileName === exportResult.fileName ? null : curr
+      );
+    }, 9000);
+
+    return {
+      resetCount: resetRes.resetCount,
+      supabaseSuccess: resetRes.supabaseSuccess,
+      fileName: exportResult.fileName,
+      exportedCount: exportResult.exportedCount,
+    };
+  };
+
+  const handleExecuteGuruLogAktivitasClear = async () => {
+    const logsToExport = guruLogAktivitasModalState.logs;
+    const exportResult = downloadGuruLogAktivitasWordDoc({
+      logs: logsToExport,
+      filterLabel: guruLogAktivitasModalState.filterLabel,
+    });
+    if (!exportResult.success) {
+      throw new Error('Unduhan file Word Log Aktivitas gagal dipicu.');
+    }
+
+    let clearRes: { deletedCount: number; supabaseSuccess: boolean };
+    if (onClearGuruLogAktivitasOnly) {
+      clearRes = await onClearGuruLogAktivitasOnly(logsToExport);
+    } else {
+      const fallback = await clearGuruLogAktivitasOnlyInSupabase({
+        exportedLogs: logsToExport,
+        existingResetKeys: rekapGuruResetKeys,
+        fallbackActiveList: absensiGuruList,
+        fallbackHistoryList: rekapGuruLog,
+      });
+      setRekapGuruLog(fallback.preservedHistory as AbsensiGuruRecord[]);
+      clearRes = { deletedCount: fallback.deletedCount, supabaseSuccess: fallback.supabaseSuccess };
+    }
+
+    setExportCleanupToast({
+      exportedCount: exportResult.exportedCount,
+      deletedCount: clearRes.deletedCount,
+      fileName: exportResult.fileName,
+      targetType: 'guru_log_aktivitas',
+      supabaseSuccess: clearRes.supabaseSuccess,
+    });
+    setTimeout(() => {
+      setExportCleanupToast((curr) =>
+        curr && curr.fileName === exportResult.fileName ? null : curr
+      );
+    }, 9000);
+
+    return {
+      deletedCount: clearRes.deletedCount,
+      supabaseSuccess: clearRes.supabaseSuccess,
+      fileName: exportResult.fileName,
+      exportedCount: exportResult.exportedCount,
+    };
+  };
 
   // Helper Ekspor Data (Google Sheets / CSV, Microsoft Word, dan Print / PDF)
   const downloadCSV = (filename: string, headers: string[], rows: (string | number)[][]) => {
@@ -4389,7 +4667,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const curBulan = dashboardRekapTab === 'santri' ? selectedBulanSantri : selectedBulanGuru;
                 const totalMonthEntries = dashboardRekapTab === 'santri'
                   ? combinedSantriLog.filter(a => isDateInSelectedMonth(a.tanggal, selectedBulanSantri)).length
-                  : combinedGuruLog.filter(l => isDateInSelectedMonth(l.tanggal, selectedBulanGuru)).length;
+                  : combinedGuruLog.filter(l => l && isDateInSelectedMonth(l.tanggal, selectedBulanGuru) && !rekapGuruResetKeysSet.has(getGuruResetEntryKey(l))).length;
 
                 if (totalMonthEntries === 0) {
                   return (
@@ -4443,6 +4721,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 );
               })()}
+
+              {/* Toolbar Export Word (.doc) & Pembersihan Database Supabase */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#041a10] border border-emerald-400/25">
+                <div className="text-[11px] text-emerald-200/90">
+                  {dashboardRekapTab === 'santri' ? (
+                    <>
+                      <b className="text-white">Arsip &amp; Pembersihan Database:</b> Unduh rekapan &amp; log{' '}
+                      <b>Santri</b> ke Microsoft Word (.doc) siap cetak dan bersihkan otomatis dari Supabase.
+                    </>
+                  ) : (
+                    <>
+                      <b className="text-white">Arsip Rekapan 30 Hari Ustadz/Ustadzah:</b> Unduh tabel rekapan 30 hari beserta persentase kehadiran ke Word (.doc) dan reset hanya perhitungan 30 hari di Supabase (Log Aktivitas Terkini tidak tersentuh).
+                    </>
+                  )}
+                </div>
+                {dashboardRekapTab === 'santri' ? (
+                  <ExportWordCleanupButton
+                    recordCount={combinedSantriLog.length}
+                    onOpen={(scope) => openWordCleanupModal('santri', scope)}
+                  />
+                ) : (
+                  <GuruRekap30HariWordButton
+                    totalUstadzCount={guruRekap30HariRows.length}
+                    onClick={() => setShowGuruRekap30Modal(true)}
+                  />
+                )}
+              </div>
 
               {/* Tampilan Tabel Rekap Santri */}
               {dashboardRekapTab === 'santri' && (
@@ -5940,11 +6245,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="px-3 py-1.5 rounded-xl bg-black/60 border border-[#d4af37]/40 text-xs font-mono text-[#f3e5ab] font-bold">
                     {(absensiSantriList || []).length} Presensi Santri Masuk
                   </span>
                 </div>
+              </div>
+
+              {/* Export ke Word & Bersihkan Database (Log Absensi Santri) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#02110C] border border-emerald-400/25">
+                <span className="text-[11px] text-emerald-200">
+                  Ekspor seluruh atau filter log absensi santri (<b className="text-white font-mono">{combinedSantriLog.length}</b> baris) ke Word (.doc) &amp; bersihkan otomatis dari Supabase.
+                </span>
+                <ExportWordCleanupButton
+                  recordCount={combinedSantriLog.length}
+                  onOpen={(scope) => openWordCleanupModal('santri', scope)}
+                />
               </div>
 
               {/* Tabel Feed Real-Time Santri Terbaru */}
@@ -6136,6 +6452,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* Export ke Word & Bersihkan Database (Rekapan Bulanan Santri) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#02110C] border border-emerald-400/25">
+                <span className="text-[11px] text-emerald-200">
+                  Ekspor rekapan bulanan &amp; rincian log absensi santri ke Word (.doc) resmi A4, lalu bersihkan log yang diekspor dari Supabase.
+                </span>
+                <ExportWordCleanupButton
+                  recordCount={combinedSantriLog.length}
+                  onOpen={(scope) => openWordCleanupModal('santri', scope)}
+                />
+              </div>
+
               {/* Tabel Ringkasan Rekap Bulanan Santri */}
               <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                 <table className="w-full min-w-[760px] text-left text-xs">
@@ -6294,10 +6621,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div>
                   <span className="text-[10px] text-amber-300 font-bold uppercase block">TOTAL PRESENSI TERHUBUNG</span>
                   <div className="text-base font-black text-white font-mono">
-                    {combinedGuruLog.length} Data Kehadiran
+                    {liveGuruActivityLogs.length} Data Kehadiran
                   </div>
                   <span className="text-[10px] text-amber-200">
-                    Normal: {combinedGuruLog.filter(c => c.tipeAbsensi !== 'Pengganti').length} • Pengganti: {combinedGuruLog.filter(c => c.tipeAbsensi === 'Pengganti').length}
+                    Normal: {liveGuruActivityLogs.filter(c => c.tipeAbsensi !== 'Pengganti').length} • Pengganti: {liveGuruActivityLogs.filter(c => c.tipeAbsensi === 'Pengganti').length}
                   </span>
                 </div>
               </div>
@@ -6351,6 +6678,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* Export ke Word & Bersihkan Database (Terisolasi HANYA untuk Log Aktivitas Absensi Terkini) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#02110C] border border-emerald-400/25">
+                <span className="text-[11px] text-emerald-200">
+                  Ekspor daftar kronologis <b>Log Aktivitas Absensi Terkini</b> (<b className="text-white font-mono">{filteredLiveGuruLogs.length}</b> baris) ke Word (.doc) &amp; bersihkan hanya tabel log terkini (tidak mereset Rekapan 30 Hari).
+                </span>
+                <GuruLogAktivitasWordButton
+                  logCount={filteredLiveGuruLogs.length}
+                  onClick={() =>
+                    setGuruLogAktivitasModalState({
+                      isOpen: true,
+                      logs: filteredLiveGuruLogs,
+                      filterLabel: filterGuruAbsensiTipe,
+                    })
+                  }
+                />
+              </div>
+
               <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-xl bg-[#020e08]/90">
                 <table className="w-full min-w-[1050px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37] uppercase tracking-wider font-bold border-b border-[#d4af37]/30">
@@ -6370,17 +6714,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#d4af37]/15">
-                    {/* Render data dari combinedGuruLog dan integrasi jadwal */}
-                    {combinedGuruLog
-                      .filter(rec => {
-                        if (filterGuruAbsensiTipe === 'SEMUA') return true;
-                        if (filterGuruAbsensiTipe === 'NORMAL') return rec.tipeAbsensi !== 'Pengganti';
-                        if (filterGuruAbsensiTipe === 'PENGGANTI') return rec.tipeAbsensi === 'Pengganti' || Boolean(rec.ustadzPengganti);
-                        if (filterGuruAbsensiTipe === 'TERLAMBAT') return rec.status === 'Terlambat';
-                        if (filterGuruAbsensiTipe === 'BERHALANGAN') return rec.status === 'Izin' || rec.status === 'Alpha';
-                        if (filterGuruAbsensiTipe === 'BELUM HADIR') return rec.status === 'Alpha';
-                        return true;
-                      })
+                    {/* Render data terisolasi dari liveGuruActivityLogs (absensi_guru) */}
+                    {filteredLiveGuruLogs
                       .map((item, idx) => {
                         const isPengganti = item.tipeAbsensi === 'Pengganti' || Boolean(item.ustadzPengganti);
                         const ustadzTerjadwal = item.ustadzTerjadwalNama || (isPengganti && item.ustadzPengganti ? item.nama : item.nama);
@@ -6472,10 +6807,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </tr>
                         );
                       })}
-                    {combinedGuruLog.length === 0 && (
+                    {filteredLiveGuruLogs.length === 0 && (
                       <tr>
                         <td colSpan={12} className="p-8 text-center text-emerald-300">
-                          Belum ada catatan absensi ustadz hari ini. Pengurus/Asatidz dapat melakukan presensi melalui Dashboard Pengurus.
+                          {liveGuruActivityLogs.length === 0
+                            ? 'Belum ada catatan pada Log Aktivitas Absensi Terkini. Pengurus/Asatidz dapat melakukan presensi melalui Dashboard Pengurus.'
+                            : `Tidak ada data Log Aktivitas dengan filter "${filterGuruAbsensiTipe}".`}
                         </td>
                       </tr>
                     )}
@@ -6632,6 +6969,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
+              {/* Export ke Word & Reset Database (Terisolasi HANYA untuk Rekapan Kehadiran 30 Hari) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#02110C] border border-emerald-400/25">
+                <span className="text-[11px] text-emerald-200">
+                  Ekspor tabel <b>Rekapan Kehadiran 30 Hari</b> &amp; persentase kehadiran ke Word (.doc) resmi A4, lalu reset HANYA data rekap 30 hari di Supabase (Log Aktivitas Terkini tetap aman).
+                </span>
+                <GuruRekap30HariWordButton
+                  totalUstadzCount={guruRekap30HariRows.length}
+                  onClick={() => setShowGuruRekap30Modal(true)}
+                />
+              </div>
+
               {/* Tabel Ringkasan Rekapan Bulanan Ustadz / Guru */}
               <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                 <table className="w-full min-w-[800px] text-left text-xs">
@@ -6730,8 +7078,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </p>
                 </div>
                 <span className="text-xs text-emerald-300 font-mono">
-                  {combinedGuruLog.length} Rekor Presensi (Real-Time Terkoneksi)
+                  {liveGuruActivityLogs.length} Rekor Presensi (Real-Time Terkoneksi)
                 </span>
+              </div>
+
+              {/* Export ke Word & Bersihkan Database (Terisolasi HANYA untuk Log Aktivitas Absensi Terkini) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#02110C] border border-emerald-400/25">
+                <span className="text-[11px] text-emerald-200">
+                  Ekspor daftar kronologis <b>Log Aktivitas Absensi Terkini</b> ke Microsoft Word (.doc) resmi A4 &amp; bersihkan hanya tabel log terkini (tidak mereset Rekapan 30 Hari).
+                </span>
+                <GuruLogAktivitasWordButton
+                  logCount={liveGuruActivityLogs.length}
+                  onClick={() =>
+                    setGuruLogAktivitasModalState({
+                      isOpen: true,
+                      logs: liveGuruActivityLogs,
+                      filterLabel: 'Semua Log Aktivitas Terkini',
+                    })
+                  }
+                />
               </div>
 
               <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/20">
@@ -6748,7 +7113,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#d4af37]/10">
-                    {combinedGuruLog.slice(0, 20).map((r, i) => {
+                    {liveGuruActivityLogs.slice(0, 20).map((r, i) => {
                       const isTodayRecord = r.tanggal === adminPresensiStatus.todayIso;
                       return (
                         <tr key={i} className="hover:bg-[#d4af37]/5 transition">
@@ -6785,6 +7150,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </tr>
                       );
                     })}
+                    {liveGuruActivityLogs.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-6 text-center text-emerald-300/80">
+                          Tabel Log Aktivitas Absensi Terkini sedang kosong / telah dibersihkan.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -11532,6 +11904,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </div>
 
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#02110C] border border-emerald-400/25">
+                          <span className="text-[11px] text-emerald-200">
+                            Unduh arsip riwayat absensi <b>{selectedBulanGuru === 'rekap_santri' ? 'Santri' : 'Ustadz/Ustadzah'}</b> ke Microsoft Word (.doc) &amp; bersihkan otomatis dari Supabase.
+                          </span>
+                          {selectedBulanGuru === 'rekap_santri' ? (
+                            <ExportWordCleanupButton
+                              recordCount={combinedSantriLog.length}
+                              onOpen={(scope) => openWordCleanupModal('santri', scope)}
+                            />
+                          ) : (
+                            <GuruRekap30HariWordButton
+                              totalUstadzCount={guruRekap30HariRows.length}
+                              onClick={() => setShowGuruRekap30Modal(true)}
+                            />
+                          )}
+                        </div>
+
                         {selectedBulanGuru !== 'rekap_santri' ? (
                           <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/20">
                             <table className="w-full text-left text-xs min-w-[750px]">
@@ -15723,6 +16112,56 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* MODAL KONFIRMASI EXPORT WORD (.DOC) & OTOMATIS BERSIHKAN DATABASE SUPABASE */}
+      <ExportWordCleanupModal
+        isOpen={wordCleanupModalState.isOpen}
+        onClose={() => setWordCleanupModalState((prev) => ({ ...prev, isOpen: false }))}
+        targetType={wordCleanupModalState.targetType}
+        initialScope={wordCleanupModalState.initialScope}
+        allRecords={wordCleanupModalState.targetType === 'santri' ? combinedSantriLog : combinedGuruLog}
+        classList={classList}
+        santriList={santriList}
+        guruList={guruList}
+        bobotNilaiTelatGuru={bobotNilaiTelatGuru}
+        defaultMonthLabel={
+          wordCleanupModalState.targetType === 'santri' ? selectedBulanSantri : selectedBulanGuru
+        }
+        defaultClassFilter={wordCleanupModalState.defaultClassFilter || 'SEMUA'}
+        onExecuteCleanup={handleExecuteWordExportCleanup}
+        onSuccessNotify={(payload) => {
+          setExportCleanupToast(payload);
+          setTimeout(() => {
+            setExportCleanupToast((curr) =>
+              curr && curr.fileName === payload.fileName ? null : curr
+            );
+          }, 9000);
+        }}
+      />
+
+      {/* MODAL TERISOLASI 1: EXPORT WORD REKAP 30 HARI USTADZ/USTADZAH & RESET */}
+      <GuruRekap30HariWordModal
+        isOpen={showGuruRekap30Modal}
+        onClose={() => setShowGuruRekap30Modal(false)}
+        periodeBulan={selectedBulanGuru}
+        rows={guruRekap30HariRows}
+        onConfirmExecute={handleExecuteGuruRekap30HariReset}
+      />
+
+      {/* MODAL TERISOLASI 2: EXPORT WORD LOG AKTIVITAS ABSENSI USTADZ/USTADZAH TERKINI & BERSIHKAN */}
+      <GuruLogAktivitasWordModal
+        isOpen={guruLogAktivitasModalState.isOpen}
+        onClose={() => setGuruLogAktivitasModalState((prev) => ({ ...prev, isOpen: false }))}
+        logs={guruLogAktivitasModalState.logs}
+        filterLabel={guruLogAktivitasModalState.filterLabel}
+        onConfirmExecute={handleExecuteGuruLogAktivitasClear}
+      />
+
+      {/* NOTIFIKASI SUKSES EXPORT WORD & PEMBERSIHAN SUPABASE */}
+      <ExportCleanupToast
+        result={exportCleanupToast}
+        onDismiss={() => setExportCleanupToast(null)}
+      />
     </div>
   );
 };

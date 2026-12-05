@@ -149,6 +149,7 @@ export function resolveSupabaseTable(collectionKey: string): MadinSupabaseTable 
     case 'absensi_guru':
     case 'rekap_santri_history':
     case 'rekap_guru_history':
+    case 'rekap_guru_reset_keys':
       return 'madin_absensi';
 
     case 'nilai':
@@ -434,6 +435,311 @@ export async function loadSettingsFromSupabase(): Promise<any | null> {
 }
 
 // ============================================================================
+// PEMBERSIHAN AMAN LOG & REKAPAN ABSENSI YANG SUDAH DIEKSPOR KE WORD
+// PROTEKSI DATA MASTER: HANYA menyentuh tabel 'madin_absensi' (absensi & arsip rekap).
+// SAMA SEKALI TIDAK menyentuh madin_santri, madin_ustadzah, atau madin_jadwal.
+// ============================================================================
+const PROTECTED_CONTAINER_IDS = new Set([
+  'absensi_santri',
+  'absensi_guru',
+  'rekap_santri_history',
+  'rekap_guru_history',
+]);
+
+export function getSantriAttendanceMatchKey(rec: any): string {
+  if (!rec || typeof rec !== 'object') return '';
+  const tgl = String(rec.tanggal || '').trim();
+  const idOrName = String(rec.idSantri || rec.nama || '').trim().toLowerCase();
+  return `${tgl}__${idOrName}`;
+}
+
+export function getGuruAttendanceMatchKey(rec: any): string {
+  if (!rec || typeof rec !== 'object') return '';
+  const tgl = String(rec.tanggal || '').trim();
+  const nama = String(rec.nama || '').trim().toLowerCase();
+  const kelas = String(rec.kelas || '').trim().toLowerCase();
+  const jamKe = String(rec.jamKe ?? '').trim();
+  return `${tgl}__${nama}__${kelas}__${jamKe}`;
+}
+
+export function extractAttendanceRecordIds(records: any[], targetType: 'santri' | 'guru'): string[] {
+  const ids = new Set<string>();
+  (Array.isArray(records) ? records : []).forEach((rec) => {
+    if (!rec || typeof rec !== 'object') return;
+    if (rec.id) ids.add(String(rec.id));
+    if (rec.recordId) ids.add(String(rec.recordId));
+    if (rec.absensiId) ids.add(String(rec.absensiId));
+    const composite =
+      targetType === 'santri'
+        ? getSantriAttendanceMatchKey(rec)
+        : getGuruAttendanceMatchKey(rec);
+    if (composite) ids.add(composite);
+  });
+  return Array.from(ids);
+}
+
+export async function deleteExportedAttendanceFromSupabase(params: {
+  targetType: 'santri' | 'guru';
+  exportedRecords: any[];
+  fallbackActiveList?: any[];
+  fallbackHistoryList?: any[];
+}): Promise<{
+  supabaseSuccess: boolean;
+  deletedCount: number;
+  remainingActive: any[];
+  remainingHistory: any[];
+}> {
+  const { targetType, exportedRecords, fallbackActiveList = [], fallbackHistoryList = [] } = params;
+
+  // Guard ketat: hanya izinkan target log absensi ('santri' | 'guru'), tidak pernah data master
+  if (targetType !== 'santri' && targetType !== 'guru') {
+    throw new Error('Operasi pembersihan dibatalkan: target bukan tabel log absensi.');
+  }
+
+  const activeKey = targetType === 'santri' ? 'absensi_santri' : 'absensi_guru';
+  const historyKey = targetType === 'santri' ? 'rekap_santri_history' : 'rekap_guru_history';
+  const getMatchKey =
+    targetType === 'santri' ? getSantriAttendanceMatchKey : getGuruAttendanceMatchKey;
+
+  const daftarIdYangDiexport = extractAttendanceRecordIds(exportedRecords, targetType);
+  const exportedIdSet = new Set(daftarIdYangDiexport);
+
+  const isMatchedAsExported = (item: any): boolean => {
+    if (!item || typeof item !== 'object') return false;
+    if (item.id && exportedIdSet.has(String(item.id))) return true;
+    if (item.recordId && exportedIdSet.has(String(item.recordId))) return true;
+    if (item.absensiId && exportedIdSet.has(String(item.absensiId))) return true;
+    const composite = getMatchKey(item);
+    return Boolean(composite && exportedIdSet.has(composite));
+  };
+
+  // Muat data terkini dari madin_absensi agar penghapusan konsisten antar perangkat
+  const remoteActive = await loadMasterDataFromSupabase<any[]>(activeKey);
+  const remoteHistory = await loadMasterDataFromSupabase<any[]>(historyKey);
+
+  const baseActive = Array.isArray(remoteActive) ? remoteActive : fallbackActiveList;
+  const baseHistory = Array.isArray(remoteHistory) ? remoteHistory : fallbackHistoryList;
+
+  const remainingActive = (Array.isArray(baseActive) ? baseActive : []).filter(
+    (item) => !isMatchedAsExported(item)
+  );
+  const remainingHistory = (Array.isArray(baseHistory) ? baseHistory : []).filter(
+    (item) => !isMatchedAsExported(item)
+  );
+
+  const deletedActiveCount = Math.max(0, (baseActive?.length || 0) - remainingActive.length);
+  const deletedHistoryCount = Math.max(0, (baseHistory?.length || 0) - remainingHistory.length);
+  const deletedCount = Math.max(deletedActiveCount + deletedHistoryCount, exportedRecords.length);
+
+  let supabaseSuccess = false;
+  if (supabase && isSupabaseConfigured()) {
+    try {
+      // 1. Jika ada baris terpisah di tabel madin_absensi ber-id spesifik record yang diekspor, hapus via .delete().in('id', ...)
+      const standaloneRowIds = daftarIdYangDiexport.filter(
+        (id) => id && !PROTECTED_CONTAINER_IDS.has(id)
+      );
+      if (standaloneRowIds.length > 0) {
+        const { error: delErr } = await supabase
+          .from('madin_absensi')
+          .delete()
+          .in('id', standaloneRowIds);
+        if (delErr) {
+          console.warn('[Supabase] Peringatan saat .delete().in(id) di madin_absensi:', delErr.message);
+        }
+      }
+
+      // 2. Perbarui payload JSONB hanya pada koleksi absensi & riwayat absensi di madin_absensi
+      const savedActive = await saveMasterDataToSupabase(activeKey, remainingActive);
+      const savedHistory = await saveMasterDataToSupabase(historyKey, remainingHistory);
+      supabaseSuccess = Boolean(savedActive && savedHistory);
+    } catch (err) {
+      console.warn('[Supabase] Gagal membersihkan log absensi:', err);
+      supabaseSuccess = false;
+    }
+  }
+
+  return {
+    supabaseSuccess,
+    deletedCount,
+    remainingActive,
+    remainingHistory,
+  };
+}
+
+// ============================================================================
+// ISOLASI PENUH PEMBERSIHAN USTADZ/USTADZAH:
+// 1. resetGuruRekap30HariOnlyInSupabase -> HANYA reset Rekapan 30 Hari (rekap_guru_history
+//    + penanda reset bulan), DILARANG KERAS menghapus absensi_guru (Log Aktivitas Terkini).
+// 2. clearGuruLogAktivitasOnlyInSupabase -> HANYA hapus Log Aktivitas Terkini (absensi_guru),
+//    DILARANG KERAS menghapus/me-reset Rekapan 30 Hari (rekap_guru_history).
+// ============================================================================
+export function getGuruResetEntryKey(rec: any): string {
+  if (!rec || typeof rec !== 'object') return '';
+  const base = getGuruAttendanceMatchKey(rec);
+  const stamp = String(rec.timestampServer || rec.waktuPencatatan || rec.jamAbsen || rec.waktu || '').trim();
+  return `${base}__${stamp}`;
+}
+
+export async function resetGuruRekap30HariOnlyInSupabase(params: {
+  targetRecordsToReset: any[];
+  liveLogsToExcludeFrom30Day?: any[];
+  existingResetKeys?: string[];
+  fallbackHistoryList?: any[];
+}): Promise<{
+  supabaseSuccess: boolean;
+  resetCount: number;
+  remainingHistory: any[];
+  updatedResetKeys: string[];
+}> {
+  const {
+    targetRecordsToReset,
+    liveLogsToExcludeFrom30Day = [],
+    existingResetKeys = [],
+    fallbackHistoryList = [],
+  } = params;
+
+  const targetMatchKeys = new Set(
+    (Array.isArray(targetRecordsToReset) ? targetRecordsToReset : [])
+      .map(getGuruAttendanceMatchKey)
+      .filter(Boolean)
+  );
+
+  // Muat hanya rekap_guru_history (TIDAK PERNAH menghapus absensi_guru)
+  const remoteHistory = await loadMasterDataFromSupabase<any[]>('rekap_guru_history');
+  const baseHistory = Array.isArray(remoteHistory) ? remoteHistory : fallbackHistoryList;
+
+  const remainingHistory = (Array.isArray(baseHistory) ? baseHistory : []).filter((item) => {
+    const k = getGuruAttendanceMatchKey(item);
+    return !k || !targetMatchKeys.has(k);
+  });
+
+  // Catat kunci entri live (absensi_guru) untuk bulan yang direset agar perhitungan 30 hari
+  // kembali ke 0 tanpa menghapus satu pun baris di tabel Log Aktivitas Absensi Terkini
+  const remoteResetKeys = await loadMasterDataFromSupabase<string[]>('rekap_guru_reset_keys');
+  const resetKeySet = new Set<string>(
+    Array.isArray(remoteResetKeys) ? remoteResetKeys : existingResetKeys
+  );
+  (Array.isArray(liveLogsToExcludeFrom30Day) ? liveLogsToExcludeFrom30Day : []).forEach((item) => {
+    const entryKey = getGuruResetEntryKey(item);
+    if (entryKey) resetKeySet.add(entryKey);
+  });
+  const updatedResetKeys = Array.from(resetKeySet).slice(-500);
+
+  let supabaseSuccess = false;
+  if (supabase && isSupabaseConfigured()) {
+    try {
+      const savedHist = await saveMasterDataToSupabase('rekap_guru_history', remainingHistory);
+      const savedKeys = await saveMasterDataToSupabase('rekap_guru_reset_keys', updatedResetKeys);
+      supabaseSuccess = Boolean(savedHist && savedKeys);
+    } catch (err) {
+      console.warn('[Supabase] Gagal reset Rekapan 30 Hari Ustadz:', err);
+      supabaseSuccess = false;
+    }
+  }
+
+  return {
+    supabaseSuccess,
+    resetCount: Math.max(
+      (baseHistory?.length || 0) - remainingHistory.length,
+      targetRecordsToReset.length
+    ),
+    remainingHistory,
+    updatedResetKeys,
+  };
+}
+
+export async function clearGuruLogAktivitasOnlyInSupabase(params: {
+  exportedLogs: any[];
+  existingResetKeys?: string[];
+  fallbackActiveList?: any[];
+  fallbackHistoryList?: any[];
+}): Promise<{
+  supabaseSuccess: boolean;
+  deletedCount: number;
+  remainingActive: any[];
+  preservedHistory: any[];
+}> {
+  const {
+    exportedLogs,
+    existingResetKeys = [],
+    fallbackActiveList = [],
+    fallbackHistoryList = [],
+  } = params;
+
+  const exportedIdSet = new Set(extractAttendanceRecordIds(exportedLogs, 'guru'));
+  const isMatchedExported = (item: any): boolean => {
+    if (!item || typeof item !== 'object') return false;
+    if (item.id && exportedIdSet.has(String(item.id))) return true;
+    if (item.recordId && exportedIdSet.has(String(item.recordId))) return true;
+    if (item.absensiId && exportedIdSet.has(String(item.absensiId))) return true;
+    const composite = getGuruAttendanceMatchKey(item);
+    return Boolean(composite && exportedIdSet.has(composite));
+  };
+
+  // Muat absensi_guru & rekap_guru_history
+  const remoteActive = await loadMasterDataFromSupabase<any[]>('absensi_guru');
+  const remoteHistory = await loadMasterDataFromSupabase<any[]>('rekap_guru_history');
+  const remoteResetKeys = await loadMasterDataFromSupabase<string[]>('rekap_guru_reset_keys');
+
+  const baseActive = Array.isArray(remoteActive) ? remoteActive : fallbackActiveList;
+  const baseHistory = Array.isArray(remoteHistory) ? remoteHistory : fallbackHistoryList;
+  const resetKeySet = new Set<string>(
+    Array.isArray(remoteResetKeys) ? remoteResetKeys : existingResetKeys
+  );
+
+  // Pastikan data log terkini yang belum diarsipkan (dan tidak masuk daftar reset 30 hari)
+  // tetap aman di rekap_guru_history agar tabel Rekapan 30 Hari TIDAK ikut terhapus/berubah!
+  const historyMap = new Map<string, any>();
+  (Array.isArray(baseHistory) ? baseHistory : []).forEach((item) => {
+    const k = getGuruAttendanceMatchKey(item);
+    if (k) historyMap.set(k, item);
+  });
+  (Array.isArray(exportedLogs) ? exportedLogs : []).forEach((item) => {
+    const entryKey = getGuruResetEntryKey(item);
+    if (entryKey && resetKeySet.has(entryKey)) return; // sudah pernah direset dari Rekap 30 Hari
+    const k = getGuruAttendanceMatchKey(item);
+    if (k && !historyMap.has(k)) {
+      historyMap.set(k, item);
+    }
+  });
+  const preservedHistory = Array.from(historyMap.values());
+
+  // Hapus HANYA baris yang diekspor dari absensi_guru (Log Aktivitas Absensi Terkini)
+  const remainingActive = (Array.isArray(baseActive) ? baseActive : []).filter(
+    (item) => !isMatchedExported(item)
+  );
+  const deletedCount = Math.max(
+    (baseActive?.length || 0) - remainingActive.length,
+    exportedLogs.length
+  );
+
+  let supabaseSuccess = false;
+  if (supabase && isSupabaseConfigured()) {
+    try {
+      const standaloneRowIds = Array.from(exportedIdSet).filter(
+        (id) => id && !PROTECTED_CONTAINER_IDS.has(id)
+      );
+      if (standaloneRowIds.length > 0) {
+        await supabase.from('madin_absensi').delete().in('id', standaloneRowIds);
+      }
+      const savedHist = await saveMasterDataToSupabase('rekap_guru_history', preservedHistory);
+      const savedActive = await saveMasterDataToSupabase('absensi_guru', remainingActive);
+      supabaseSuccess = Boolean(savedHist && savedActive);
+    } catch (err) {
+      console.warn('[Supabase] Gagal membersihkan Log Aktivitas Terkini Ustadz:', err);
+      supabaseSuccess = false;
+    }
+  }
+
+  return {
+    supabaseSuccess,
+    deletedCount,
+    remainingActive,
+    preservedHistory,
+  };
+}
+
+// ============================================================================
 // SUPABASE REALTIME MULTIPLEXER (supabase.channel().on('postgres_changes', ...))
 // 100% Sinkron Otomatis di Laptop, PC, Android, iPhone (iOS), dan Preview AI Studio
 // ============================================================================
@@ -712,3 +1018,152 @@ export async function deleteFileFromSupabaseStorage(storagePath: string): Promis
     return false;
   }
 }
+
+export function resolveProfileFotoUrl(
+  record?: { foto?: string | null; foto_url?: string | null; avatar_url?: string | null } | null
+): string {
+  if (!record || typeof record !== 'object') return '';
+  const candidates = [record.foto_url, record.avatar_url, record.foto];
+  for (const raw of candidates) {
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.length > 0 && trimmed !== 'null' && trimmed !== 'undefined') {
+        return trimmed;
+      }
+    }
+  }
+  return '';
+}
+
+export async function updatePengurusProfileInSupabase<
+  P extends {
+    id: string;
+    nama: string;
+    jabatan?: string;
+    kelasBimbingan?: string;
+    mapel?: string;
+    noWa?: string;
+    noHp?: string;
+    foto?: string;
+    foto_url?: string;
+    avatar_url?: string;
+  },
+  G extends {
+    id?: string;
+    nama: string;
+    kelas?: string;
+    mapel?: string;
+    noWa?: string;
+    jabatan?: string;
+    foto?: string;
+    foto_url?: string;
+    avatar_url?: string;
+  }
+>(
+  updatedPengurus: P,
+  fallbackPengurusList: P[] = [],
+  fallbackGuruList: G[] = [],
+  previousNama?: string
+): Promise<{
+  success: boolean;
+  updatedPengurusList: P[];
+  updatedGuruList: G[];
+}> {
+  const cleanFoto = resolveProfileFotoUrl(updatedPengurus);
+  const cleanId = String(updatedPengurus.id || '').trim();
+  const cleanName = String(updatedPengurus.nama || '').trim().toLowerCase();
+  const cleanPrevName = String(previousNama || '').trim().toLowerCase();
+
+  const normalizedProfile: P = {
+    ...updatedPengurus,
+    foto: cleanFoto,
+    foto_url: cleanFoto,
+    avatar_url: cleanFoto,
+  };
+
+  let remotePengurus: P[] | null = null;
+  let remoteGuru: G[] | null = null;
+  try {
+    [remotePengurus, remoteGuru] = await Promise.all([
+      loadMasterDataFromSupabase<P[]>('pengurus'),
+      loadMasterDataFromSupabase<G[]>('guru'),
+    ]);
+  } catch {}
+
+  const basePengurus =
+    Array.isArray(remotePengurus) && remotePengurus.length > 0
+      ? remotePengurus
+      : Array.isArray(fallbackPengurusList)
+      ? fallbackPengurusList
+      : [];
+
+  const baseGuru =
+    Array.isArray(remoteGuru) && remoteGuru.length > 0
+      ? remoteGuru
+      : Array.isArray(fallbackGuruList)
+      ? fallbackGuruList
+      : [];
+
+  let matchedPengurus = false;
+  const nextPengurusList = basePengurus.map((p) => {
+    const pId = String(p?.id || '').trim();
+    const pName = String(p?.nama || '').trim().toLowerCase();
+    const isMatch =
+      (cleanId && pId === cleanId) ||
+      (cleanPrevName && pName === cleanPrevName) ||
+      (cleanName && pName === cleanName);
+
+    if (isMatch) {
+      matchedPengurus = true;
+      return {
+        ...p,
+        ...normalizedProfile,
+        id: p.id || normalizedProfile.id,
+        foto: cleanFoto,
+        foto_url: cleanFoto,
+        avatar_url: cleanFoto,
+      };
+    }
+    return p;
+  });
+
+  if (!matchedPengurus) {
+    nextPengurusList.unshift(normalizedProfile);
+  }
+
+  const nextGuruList = baseGuru.map((g) => {
+    const gId = String(g?.id || '').trim();
+    const gName = String(g?.nama || '').trim().toLowerCase();
+    const isMatch =
+      (cleanId && gId === cleanId) ||
+      (cleanPrevName && gName === cleanPrevName) ||
+      (cleanName && gName === cleanName);
+
+    if (isMatch) {
+      return {
+        ...g,
+        nama: normalizedProfile.nama,
+        kelas: normalizedProfile.kelasBimbingan || g.kelas,
+        mapel: normalizedProfile.mapel || g.mapel,
+        noWa: normalizedProfile.noWa || g.noWa,
+        jabatan: normalizedProfile.jabatan || g.jabatan,
+        foto: cleanFoto,
+        foto_url: cleanFoto,
+        avatar_url: cleanFoto,
+      };
+    }
+    return g;
+  });
+
+  const [savedPengurus, savedGuru] = await Promise.all([
+    saveMasterDataToSupabase('pengurus', nextPengurusList),
+    saveMasterDataToSupabase('guru', nextGuruList),
+  ]);
+
+  return {
+    success: savedPengurus || savedGuru,
+    updatedPengurusList: nextPengurusList,
+    updatedGuruList: nextGuruList,
+  };
+}
+

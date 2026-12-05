@@ -21,7 +21,13 @@ import {
   subscribeSettingsFromSupabase,
   saveMasterDataToSupabase,
   loadMasterDataFromSupabase,
-  subscribeMasterDataFromSupabase
+  subscribeMasterDataFromSupabase,
+  deleteExportedAttendanceFromSupabase,
+  resetGuruRekap30HariOnlyInSupabase,
+  clearGuruLogAktivitasOnlyInSupabase,
+  resolveProfileFotoUrl,
+  updatePengurusProfileInSupabase,
+  isSupabaseConfigured
 } from './services/supabase';
 import {
   broadcastAttendanceUpdate,
@@ -95,6 +101,10 @@ export function syncPengurusWithGuru(currentPengurus: Pengurus[], currentGuruLis
 
     const defaultJabatan = guru.jabatan || (guru.kelas ? `Dewan Pengajar / Asatidz (${guru.kelas})` : 'Dewan Pengajar / Asatidz');
 
+    const existingFoto = resolveProfileFotoUrl(existing);
+    const guruFoto = resolveProfileFotoUrl(guru);
+    const resolvedFoto = existingFoto || guruFoto || '';
+
     if (existing) {
       return {
         ...existing,
@@ -105,7 +115,9 @@ export function syncPengurusWithGuru(currentPengurus: Pengurus[], currentGuruLis
         kelasBimbingan: guru.kelas || existing.kelasBimbingan || 'Semua Kelas',
         mapel: guru.mapel || existing.mapel || 'Kitab Kuning',
         noWa: existing.noWa || guru.noWa || '081234567801',
-        foto: existing.foto || guru.foto,
+        foto: resolvedFoto,
+        foto_url: resolvedFoto,
+        avatar_url: resolvedFoto,
         pin: existing.pin || '',
         tugasUtama: existing.tugasUtama || guru.tugasUtama || `Pengajar Fan ${guru.mapel || 'Kitab'} & Pembina Santri`
       };
@@ -120,7 +132,9 @@ export function syncPengurusWithGuru(currentPengurus: Pengurus[], currentGuruLis
       kelasBimbingan: guru.kelas || 'Semua Kelas',
       mapel: guru.mapel || 'Kitab Kuning',
       noWa: guru.noWa || '081234567801',
-      foto: guru.foto,
+      foto: resolvedFoto,
+      foto_url: resolvedFoto,
+      avatar_url: resolvedFoto,
       email: `${cleanGuruName.replace(/[^a-z0-9]/g, '')}@almaliki.ac.id`,
       tugasUtama: `Pengajar Fan ${guru.mapel || 'Kitab'} & Pembina Santri`
     };
@@ -253,6 +267,9 @@ export default function App() {
   const [rekapGuruHistoryList, setRekapGuruHistoryList] = useState<AbsensiGuruRecord[]>(() => {
     return safeReadArray<AbsensiGuruRecord>('sim_rekap_guru_harian_history', []);
   });
+  const [rekapGuruResetKeys, setRekapGuruResetKeys] = useState<string[]>(() => {
+    return safeReadArray<string>('sim_rekap_guru_reset_keys', []);
+  });
 
 
   // New features data states (Syahriyah, Uang Saku, Kurikulum)
@@ -294,18 +311,54 @@ export default function App() {
     return syncPengurusWithGuru(raw, initialGurus);
   });
 
-  // Menjaga jumlah login pengurus sama dengan data guru pengajar secara real-time
+  const pengurusHydratedRef = React.useRef<boolean>(false);
+
+  // Menjaga jumlah login pengurus sama dengan data guru pengajar secara real-time (tanpa menimpa Supabase saat hidrasi awal)
   useEffect(() => {
     setPengurusList(prev => {
       const synced = syncPengurusWithGuru(prev, guruList);
       if (synced.length !== prev.length || JSON.stringify(synced) !== JSON.stringify(prev)) {
         localStorage.setItem('sim_pengurus', JSON.stringify(synced));
-        saveMasterDataToSupabase('pengurus', synced);
+        if (pengurusHydratedRef.current) {
+          saveMasterDataToSupabase('pengurus', synced);
+        }
         return synced;
       }
       return prev;
     });
   }, [guruList]);
+
+  // Sinkronkan otomatis data session Pengurus (termasuk foto_url/avatar_url) di localStorage setiap kali pengurusList diperbarui
+  useEffect(() => {
+    if (session?.role !== 'pengurus' || !pengurusList.length) return;
+    const matched =
+      pengurusList.find(p => p.id === (session.pengurusData?.id || session.identifier)) ||
+      pengurusList.find(p => session.pengurusData?.nama && isTeacherNameMatch(p.nama, session.pengurusData.nama));
+    if (!matched) return;
+
+    const currentFoto = resolveProfileFotoUrl(session.pengurusData);
+    const nextFoto = resolveProfileFotoUrl(matched);
+    if (
+      currentFoto !== nextFoto ||
+      session.pengurusData?.nama !== matched.nama ||
+      session.pengurusData?.jabatan !== matched.jabatan ||
+      session.pengurusData?.kelasBimbingan !== matched.kelasBimbingan ||
+      session.pengurusData?.noWa !== matched.noWa
+    ) {
+      const nextSession: AuthSession = {
+        ...session,
+        identifier: matched.id,
+        pengurusData: {
+          ...matched,
+          foto: nextFoto,
+          foto_url: nextFoto,
+          avatar_url: nextFoto
+        }
+      };
+      localStorage.setItem('sim_auth_session', JSON.stringify(nextSession));
+      setSession(nextSession);
+    }
+  }, [pengurusList, session]);
   const [kalenderList, setKalenderList] = useState<KalenderAkademikEvent[]>(() => {
     const saved = localStorage.getItem('sim_kalender');
     if (saved) {
@@ -494,9 +547,19 @@ export default function App() {
         }
       }),
       loadMasterDataFromSupabase<Pengurus[]>('pengurus').then((data) => {
+        pengurusHydratedRef.current = true;
         if (data && Array.isArray(data) && data.length > 0) {
-          setPengurusList(data);
-          localStorage.setItem('sim_pengurus', JSON.stringify(data));
+          const normalized = data.map(p => {
+            const resolvedFoto = resolveProfileFotoUrl(p);
+            return {
+              ...p,
+              foto: resolvedFoto,
+              foto_url: resolvedFoto,
+              avatar_url: resolvedFoto
+            };
+          });
+          setPengurusList(normalized);
+          localStorage.setItem('sim_pengurus', JSON.stringify(normalized));
         }
       }),
       loadMasterDataFromSupabase<KalenderAkademikEvent[]>('kalender').then((data) => {
@@ -527,6 +590,12 @@ export default function App() {
         if (data && Array.isArray(data)) {
           setRekapGuruHistoryList(data);
           localStorage.setItem('sim_rekap_guru_harian_history', JSON.stringify(data));
+        }
+      }),
+      loadMasterDataFromSupabase<string[]>('rekap_guru_reset_keys').then((data) => {
+        if (data && Array.isArray(data)) {
+          setRekapGuruResetKeys(data);
+          localStorage.setItem('sim_rekap_guru_reset_keys', JSON.stringify(data));
         }
       }),
     ]);
@@ -586,10 +655,25 @@ export default function App() {
         localStorage.setItem('sim_rekap_guru_harian_history', JSON.stringify(data));
       }
     });
+    const unsubRekapGuruResetKeys = subscribeMasterDataFromSupabase<string[]>('rekap_guru_reset_keys', (data) => {
+      if (data && Array.isArray(data)) {
+        setRekapGuruResetKeys(data);
+        localStorage.setItem('sim_rekap_guru_reset_keys', JSON.stringify(data));
+      }
+    });
     const unsubPengurus = subscribeMasterDataFromSupabase<Pengurus[]>('pengurus', (data) => {
       if (data && Array.isArray(data)) {
-        setPengurusList(data);
-        localStorage.setItem('sim_pengurus', JSON.stringify(data));
+        const normalized = data.map(p => {
+          const resolvedFoto = resolveProfileFotoUrl(p);
+          return {
+            ...p,
+            foto: resolvedFoto,
+            foto_url: resolvedFoto,
+            avatar_url: resolvedFoto
+          };
+        });
+        setPengurusList(normalized);
+        localStorage.setItem('sim_pengurus', JSON.stringify(normalized));
       }
     });
     const unsubJadwal = subscribeMasterDataFromSupabase<JadwalPelajaran[]>('jadwal', (data) => {
@@ -662,6 +746,7 @@ export default function App() {
       unsubAbsGuru();
       unsubRekapSantri();
       unsubRekapGuru();
+      unsubRekapGuruResetKeys();
       unsubPengurus();
       unsubJadwal();
       unsubIzinMengajar();
@@ -1076,6 +1161,106 @@ export default function App() {
     });
   };
 
+  // Pembersihan otomatis log & rekapan absensi yang baru diekspor ke Word (.doc)
+  // HANYA menyentuh log/rekapan absensi, TIDAK menyentuh master Santri, Ustadz, atau Jadwal.
+  const handleBatchDeleteExportedAbsensiSantri = async (exportedRecords: AbsensiSantriRecord[]) => {
+    const result = await deleteExportedAttendanceFromSupabase({
+      targetType: 'santri',
+      exportedRecords,
+      fallbackActiveList: absensiSantriList,
+      fallbackHistoryList: rekapSantriHistoryList,
+    });
+
+    setAbsensiSantriList(result.remainingActive as AbsensiSantriRecord[]);
+    setRekapSantriHistoryList(result.remainingHistory as AbsensiSantriRecord[]);
+    try {
+      localStorage.setItem('sim_absensi_santri', JSON.stringify(result.remainingActive));
+      localStorage.setItem('sim_rekap_santri_harian_history', JSON.stringify(result.remainingHistory));
+    } catch {}
+    broadcastAttendanceUpdate('santri', result.remainingActive, 'Admin');
+    window.dispatchEvent(new Event('storage'));
+
+    return {
+      deletedCount: result.deletedCount,
+      supabaseSuccess: result.supabaseSuccess,
+    };
+  };
+
+  const handleBatchDeleteExportedAbsensiGuru = async (exportedRecords: AbsensiGuruRecord[]) => {
+    const result = await deleteExportedAttendanceFromSupabase({
+      targetType: 'guru',
+      exportedRecords,
+      fallbackActiveList: absensiGuruList,
+      fallbackHistoryList: rekapGuruHistoryList,
+    });
+
+    setAbsensiGuruList(result.remainingActive as AbsensiGuruRecord[]);
+    setRekapGuruHistoryList(result.remainingHistory as AbsensiGuruRecord[]);
+    try {
+      localStorage.setItem('sim_absensi_guru', JSON.stringify(result.remainingActive));
+      localStorage.setItem('sim_rekap_guru_harian_history', JSON.stringify(result.remainingHistory));
+    } catch {}
+    broadcastAttendanceUpdate('guru', result.remainingActive, 'Admin');
+    window.dispatchEvent(new Event('storage'));
+
+    return {
+      deletedCount: result.deletedCount,
+      supabaseSuccess: result.supabaseSuccess,
+    };
+  };
+
+  // ISOLASI 1: HANYA me-reset Rekapan Kehadiran 30 Hari Ustadz/Ustadzah di Supabase.
+  // DILARANG KERAS menghapus atau mengosongkan absensi_guru (Log Aktivitas Absensi Terkini).
+  const handleResetGuruRekap30HariOnly = async (
+    targetRecordsToReset: AbsensiGuruRecord[],
+    liveLogsToExcludeFrom30Day: AbsensiGuruRecord[]
+  ) => {
+    const result = await resetGuruRekap30HariOnlyInSupabase({
+      targetRecordsToReset,
+      liveLogsToExcludeFrom30Day,
+      existingResetKeys: rekapGuruResetKeys,
+      fallbackHistoryList: rekapGuruHistoryList,
+    });
+
+    setRekapGuruHistoryList(result.remainingHistory as AbsensiGuruRecord[]);
+    setRekapGuruResetKeys(result.updatedResetKeys);
+    try {
+      localStorage.setItem('sim_rekap_guru_harian_history', JSON.stringify(result.remainingHistory));
+      localStorage.setItem('sim_rekap_guru_reset_keys', JSON.stringify(result.updatedResetKeys));
+    } catch {}
+    window.dispatchEvent(new Event('storage'));
+
+    return {
+      resetCount: result.resetCount,
+      supabaseSuccess: result.supabaseSuccess,
+    };
+  };
+
+  // ISOLASI 2: HANYA menghapus baris data pada tabel Log Aktivitas Absensi Terkini Ustadz/Ustadzah
+  // di Supabase tanpa menghapus/me-reset Rekapan Kehadiran 30 Hari.
+  const handleClearGuruLogAktivitasOnly = async (exportedLogs: AbsensiGuruRecord[]) => {
+    const result = await clearGuruLogAktivitasOnlyInSupabase({
+      exportedLogs,
+      existingResetKeys: rekapGuruResetKeys,
+      fallbackActiveList: absensiGuruList,
+      fallbackHistoryList: rekapGuruHistoryList,
+    });
+
+    setAbsensiGuruList(result.remainingActive as AbsensiGuruRecord[]);
+    setRekapGuruHistoryList(result.preservedHistory as AbsensiGuruRecord[]);
+    try {
+      localStorage.setItem('sim_absensi_guru', JSON.stringify(result.remainingActive));
+      localStorage.setItem('sim_rekap_guru_harian_history', JSON.stringify(result.preservedHistory));
+    } catch {}
+    broadcastAttendanceUpdate('guru', result.remainingActive, 'Admin');
+    window.dispatchEvent(new Event('storage'));
+
+    return {
+      deletedCount: result.deletedCount,
+      supabaseSuccess: result.supabaseSuccess,
+    };
+  };
+
   // Sinkronisasi data presensi, izin mengajar, dan nadzhom real-time lintas tab & komponen
   useEffect(() => {
     const unsubAtt = subscribeAttendanceUpdates((payload) => {
@@ -1457,38 +1642,85 @@ export default function App() {
     saveMasterDataToSupabase('pengurus', updated);
   };
 
-  const handleUpdatePengurus = (upP: Pengurus) => {
-    const updated = pengurusList.map(p => p.id === upP.id ? upP : p);
-    setPengurusList(updated);
-    localStorage.setItem('sim_pengurus', JSON.stringify(updated));
-    saveMasterDataToSupabase('pengurus', updated);
+  const handleUpdatePengurus = async (upP: Pengurus): Promise<boolean> => {
+    const cleanFoto = resolveProfileFotoUrl(upP);
+    const previousPengurus = pengurusList.find(
+      p => p.id === upP.id || isTeacherNameMatch(p.nama, upP.nama)
+    );
+    const normalizedUpP: Pengurus = {
+      ...upP,
+      foto: cleanFoto,
+      foto_url: cleanFoto,
+      avatar_url: cleanFoto
+    };
 
-    // Sinkronisasi real-time ke data guru pengajar
-    setGuruList(prev => {
-      const upGuru = prev.map(g => {
-        if ((g.id && g.id === upP.id) || g.nama.toLowerCase().trim() === upP.nama.toLowerCase().trim()) {
-          return {
-            ...g,
-            nama: upP.nama,
-            kelas: upP.kelasBimbingan || g.kelas,
-            mapel: upP.mapel || g.mapel,
-            noWa: upP.noWa || g.noWa,
-            jabatan: upP.jabatan || g.jabatan
-          };
-        }
-        return g;
-      });
-      localStorage.setItem('sim_guru', JSON.stringify(upGuru));
-      saveMasterDataToSupabase('guru', upGuru);
-      return upGuru;
+    const nextPengurusList = pengurusList.some(p => p.id === normalizedUpP.id)
+      ? pengurusList.map(p => (p.id === normalizedUpP.id ? normalizedUpP : p))
+      : pengurusList.map(p => (isTeacherNameMatch(p.nama, previousPengurus?.nama || normalizedUpP.nama) ? normalizedUpP : p));
+
+    setPengurusList(nextPengurusList);
+    localStorage.setItem('sim_pengurus', JSON.stringify(nextPengurusList));
+
+    // Sinkronisasi real-time ke data guru pengajar (termasuk foto, foto_url, avatar_url)
+    const nextGuruList = guruList.map(g => {
+      const matchById = g.id && g.id === normalizedUpP.id;
+      const matchByPrevName = previousPengurus?.nama && isTeacherNameMatch(g.nama, previousPengurus.nama);
+      const matchByCurrName = isTeacherNameMatch(g.nama, normalizedUpP.nama);
+      if (matchById || matchByPrevName || matchByCurrName) {
+        return {
+          ...g,
+          nama: normalizedUpP.nama,
+          kelas: normalizedUpP.kelasBimbingan || g.kelas,
+          mapel: normalizedUpP.mapel || g.mapel,
+          noWa: normalizedUpP.noWa || g.noWa,
+          jabatan: normalizedUpP.jabatan || g.jabatan,
+          foto: cleanFoto,
+          foto_url: cleanFoto,
+          avatar_url: cleanFoto
+        };
+      }
+      return g;
     });
+    setGuruList(nextGuruList);
+    localStorage.setItem('sim_guru', JSON.stringify(nextGuruList));
 
-    if (session?.role === 'pengurus' && (session.identifier === upP.id || session.identifier === upP.nama)) {
-      setSession({
+    // Perbarui session login aktif & localStorage secara sinkron agar anti-reset saat reload/logout/login ulang
+    if (
+      session?.role === 'pengurus' &&
+      (session.identifier === normalizedUpP.id ||
+        session.pengurusData?.id === normalizedUpP.id ||
+        isTeacherNameMatch(session.pengurusData?.nama, previousPengurus?.nama || normalizedUpP.nama) ||
+        isTeacherNameMatch(session.identifier, previousPengurus?.nama || normalizedUpP.nama))
+    ) {
+      const updatedSession: AuthSession = {
         ...session,
-        pengurusData: upP
-      });
+        identifier: normalizedUpP.id,
+        pengurusData: normalizedUpP
+      };
+      localStorage.setItem('sim_auth_session', JSON.stringify(updatedSession));
+      setSession(updatedSession);
     }
+
+    const result = await updatePengurusProfileInSupabase(
+      normalizedUpP,
+      nextPengurusList,
+      nextGuruList,
+      previousPengurus?.nama
+    );
+
+    if (result.updatedPengurusList.length > 0) {
+      setPengurusList(result.updatedPengurusList);
+      localStorage.setItem('sim_pengurus', JSON.stringify(result.updatedPengurusList));
+    }
+    if (result.updatedGuruList.length > 0) {
+      setGuruList(result.updatedGuruList);
+      localStorage.setItem('sim_guru', JSON.stringify(result.updatedGuruList));
+    }
+
+    if (isSupabaseConfigured()) {
+      return result.success;
+    }
+    return true;
   };
 
   const handleBatchUpdatePengurus = (updatedList: Pengurus[]) => {
@@ -1902,6 +2134,7 @@ export default function App() {
         absensiGuruList={absensiGuruList}
         rekapSantriHistoryList={rekapSantriHistoryList}
         rekapGuruHistoryList={rekapGuruHistoryList}
+        rekapGuruResetKeys={rekapGuruResetKeys}
         onSaveRekapSantriHistory={handleSaveRekapSantriHistory}
         onSaveRekapGuruHistory={handleSaveRekapGuruHistory}
         syahriyahList={syahriyahList}
@@ -1920,6 +2153,10 @@ export default function App() {
         onSaveAbsensiGuru={handleSaveAbsensiGuru}
         onDeleteAbsensiSantri={handleDeleteAbsensiSantri}
         onDeleteAbsensiGuru={handleDeleteAbsensiGuru}
+        onBatchDeleteExportedAbsensiSantri={handleBatchDeleteExportedAbsensiSantri}
+        onBatchDeleteExportedAbsensiGuru={handleBatchDeleteExportedAbsensiGuru}
+        onResetGuruRekap30HariOnly={handleResetGuruRekap30HariOnly}
+        onClearGuruLogAktivitasOnly={handleClearGuruLogAktivitasOnly}
         onSaveNewSantri={handleSaveNewSantri}
         onSaveNewGuru={handleSaveNewGuru}
         onDeleteGuru={handleDeleteGuru}
