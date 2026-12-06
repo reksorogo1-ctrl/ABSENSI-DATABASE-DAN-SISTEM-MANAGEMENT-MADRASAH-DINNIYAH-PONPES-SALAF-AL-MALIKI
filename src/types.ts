@@ -446,6 +446,12 @@ export interface AppSettings {
   jam_aliyah_2_selesai?: string; // Default: '22:30' (setelah ini tombol/barcode non-aktif)
   bypass_jam_presensi_testing?: boolean; // Mode pengujian jam presensi bebas
 
+  // Pengaturan Rentang Jam Pelajaran 1 & 2 Terpadu untuk Scan QR Kelas
+  qr_jam_1_mulai?: string; // Default: '15:30'
+  qr_jam_1_selesai?: string; // Default: '16:30'
+  qr_jam_2_mulai?: string; // Default: '16:30'
+  qr_jam_2_selesai?: string; // Default: '17:30'
+
   // Pengaturan Media Sosial & Kontak Pesantren (Dapat diinput manual di Option Panel)
   link_instagram?: string; // Link URL Instagram resmi (misal: https://instagram.com/pesantrensalafalmaliki)
   link_tiktok?: string; // Link URL TikTok resmi (misal: https://tiktok.com/@pesantrensalafalmaliki)

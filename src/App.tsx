@@ -49,6 +49,7 @@ import { WaliSantriPortal } from './components/WaliSantriPortal';
 import { PengurusDashboard } from './components/PengurusDashboard';
 import { DoorTransition } from './components/DoorTransition';
 import { LoginScreen } from './components/LoginScreen';
+import { PublicQrAttendanceFlow } from './components/PublicQrAttendanceFlow';
 import { motion, AnimatePresence } from 'motion/react';
 
 function deduplicateSantriList(list: Santri[]): Santri[] {
@@ -169,6 +170,7 @@ export function isAuthorizedAdminEmail(candidateEmail: string | undefined | null
 export default function App() {
   // Cinematic sliding-door transition played right after a successful login
   const [showDoors, setShowDoors] = useState<boolean>(false);
+  const [showPublicQrScanner, setShowPublicQrScanner] = useState<boolean>(false);
 
   // Session State - dipersistensikan di localStorage agar sesi tidak restart / logout di HP
   const [session, setSession] = useState<AuthSession | null>(() => {
@@ -2191,6 +2193,22 @@ export default function App() {
     );
   }
 
+  // 3B. Public QR Attendance Scanner Flow (Tanpa Login untuk Pengajar)
+  if (!viewContent && showPublicQrScanner) {
+    viewKey = 'public-qr-scanner';
+    viewContent = (
+      <PublicQrAttendanceFlow
+        settings={settings}
+        santriList={santriList}
+        jadwalList={jadwalList}
+        guruList={guruList}
+        onSaveAbsensiGuru={handleSaveAbsensiGuru}
+        onSaveAbsensiSantri={handleSaveAbsensiSantri}
+        onClose={() => setShowPublicQrScanner(false)}
+      />
+    );
+  }
+
   // 4. Default -> Login Landing View
   if (!viewContent) {
     viewKey = 'login';
@@ -2212,6 +2230,7 @@ export default function App() {
         showForgotPasswordModal={showForgotPasswordModal} setShowForgotPasswordModal={setShowForgotPasswordModal}
         onSubmit={handleLoginSubmit}
         onPinLogin={handlePinLogin}
+        onOpenQrScanner={() => setShowPublicQrScanner(true)}
       />
     );
   }

@@ -19,6 +19,7 @@ import {
   RotateCcw,
   AlertCircle,
   ShieldCheck,
+  QrCode,
 } from 'lucide-react';
 import { AppSettings } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -52,6 +53,7 @@ interface LoginScreenProps {
   setShowForgotPasswordModal: (b: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
   onPinLogin: (pin: string, mode: LoginMode) => { ok: boolean; error?: string };
+  onOpenQrScanner?: () => void;
 }
 
 const LOGIN_SQUARE_LOGO =
@@ -96,6 +98,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
     setShowForgotPasswordModal,
     onSubmit,
     onPinLogin,
+    onOpenQrScanner,
   } = p;
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>('password');
@@ -343,6 +346,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                 </div>
               </div>
             </div>
+
+            {onOpenQrScanner && (
+              <div className="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  data-testid="btn-open-public-qr-scanner"
+                  onClick={onOpenQrScanner}
+                  style={{ touchAction: 'manipulation' }}
+                  className={`w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2.5 whitespace-nowrap ${matte3DBtnCls}`}
+                >
+                  <QrCode className="w-4 h-4 text-emerald-200 shrink-0" />
+                  <span>Scan QR Kelas (Absen Pengajar &amp; Santri)</span>
+                </button>
+              </div>
+            )}
 
             {/* Mobile-only Concave Switcher (Username & Sandi <-> PIN 6 Digit) */}
             <div

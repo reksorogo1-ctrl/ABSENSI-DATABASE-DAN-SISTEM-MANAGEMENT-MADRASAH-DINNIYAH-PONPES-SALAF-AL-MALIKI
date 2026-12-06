@@ -10,7 +10,7 @@ import {
   ExternalLink, Plus, FolderOpen, ArrowDownToLine, ArrowUpFromLine, MapPin, Compass, Crosshair, Shield, Navigation,
   Instagram, Youtube, Music2, Globe, Unlock, Menu, Mail,
   Folder, FolderPlus, FolderCheck, CheckSquare, Square, Layers, FileUp, Camera,
-  HardDrive, Search, ChevronLeft, History, Cloud, CloudOff, Home
+  HardDrive, Search, ChevronLeft, History, Cloud, CloudOff, Home, QrCode
 } from 'lucide-react';
 import { compressImageFile, parseFileNameForSantri } from '../lib/imageCompression';
 import { Storage5TBManager } from './Storage5TBManager';
@@ -23,6 +23,8 @@ import { OptionPanelUjianKitab } from './OptionPanelUjianKitab';
 import { ModalInputNilaiUjian } from './ModalInputNilaiUjian';
 import { TabPelanggaranSantri, OptionPanelPelanggaranTakziran } from './TabPelanggaranSantri';
 import { OptionPanelPinManager } from './OptionPanelPinManager';
+import { OptionPanelQrGeofencingCard } from './OptionPanelQrGeofencingCard';
+import { TabQrKelasAdmin } from './TabQrKelasAdmin';
 import { getOrCreateSantriHistory } from '../lib/kenaikanKelasService';
 import { queryPaginatedData } from '../lib/scalableDatabase';
 import { formatBytes, TOTAL_CAPACITY_5TB } from '../lib/scalableStorage';
@@ -2937,7 +2939,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     link_youtube: settings.link_youtube || 'https://youtube.com/@salafalmaliki',
     link_wa: settings.link_wa || 'https://wa.me/6281234567890',
     email_pesantren: settings.email_pesantren || 'reksorogo1@gmail.com',
-    geofencing_locked: settings.geofencing_locked !== false
+    geofencing_locked: settings.geofencing_locked !== false,
+    qr_jam_1_mulai: settings.qr_jam_1_mulai || '15:30',
+    qr_jam_1_selesai: settings.qr_jam_1_selesai || '16:30',
+    qr_jam_2_mulai: settings.qr_jam_2_mulai || '16:30',
+    qr_jam_2_selesai: settings.qr_jam_2_selesai || '17:30'
   });
 
   // Sinkronkan visualForm ketika props settings diperbarui dari Google Sheets / localStorage
@@ -2986,7 +2992,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       link_youtube: settings.link_youtube || 'https://youtube.com/@salafalmaliki',
       link_wa: settings.link_wa || 'https://wa.me/6281234567890',
       email_pesantren: settings.email_pesantren || 'reksorogo1@gmail.com',
-      geofencing_locked: settings.geofencing_locked !== false
+      geofencing_locked: settings.geofencing_locked !== false,
+      qr_jam_1_mulai: settings.qr_jam_1_mulai || '15:30',
+      qr_jam_1_selesai: settings.qr_jam_1_selesai || '16:30',
+      qr_jam_2_mulai: settings.qr_jam_2_mulai || '16:30',
+      qr_jam_2_selesai: settings.qr_jam_2_selesai || '17:30'
     });
   }, [settings]);
 
@@ -3451,6 +3461,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'absensi-santri', label: settings.text_absensi_santri_title || 'Absensi Santri', shortLabel: 'Abs. Santri', icon: UserCheck },
     { id: 'pelanggaran-santri', label: 'Indikator Kehadiran', shortLabel: 'Takziran', icon: ShieldAlert, badge: 'Takziran & SP' },
     { id: 'absensi-guru', label: settings.text_absensi_guru_title || 'Absensi Ustadz / Guru', shortLabel: 'Absensi Guru', icon: Clock },
+    { id: 'qr-kelas', label: 'QR Code 6 Kelas', shortLabel: 'QR Kelas', icon: QrCode, badge: '6 Kelas' },
     { id: 'jadwal', label: settings.text_jadwal_title || 'Jadwal Pelajaran', shortLabel: 'Jadwal', icon: Calendar },
     { id: 'guru', label: settings.text_guru_title || 'Data Guru Pengajar', shortLabel: 'Ustadz', icon: Award },
     { id: 'santri', label: settings.text_santri_title || 'Data Santri & Foto', shortLabel: 'Santri', icon: Users },
@@ -10505,6 +10516,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
+        {/* TAB QR CODE 6 KELAS SIAP CETAK */}
+        {activeTab === 'qr-kelas' && (
+          <TabQrKelasAdmin
+            settings={settings}
+            santriList={santriList}
+            jadwalList={jadwalList}
+            onOpenQrConfig={() => {
+              setActiveTab('pengaturan');
+              setActiveControlSection('geofencing_absensi' as any);
+            }}
+          />
+        )}
+
         {/* TAB 9: OPTION PANEL (PUSAT KONTROL SELURUH FITUR & VISUAL APLIKASI DENGAN PASSWORD KHUSUS) */}
         {activeTab === 'pengaturan' && (
           <div className="card-3d rounded-3xl p-5 sm:p-7 space-y-6">
@@ -10595,7 +10619,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {[
                     { id: 'kenaikan_kelas', label: 'Kenaikan Kelas', icon: GraduationCap },
                     { id: 'kelola_storage_5tb', label: 'Storage 5 TB & Cloud', icon: HardDrive },
-                    { id: 'geofencing_absensi', label: 'Geofencing & Pengganti', icon: MapPin },
+                    { id: 'geofencing_absensi', label: 'Jam QR & Geofencing', icon: MapPin },
                     { id: 'simpan_absensi', label: 'Absensi Ustadz', icon: Save },
                     { id: 'kelola_berita', label: 'Berita & Caption', icon: Newspaper },
                     { id: 'kelola_pengurus', label: 'Login Pengurus', icon: ShieldAlert },
@@ -10801,6 +10825,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span>Simpan Pengaturan Geofencing</span>
                       </button>
                     </div>
+
+                    {/* KARTU KHUSUS: KONFIGURASI JAM MENGAJAR & GEOFENCING QR */}
+                    <OptionPanelQrGeofencingCard
+                      visualForm={visualForm}
+                      setVisualForm={setVisualForm}
+                      onSaveSettings={onSaveSettings}
+                      onOpenQrTab={() => setActiveTab('qr-kelas')}
+                    />
 
                     {/* KARTU KONTROL KUNCI LOKASI OTOMATIS */}
                     <div className="bg-[#02110C] border border-emerald-400/25 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">

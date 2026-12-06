@@ -91,7 +91,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   geofencing_radius_meters: 100,
   geofencing_max_gps_accuracy: 50,
   toleransi_keterlambatan_menit: 15,
-  pengganti_enabled: true
+  pengganti_enabled: true,
+  qr_jam_1_mulai: '15:30',
+  qr_jam_1_selesai: '16:30',
+  qr_jam_2_mulai: '16:30',
+  qr_jam_2_selesai: '17:30'
 };
 
 export const INITIAL_SANTRI_LIST: Santri[] = [

@@ -1718,5 +1718,53 @@ button.mobile-radial-item {
   }
 }
 
+/* ==========================================================
+   CETAK KARTU QR CODE 6 KELAS (A4 PRINT LAYOUT BERSIH)
+   ========================================================== */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.qr-printing-mode * {
+    visibility: hidden !important;
+  }
+
+  body.qr-printing-mode #qr-print-sheet,
+  body.qr-printing-mode #qr-print-sheet * {
+    visibility: visible !important;
+  }
+
+  body.qr-printing-mode #qr-print-sheet {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 10mm !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8mm !important;
+  }
+
+  body.qr-printing-mode .qr-print-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border: 2px solid #064e3b !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  body.qr-printing-mode .no-print {
+    display: none !important;
+  }
+}
+
+
 
 
