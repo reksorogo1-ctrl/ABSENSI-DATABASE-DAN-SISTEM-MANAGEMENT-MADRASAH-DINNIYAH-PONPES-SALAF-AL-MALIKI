@@ -910,6 +910,7 @@ export interface UjianTakziranSettings {
   namaMadrasah: string;
   subKopSurat: string;
   alamatLembaga: string;
+  logoUrl?: string;
   formatNomorSurat: string;
   judulSurat: string;
   ketentuanTakziranMuhafadzoh: string;

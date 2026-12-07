@@ -60,6 +60,42 @@ const FILE_SCAN_ID = 'exam-qr-file-reader-hidden';
 
 type ScannerView = 'scan' | 'locked' | 'invalid' | 'envelope_grading' | 'santri_card_grading';
 
+const SantriAvatarBadge: React.FC<{ santri: Santri }> = ({ santri }) => {
+  const [imgError, setImgError] = useState(false);
+  const rawFoto = (
+    santri.foto ||
+    (santri as unknown as { foto_url?: string }).foto_url ||
+    santri.fotoThumbnail ||
+    ''
+  ).trim();
+  const initials = (santri.nama || 'S')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'S';
+
+  if (!rawFoto || imgError) {
+    return (
+      <div
+        aria-hidden="true"
+        className="w-10 h-10 rounded-xl border border-emerald-400/40 bg-emerald-950/90 flex items-center justify-center text-xs font-black text-emerald-200 shrink-0 select-none"
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={rawFoto}
+      alt={santri.nama}
+      onError={() => setImgError(true)}
+      className="w-10 h-10 rounded-xl object-cover border border-emerald-400/40 shrink-0 bg-[#041D15]"
+    />
+  );
+};
+
 export const ExamQrScannerModal: React.FC<ExamQrScannerModalProps> = ({
   isOpen,
   onClose,
@@ -740,8 +776,13 @@ export const ExamQrScannerModal: React.FC<ExamQrScannerModalProps> = ({
                               {idx + 1}
                             </td>
                             <td className="p-3">
-                              <div className="font-bold text-white">{s.nama}</div>
-                              <div className="text-[10px] font-mono text-zinc-400">{s.id}</div>
+                              <div className="flex items-center gap-3 min-w-0">
+                                <SantriAvatarBadge santri={s} />
+                                <div className="min-w-0">
+                                  <div className="font-bold text-white truncate">{s.nama}</div>
+                                  <div className="text-[10px] font-mono text-zinc-400">{s.id}</div>
+                                </div>
+                              </div>
                             </td>
                             <td className="p-2.5 text-center bg-emerald-950/20">
                               <input
@@ -784,14 +825,17 @@ export const ExamQrScannerModal: React.FC<ExamQrScannerModalProps> = ({
           {view === 'santri_card_grading' && scannedSantri && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/30 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
-                    Kartu Peserta Ujian Terdeteksi
-                  </span>
-                  <h4 className="text-lg font-black text-white">{scannedSantri.nama}</h4>
-                  <p className="text-xs font-mono text-emerald-200">
-                    NIS / No. Peserta: {scannedSantri.id} · Kelas {scannedSantri.kelas}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <SantriAvatarBadge santri={scannedSantri} />
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
+                      Kartu Peserta Ujian Terdeteksi
+                    </span>
+                    <h4 className="text-lg font-black text-white truncate">{scannedSantri.nama}</h4>
+                    <p className="text-xs font-mono text-emerald-200">
+                      NIS / No. Peserta: {scannedSantri.id} · Kelas {scannedSantri.kelas}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"

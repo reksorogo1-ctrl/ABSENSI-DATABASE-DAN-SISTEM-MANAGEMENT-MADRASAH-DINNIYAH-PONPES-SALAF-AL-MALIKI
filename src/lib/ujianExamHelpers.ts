@@ -92,6 +92,7 @@ export const DEFAULT_UJIAN_TAKZIRAN_SETTINGS: UjianTakziranSettings = {
   namaMadrasah: 'MADRASAH DINIYAH SALAFIYAH AL-MALIKI',
   subKopSurat: 'PANITIA EVALUASI UJIAN & DISIPLIN AKADEMIK SANTRI',
   alamatLembaga: 'Kompleks Pondok Pesantren Salaf Al-Maliki • Pusat Administrasi Madrasah Diniyah',
+  logoUrl: 'https://cdn.phototourl.com/anon/2026-12-07-8f80b749-2bbe-4f62-898c-122465887f1a.jpg',
   formatNomorSurat: '{NO}/TKZ-UJIAN/MD-ALMALIKI/{ROMAWI}/{TAHUN}',
   judulSurat: 'SURAT KARTU TAKZIRAN & HER UJIAN MADRASAH DINIYAH',
   ketentuanTakziranMuhafadzoh:
@@ -327,6 +328,7 @@ export function getJadwalUjianForKelas(
 
 export const OFFICIAL_LOGO_KARTU_UJIAN =
   'https://cdn.phototourl.com/anon/2026-12-07-8f80b749-2bbe-4f62-898c-122465887f1a.jpg';
+export const OFFICIAL_LOGO_TAKZIRAN = OFFICIAL_LOGO_KARTU_UJIAN;
 export const OFFICIAL_TTD_PENGASUH =
   'https://cdn.phototourl.com/anon/2026-12-07-749e56f3-cb05-4ad6-b0a6-81a9eb0ce09d.jpg';
 
@@ -498,7 +500,11 @@ export function mergeUjianConfigWithDefaults(
     koreksianBatasMateri: mergedMateri,
     takziranSettings: {
       ...def.takziranSettings,
-      ...(loaded.takziranSettings || {})
+      ...(loaded.takziranSettings || {}),
+      logoUrl:
+        (loaded.takziranSettings?.logoUrl || '').trim() ||
+        def.takziranSettings.logoUrl ||
+        OFFICIAL_LOGO_TAKZIRAN
     },
     updatedAt: loaded.updatedAt || def.updatedAt,
     updatedBy: loaded.updatedBy

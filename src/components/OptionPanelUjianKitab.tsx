@@ -30,6 +30,7 @@ import {
 import { saveMasterDataToFirestore } from '../firebase';
 import {
   KELAS_MADRASAH_LIST,
+  OFFICIAL_LOGO_TAKZIRAN,
   buildDefaultKoreksianBatasMateriFromKurikulum,
   createDefaultUjianConfig
 } from '../lib/ujianExamHelpers';
@@ -1222,6 +1223,46 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
                 <option value="Sedang">Sedang</option>
                 <option value="Berat">Berat</option>
               </select>
+            </div>
+          </div>
+
+          {/* Logo Kop Surat Takziran (Default Permanen Resmi) */}
+          <div className="p-3.5 rounded-xl bg-[#052216] border border-emerald-400/25 flex flex-col sm:flex-row sm:items-center gap-3">
+            <img
+              src={(draft.takziranSettings.logoUrl || '').trim() || OFFICIAL_LOGO_TAKZIRAN}
+              alt="Logo Kop Surat Takziran"
+              className="w-16 h-16 rounded-xl object-contain bg-white p-1 border border-emerald-400/40 shrink-0"
+            />
+            <div className="flex-1 space-y-1.5 min-w-0">
+              <label className="block text-[11px] text-emerald-200 font-bold">
+                URL Logo Kop Surat Takziran Ujian (Default Resmi Permanen):
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={draft.takziranSettings.logoUrl ?? OFFICIAL_LOGO_TAKZIRAN}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      takziranSettings: { ...draft.takziranSettings, logoUrl: e.target.value }
+                    })
+                  }
+                  placeholder={OFFICIAL_LOGO_TAKZIRAN}
+                  className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-[#03140c] border border-white/20 text-white text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      takziranSettings: { ...draft.takziranSettings, logoUrl: OFFICIAL_LOGO_TAKZIRAN }
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-[#0b3824] hover:bg-[#104d32] border border-emerald-400/40 text-emerald-200 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                >
+                  Logo Resmi Default
+                </button>
+              </div>
             </div>
           </div>
 

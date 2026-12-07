@@ -17,6 +17,7 @@ import {
 } from '../firebase';
 import { resolveLogos } from '../brand';
 import { compressImageFile } from '../lib/imageCompression';
+import { OFFICIAL_LOGO_TAKZIRAN } from '../lib/ujianExamHelpers';
 import { TabPeringatanGuruSection, OptionPanelPeringatanGuruSection } from './PeringatanGuruPanel';
 
 export const DEFAULT_TEMPLATE_SURAT_TAKZIRAN: TemplateSuratTakziran = {
@@ -43,8 +44,8 @@ export const DEFAULT_TEMPLATE_SURAT_TAKZIRAN: TemplateSuratTakziran = {
   subKopSurat: 'KOMISI DISIPLIN, KEAMANAN & KETERTIBAN SANTRI',
   alamatLembaga:
     'Jl. Raya Pesantren Salaf Al-Maliki, Kompleks Madrasah Diniyah Putra/Putri • Telp/WA Administrasi Pondok',
-  logoUrl: '',
-  gunakanLogoUtama: true,
+  logoUrl: OFFICIAL_LOGO_TAKZIRAN,
+  gunakanLogoUtama: false,
   formatNomorSurat: '{NO}/TAKZIRAN/MD-ALMALIKI/{ROMAWI}/{TAHUN}',
   lampiranSurat: '1 (Satu) Berkas Rekap Kehadiran',
   perihalSurat: 'Pemberitahuan Pelanggaran Kehadiran / Takziran',
@@ -167,9 +168,9 @@ export const SuratTakziranPrintModal: React.FC<{
   };
 
   const brandLogos = resolveLogos(settings);
-  const activeLogo = mergedTemplate.gunakanLogoUtama || !mergedTemplate.logoUrl
+  const activeLogo = mergedTemplate.gunakanLogoUtama
     ? brandLogos.madrasah
-    : mergedTemplate.logoUrl;
+    : (mergedTemplate.logoUrl || '').trim() || OFFICIAL_LOGO_TAKZIRAN;
 
   const waliKelasName =
     mergedTemplate.gunakanWaliKelasOtomatis && record.namaWaliKelas
@@ -552,7 +553,7 @@ export const SuratTakziranPrintModal: React.FC<{
               src={activeLogo}
               alt="Logo Lembaga"
               className="kop-logo"
-              style={{ width: '74px', height: '74px', objectFit: 'contain' }}
+              style={{ width: '74px', height: '74px', objectFit: 'contain', mixBlendMode: 'multiply' }}
             />
             <div className="kop-teks" style={{ flex: 1, textAlign: 'center', padding: '0 12px' }}>
               <div className="kop-lembaga" style={{ fontSize: '14pt', fontWeight: 'bold', textTransform: 'uppercase' }}>
@@ -571,10 +572,10 @@ export const SuratTakziranPrintModal: React.FC<{
               </div>
             </div>
             <img
-              src={brandLogos.pondok || activeLogo}
+              src={activeLogo}
               alt="Logo Pondok"
               className="kop-logo"
-              style={{ width: '74px', height: '74px', objectFit: 'contain' }}
+              style={{ width: '74px', height: '74px', objectFit: 'contain', mixBlendMode: 'multiply' }}
             />
           </div>
 
@@ -841,7 +842,13 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
     let mounted = true;
     loadMasterDataFromFirestore<TemplateSuratTakziran>('pelanggaran_template').then((data) => {
       if (mounted && data && typeof data === 'object') {
-        setTemplateConfig({ ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN, ...data });
+        const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+        setTemplateConfig({
+          ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN,
+          ...data,
+          logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+          gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+        });
       }
     });
     loadMasterDataFromFirestore<PelanggaranSantriRecord[]>('pelanggaran_santri').then((data) => {
@@ -857,7 +864,13 @@ export const TabPelanggaranSantri: React.FC<SharedPelanggaranProps> = ({
 
     const unsubTemplate = subscribeMasterDataFromFirestore<TemplateSuratTakziran>('pelanggaran_template', (data) => {
       if (mounted && data && typeof data === 'object') {
-        setTemplateConfig({ ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN, ...data });
+        const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+        setTemplateConfig({
+          ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN,
+          ...data,
+          logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+          gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+        });
       }
     });
     const unsubRecords = subscribeMasterDataFromFirestore<PelanggaranSantriRecord[]>('pelanggaran_santri', (data) => {
@@ -1956,12 +1969,24 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
     let mounted = true;
     loadMasterDataFromFirestore<TemplateSuratTakziran>('pelanggaran_template').then((data) => {
       if (mounted && data && typeof data === 'object') {
-        setFormConfig({ ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN, ...data });
+        const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+        setFormConfig({
+          ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN,
+          ...data,
+          logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+          gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+        });
       }
     });
     const unsub = subscribeMasterDataFromFirestore<TemplateSuratTakziran>('pelanggaran_template', (data) => {
       if (mounted && data && typeof data === 'object') {
-        setFormConfig({ ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN, ...data });
+        const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+        setFormConfig({
+          ...DEFAULT_TEMPLATE_SURAT_TAKZIRAN,
+          ...data,
+          logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+          gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+        });
       }
     });
     return () => {
@@ -2431,9 +2456,9 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
               <div className="flex items-center gap-3">
                 <img
                   src={
-                    formConfig.gunakanLogoUtama || !formConfig.logoUrl
+                    formConfig.gunakanLogoUtama
                       ? resolveLogos(settings).madrasah
-                      : formConfig.logoUrl
+                      : (formConfig.logoUrl || '').trim() || OFFICIAL_LOGO_TAKZIRAN
                   }
                   alt="Preview Logo Surat"
                   className="w-16 h-16 rounded-xl object-contain bg-white p-1 border border-[#d4af37]"
@@ -2454,6 +2479,19 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
                     <Upload className="w-3.5 h-3.5" />
                     <span>Upload Logo Khusus</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormConfig({
+                        ...formConfig,
+                        logoUrl: OFFICIAL_LOGO_TAKZIRAN,
+                        gunakanLogoUtama: false
+                      })
+                    }
+                    className="w-full px-3 py-1 rounded-xl bg-[#052417] border border-emerald-400/40 text-emerald-200 font-bold text-[10px] cursor-pointer"
+                  >
+                    Pakai Logo Resmi Default
+                  </button>
                   <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-emerald-300">
                     <input
                       type="checkbox"
@@ -2467,19 +2505,19 @@ export const OptionPanelPelanggaranTakziran: React.FC<{
                 </div>
               </div>
               <div>
-                <label className="text-[10px] text-slate-400 block mb-1">Atau URL Logo Gambar:</label>
+                <label className="text-[10px] text-slate-400 block mb-1">URL Logo Kop Surat (Default Resmi):</label>
                 <input
                   type="text"
-                  value={formConfig.logoUrl}
+                  value={formConfig.logoUrl ?? OFFICIAL_LOGO_TAKZIRAN}
                   onChange={(e) =>
                     setFormConfig({
                       ...formConfig,
                       logoUrl: e.target.value,
-                      gunakanLogoUtama: !e.target.value
+                      gunakanLogoUtama: false
                     })
                   }
-                  placeholder="https://..."
-                  className="w-full bg-[#041d12] border border-[#d4af37]/30 rounded-lg px-2.5 py-1.5 text-white text-[11px]"
+                  placeholder={OFFICIAL_LOGO_TAKZIRAN}
+                  className="w-full bg-[#041d12] border border-[#d4af37]/30 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-mono"
                 />
               </div>
             </div>

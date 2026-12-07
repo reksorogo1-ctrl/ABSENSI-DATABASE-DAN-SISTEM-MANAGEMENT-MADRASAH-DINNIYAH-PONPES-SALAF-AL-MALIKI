@@ -27,11 +27,11 @@ import {
 } from '../firebase';
 import {
   KELAS_MADRASAH_LIST,
+  OFFICIAL_LOGO_TAKZIRAN,
   computeBatasAkhirTakziranDateString,
   formatTanggalIndoSingkat,
   normalizeTakziranRecordWithDeadline
 } from '../lib/ujianExamHelpers';
-import { resolveLogos } from '../brand';
 
 export interface EligibleUjianTakziranItem {
   santri: Santri;
@@ -377,7 +377,7 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
     }, 300);
   };
 
-  const brandLogos = resolveLogos(settings);
+  const takziranLogoSrc = (config.takziranSettings.logoUrl || '').trim() || OFFICIAL_LOGO_TAKZIRAN;
   const borderAccent =
     accentColor === 'blue'
       ? 'border-blue-500/35'
@@ -729,9 +729,9 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
                   }}
                 >
                   <img
-                    src={brandLogos.pondok}
-                    alt="Logo Pondok"
-                    style={{ width: '64px', height: '64px', objectFit: 'contain' }}
+                    src={takziranLogoSrc}
+                    alt="Logo Pondok Pesantren Salaf Al-Maliki"
+                    style={{ width: '68px', height: '68px', objectFit: 'contain', mixBlendMode: 'multiply' }}
                   />
                   <div style={{ textAlign: 'center', flex: 1, padding: '0 12px' }}>
                     <div style={{ fontSize: '15px', fontWeight: 'bold' }}>
@@ -748,9 +748,9 @@ export const UjianTakziranModule: React.FC<UjianTakziranModuleProps> = ({
                     </div>
                   </div>
                   <img
-                    src={brandLogos.madrasah}
-                    alt="Logo Madrasah"
-                    style={{ width: '64px', height: '64px', objectFit: 'contain' }}
+                    src={takziranLogoSrc}
+                    alt="Logo Madrasah Diniyah Al-Maliki"
+                    style={{ width: '68px', height: '68px', objectFit: 'contain', mixBlendMode: 'multiply' }}
                   />
                 </div>
 

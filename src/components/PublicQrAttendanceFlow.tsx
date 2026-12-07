@@ -100,6 +100,42 @@ type SantriAttendanceStatus = 'Hadir' | 'Izin' | 'Sakit' | 'Alpha';
 const CAMERA_MOUNT_ID = 'qr-kelas-reader-container';
 const FILE_SCAN_MOUNT_ID = 'qr-kelas-file-scanner-hidden';
 
+const SantriPhotoAvatar: React.FC<{ santri: Santri }> = ({ santri }) => {
+  const [imgError, setImgError] = useState(false);
+  const rawFoto = (
+    santri.foto ||
+    (santri as unknown as { foto_url?: string }).foto_url ||
+    santri.fotoThumbnail ||
+    ''
+  ).trim();
+  const initials = (santri.nama || 'S')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'S';
+
+  if (!rawFoto || imgError) {
+    return (
+      <div
+        aria-hidden="true"
+        className="w-10 h-10 rounded-xl border border-emerald-400/40 bg-emerald-950/90 flex items-center justify-center text-xs font-black text-emerald-200 shrink-0 select-none"
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={rawFoto}
+      alt={santri.nama}
+      onError={() => setImgError(true)}
+      className="w-10 h-10 rounded-xl object-cover border border-emerald-400/40 shrink-0 bg-[#041D15]"
+    />
+  );
+};
+
 export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   settings,
   santriList,
@@ -1635,14 +1671,17 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
             )}
 
             <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/30 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
-                  Kartu Peserta Ujian Santri Terdeteksi
-                </span>
-                <h2 className="text-lg font-black text-white">{scannedExamSantri.nama}</h2>
-                <p className="text-xs font-mono text-emerald-200 tabular-nums">
-                  NIS / No. Peserta: {scannedExamSantri.id} • Kelas {scannedExamSantri.kelas}
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                <SantriPhotoAvatar santri={scannedExamSantri} />
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
+                    Kartu Peserta Ujian Santri Terdeteksi
+                  </span>
+                  <h2 className="text-lg font-black text-white truncate">{scannedExamSantri.nama}</h2>
+                  <p className="text-xs font-mono text-emerald-200 tabular-nums">
+                    NIS / No. Peserta: {scannedExamSantri.id} • Kelas {scannedExamSantri.kelas}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -1904,8 +1943,13 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                             {idx + 1}
                           </td>
                           <td className="p-3 border-b border-emerald-400/10">
-                            <div className="font-bold text-white">{s.nama}</div>
-                            <div className="text-[10px] font-mono text-emerald-300/75 tabular-nums">{s.id}</div>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <SantriPhotoAvatar santri={s} />
+                              <div className="min-w-0">
+                                <div className="font-bold text-white truncate">{s.nama}</div>
+                                <div className="text-[10px] font-mono text-emerald-300/75 tabular-nums">{s.id}</div>
+                              </div>
+                            </div>
                           </td>
                           <td className="p-2.5 text-center bg-amber-950/20 border-b border-emerald-400/10">
                             <input

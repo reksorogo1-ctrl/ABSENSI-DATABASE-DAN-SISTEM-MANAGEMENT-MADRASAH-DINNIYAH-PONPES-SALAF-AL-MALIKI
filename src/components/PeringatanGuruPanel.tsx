@@ -18,6 +18,7 @@ import {
 } from '../firebase';
 import { resolveLogos } from '../brand';
 import { compressImageFile } from '../lib/imageCompression';
+import { OFFICIAL_LOGO_TAKZIRAN } from '../lib/ujianExamHelpers';
 
 export const DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU: TemplateSuratPeringatanGuru = {
   batasMinimalKehadiranGuru: 75,
@@ -28,8 +29,8 @@ export const DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU: TemplateSuratPeringatanGuru
   subKopSurat: 'DEWAN PENGURUS & KOMISI DISIPLIN ASATIDZ',
   alamatLembaga:
     'Jl. Raya Pesantren Salaf Al-Maliki, Kompleks Madrasah Diniyah Putra/Putri • Telp/WA Administrasi Pondok',
-  logoUrl: '',
-  gunakanLogoUtama: true,
+  logoUrl: OFFICIAL_LOGO_TAKZIRAN,
+  gunakanLogoUtama: false,
   formatNomorSurat: '{NO}/SP-GURU/MD-ALMALIKI/{ROMAWI}/{TAHUN}',
   lampiranSurat: '1 (Satu) Berkas Rekap Kehadiran Mengajar Bulanan',
   perihalSurat: 'Surat Peringatan Kedisiplinan & Kehadiran Ustadz/Guru',
@@ -104,10 +105,9 @@ export const SuratPeringatanGuruPrintModal: React.FC<{
   };
 
   const brandLogos = resolveLogos(settings);
-  const activeLogo =
-    mergedTemplate.gunakanLogoUtama || !mergedTemplate.logoUrl
-      ? brandLogos.madrasah
-      : mergedTemplate.logoUrl;
+  const activeLogo = mergedTemplate.gunakanLogoUtama
+    ? brandLogos.madrasah
+    : (mergedTemplate.logoUrl || '').trim() || OFFICIAL_LOGO_TAKZIRAN;
 
   const tanggalSuratFormatted = formatTanggalIndoSP(
     record.tanggalTerbitSurat || new Date().toISOString(),
@@ -412,7 +412,7 @@ export const SuratPeringatanGuruPrintModal: React.FC<{
               src={activeLogo}
               alt="Logo Madrasah"
               className="kop-logo"
-              style={{ width: '74px', height: '74px', objectFit: 'contain' }}
+              style={{ width: '74px', height: '74px', objectFit: 'contain', mixBlendMode: 'multiply' }}
             />
             <div className="kop-teks" style={{ flex: 1, textAlign: 'center', padding: '0 12px' }}>
               <div style={{ fontSize: '14pt', fontWeight: 'bold', textTransform: 'uppercase' }}>
@@ -431,10 +431,10 @@ export const SuratPeringatanGuruPrintModal: React.FC<{
               </div>
             </div>
             <img
-              src={brandLogos.pondok || activeLogo}
+              src={activeLogo}
               alt="Logo Pondok"
               className="kop-logo"
-              style={{ width: '74px', height: '74px', objectFit: 'contain' }}
+              style={{ width: '74px', height: '74px', objectFit: 'contain', mixBlendMode: 'multiply' }}
             />
           </div>
 
@@ -670,7 +670,13 @@ export const TabPeringatanGuruSection: React.FC<TabPeringatanGuruSectionProps> =
     let mounted = true;
     loadMasterDataFromFirestore<TemplateSuratPeringatanGuru>('peringatan_guru_template').then((data) => {
       if (mounted && data && typeof data === 'object') {
-        setTemplateGuru({ ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU, ...data });
+        const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+        setTemplateGuru({
+          ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU,
+          ...data,
+          logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+          gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+        });
       }
     });
     loadMasterDataFromFirestore<PeringatanGuruRecord[]>('peringatan_guru_records').then((data) => {
@@ -688,7 +694,13 @@ export const TabPeringatanGuruSection: React.FC<TabPeringatanGuruSectionProps> =
       'peringatan_guru_template',
       (data) => {
         if (mounted && data && typeof data === 'object') {
-          setTemplateGuru({ ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU, ...data });
+          const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+          setTemplateGuru({
+            ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU,
+            ...data,
+            logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+            gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+          });
         }
       }
     );
@@ -1334,14 +1346,26 @@ export const OptionPanelPeringatanGuruSection: React.FC<{
     let mounted = true;
     loadMasterDataFromFirestore<TemplateSuratPeringatanGuru>('peringatan_guru_template').then((data) => {
       if (mounted && data && typeof data === 'object') {
-        setFormConfig({ ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU, ...data });
+        const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+        setFormConfig({
+          ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU,
+          ...data,
+          logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+          gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+        });
       }
     });
     const unsub = subscribeMasterDataFromFirestore<TemplateSuratPeringatanGuru>(
       'peringatan_guru_template',
       (data) => {
         if (mounted && data && typeof data === 'object') {
-          setFormConfig({ ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU, ...data });
+          const hasCustomLogo = Boolean((data.logoUrl || '').trim());
+          setFormConfig({
+            ...DEFAULT_TEMPLATE_SURAT_PERINGATAN_GURU,
+            ...data,
+            logoUrl: hasCustomLogo ? data.logoUrl : OFFICIAL_LOGO_TAKZIRAN,
+            gunakanLogoUtama: hasCustomLogo ? data.gunakanLogoUtama : false
+          });
         }
       }
     );
@@ -1584,9 +1608,9 @@ export const OptionPanelPeringatanGuruSection: React.FC<{
             <div className="flex items-center gap-3">
               <img
                 src={
-                  formConfig.gunakanLogoUtama || !formConfig.logoUrl
+                  formConfig.gunakanLogoUtama
                     ? resolveLogos(settings).madrasah
-                    : formConfig.logoUrl
+                    : (formConfig.logoUrl || '').trim() || OFFICIAL_LOGO_TAKZIRAN
                 }
                 alt="Logo SP"
                 className="w-14 h-14 rounded-xl object-contain bg-white p-1 border border-[#d4af37]"
@@ -1607,6 +1631,19 @@ export const OptionPanelPeringatanGuruSection: React.FC<{
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload Logo</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormConfig({
+                      ...formConfig,
+                      logoUrl: OFFICIAL_LOGO_TAKZIRAN,
+                      gunakanLogoUtama: false
+                    })
+                  }
+                  className="w-full px-2.5 py-1 rounded-lg bg-[#052417] border border-emerald-400/40 text-emerald-200 font-bold text-[10px] cursor-pointer"
+                >
+                  Pakai Logo Resmi Default
+                </button>
                 <label className="flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1616,6 +1653,22 @@ export const OptionPanelPeringatanGuruSection: React.FC<{
                   <span>Pakai Logo Utama</span>
                 </label>
               </div>
+            </div>
+            <div>
+              <label className="text-[10px] text-slate-400 block mb-1">URL Logo Kop Surat (Default Resmi):</label>
+              <input
+                type="text"
+                value={formConfig.logoUrl ?? OFFICIAL_LOGO_TAKZIRAN}
+                onChange={(e) =>
+                  setFormConfig({
+                    ...formConfig,
+                    logoUrl: e.target.value,
+                    gunakanLogoUtama: false
+                  })
+                }
+                placeholder={OFFICIAL_LOGO_TAKZIRAN}
+                className="w-full bg-[#041d12] border border-[#d4af37]/30 rounded-lg px-2.5 py-1.5 text-white text-[11px] font-mono"
+              />
             </div>
           </div>
 

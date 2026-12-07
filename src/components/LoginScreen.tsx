@@ -349,14 +349,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
 
             {onOpenQrScanner && (
               <div className="mt-4 flex justify-center">
-                <button
+                  <button
                   type="button"
                   data-testid="btn-open-public-qr-scanner"
                   onClick={onOpenQrScanner}
                   style={{ touchAction: 'manipulation' }}
                   className={`w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap ${matte3DBtnCls}`}
                 >
-                  <span aria-hidden="true">📷</span>
                   <span>Scan QR Kelas / Ujian &amp; Amplop</span>
                 </button>
               </div>
