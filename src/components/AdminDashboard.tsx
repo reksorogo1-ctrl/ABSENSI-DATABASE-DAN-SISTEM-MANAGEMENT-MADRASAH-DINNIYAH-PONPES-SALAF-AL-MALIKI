@@ -25,6 +25,11 @@ import { TabPelanggaranSantri, OptionPanelPelanggaranTakziran } from './TabPelan
 import { OptionPanelPinManager } from './OptionPanelPinManager';
 import { OptionPanelQrGeofencingCard } from './OptionPanelQrGeofencingCard';
 import { TabQrKelasAdmin } from './TabQrKelasAdmin';
+import { ArabicRaportPrintModal } from './ArabicRaportPrintModal';
+import { OptionPanelRaportArabEditor } from './OptionPanelRaportArabEditor';
+import { NilaiKenaikanBarometerSection } from './NilaiKenaikanBarometerSection';
+import { computeSantri5Barometer, Santri5BarometerEvaluation } from '../lib/kenaikanBarometerService';
+import { DEFAULT_KENAIKAN_THRESHOLDS, mergeRaportArabConfig } from '../lib/arabicRaportService';
 import { getOrCreateSantriHistory } from '../lib/kenaikanKelasService';
 import { queryPaginatedData } from '../lib/scalableDatabase';
 import { formatBytes, TOTAL_CAPACITY_5TB } from '../lib/scalableStorage';
@@ -45,8 +50,14 @@ import {
   SyahriyahRecord, UangSakuRecord, KurikulumKitabRecord,
   Pengurus, KalenderAkademikEvent, UjianSantriRecord, IzinMengajarRequest,
   SilabusMemaknaiRecord, PenggantiUstadzRequest, TemplateSuratPeringatanGuru,
-  UjianExamGlobalConfig
+  UjianExamGlobalConfig, MuhafadzohSemesterRecord, BacaKitabRecord, KoreksianKitabRecord,
+  MasterWaliKelasRecord
 } from '../types';
+import { OptionPanelWaliKelasManager, WaliKelasMonitoringTable } from './OptionPanelWaliKelasManager';
+import { WaliKelasClassHeaderBadge } from './WaliKelasClassHeaderBadge';
+import { WhatsAppDirectButton } from './WhatsAppDirectButton';
+import { buildPengurusGreeting, formatWhatsAppDisplay } from '../lib/whatsappHelper';
+import { lookupTeacherWaNumber } from '../lib/waliKelasService';
 import {
   createDefaultUjianConfig,
   mergeUjianConfigWithDefaults
@@ -101,6 +112,8 @@ interface AdminDashboardProps {
   kalenderList?: KalenderAkademikEvent[];
   ujianList?: UjianSantriRecord[];
   izinList?: IzinMengajarRequest[];
+  waliKelasList?: MasterWaliKelasRecord[];
+  onSaveWaliKelasList?: (nextList: MasterWaliKelasRecord[]) => Promise<{ success: boolean; syncedDirectTable: boolean }> | void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onLogout: () => void;
@@ -181,6 +194,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   kalenderList = [],
   ujianList = [],
   izinList = [],
+  waliKelasList = [],
+  onSaveWaliKelasList,
   activeTab,
   setActiveTab,
   onLogout,
@@ -1730,6 +1745,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editedScores, setEditedScores] = useState<{ [key: string]: number }>({});
   const [isSavingNilai, setIsSavingNilai] = useState<boolean>(false);
   const [nilaiSaveSuccess, setNilaiSaveSuccess] = useState<boolean>(false);
+  const [raportModalSantri, setRaportModalSantri] = useState<Santri | null>(null);
   const [newMapelForm, setNewMapelForm] = useState({
     mapel: '',
     kitab: '',
@@ -2508,7 +2524,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [activeControlSection, setActiveControlSection] = useState<
     'kelola_storage_5tb' | 'kenaikan_kelas' | 'input_santri' | 'input_guru' | 'input_jadwal' | 'simpan_absensi' | 'geofencing_absensi' | 'kontrol_tombol' | 
     'visual_branding' | 'keamanan' | 'manajemen_pin' | 'profil_santri' | 'kelola_syahriyah' | 'kelola_uang_saku' | 'kelola_kurikulum' |
-    'kelola_pengurus' | 'kelola_kalender' | 'kelola_ujian_kitab' | 'kelola_berita' | 'sosial_media' | 'pelanggaran_takziran'
+    'format_raport_arab' | 'wali_kelas' | 'kelola_pengurus' | 'kelola_kalender' | 'kelola_ujian_kitab' | 'kelola_berita' | 'sosial_media' | 'pelanggaran_takziran'
   >('simpan_absensi');
 
 
@@ -2720,6 +2736,89 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       unsub();
     };
   }, [kurikulumList]);
+
+  // Sinkronisasi Real-Time 5 Barometer Kenaikan Kelas dari 3 Tab Ujian (Supabase)
+  const [muhafadzohExamRecords, setMuhafadzohExamRecords] = useState<MuhafadzohSemesterRecord[]>([]);
+  const [bacaKitabExamRecords, setBacaKitabExamRecords] = useState<BacaKitabRecord[]>([]);
+  const [koreksianKitabExamRecords, setKoreksianKitabExamRecords] = useState<KoreksianKitabRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    loadMasterDataFromSupabase<MuhafadzohSemesterRecord[]>('ujian_muhafadzoh_records').then((d) => {
+      if (active && Array.isArray(d)) setMuhafadzohExamRecords(d);
+    });
+    loadMasterDataFromSupabase<BacaKitabRecord[]>('ujian_baca_kitab_records').then((d) => {
+      if (active && Array.isArray(d)) setBacaKitabExamRecords(d);
+    });
+    loadMasterDataFromSupabase<KoreksianKitabRecord[]>('ujian_koreksian_records').then((d) => {
+      if (active && Array.isArray(d)) setKoreksianKitabExamRecords(d);
+    });
+
+    const unsubMhf = subscribeMasterDataFromSupabase<MuhafadzohSemesterRecord[]>(
+      'ujian_muhafadzoh_records',
+      (d) => {
+        if (active && Array.isArray(d)) setMuhafadzohExamRecords(d);
+      }
+    );
+    const unsubBk = subscribeMasterDataFromSupabase<BacaKitabRecord[]>(
+      'ujian_baca_kitab_records',
+      (d) => {
+        if (active && Array.isArray(d)) setBacaKitabExamRecords(d);
+      }
+    );
+    const unsubKor = subscribeMasterDataFromSupabase<KoreksianKitabRecord[]>(
+      'ujian_koreksian_records',
+      (d) => {
+        if (active && Array.isArray(d)) setKoreksianKitabExamRecords(d);
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubMhf();
+      unsubBk();
+      unsubKor();
+    };
+  }, []);
+
+  const activeKenaikanThresholds = useMemo(
+    () => mergeRaportArabConfig(settings).kenaikanThresholds || DEFAULT_KENAIKAN_THRESHOLDS,
+    [settings]
+  );
+
+  const barometerEvaluationsMap = useMemo(() => {
+    const map = new Map<string, Santri5BarometerEvaluation>();
+    const refDate = getServerTime();
+    santriForSelectedKelas.forEach((s) => {
+      const avg = studentMetrics.metricsMap.get(s.id)?.avg ?? 0;
+      map.set(
+        s.id,
+        computeSantri5Barometer({
+          santri: s,
+          semester: selectedNilaiSemester,
+          examAvg: avg,
+          absensiList: combinedSantriLog,
+          muhafadzohRecords: muhafadzohExamRecords,
+          bacaKitabRecords: bacaKitabExamRecords,
+          koreksianRecords: koreksianKitabExamRecords,
+          ujianConfig: ujianExamConfig,
+          thresholds: activeKenaikanThresholds,
+          referenceDate: refDate,
+        })
+      );
+    });
+    return map;
+  }, [
+    santriForSelectedKelas,
+    studentMetrics,
+    selectedNilaiSemester,
+    combinedSantriLog,
+    muhafadzohExamRecords,
+    bacaKitabExamRecords,
+    koreksianKitabExamRecords,
+    ujianExamConfig,
+    activeKenaikanThresholds,
+  ]);
 
   // Form input manual santri di Option Panel
   const [inputSantriForm, setInputSantriForm] = useState({
@@ -6364,8 +6463,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 return (
                   <div key={kls} className="card-3d rounded-2xl p-4 space-y-4">
-                    <div className="flex justify-between items-center pb-2 border-b border-[#d4af37]/20">
-                      <h4 className="font-extrabold text-[#d4af37] text-sm text-gold-3d">{kls}</h4>
+                    <div className="flex flex-wrap justify-between items-center gap-2 pb-2 border-b border-[#d4af37]/20">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h4 className="font-extrabold text-[#d4af37] text-sm text-gold-3d">{kls}</h4>
+                        <WaliKelasClassHeaderBadge
+                          kelas={kls}
+                          waliKelasList={waliKelasList}
+                          settings={settings}
+                          guruList={guruList}
+                          pengurusList={pengurusList}
+                          compact
+                        />
+                      </div>
                       <span className="text-xs text-emerald-300 font-mono px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 font-semibold">{santriInClass.length} Santri</span>
                     </div>
 
@@ -6640,6 +6749,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* RINGKASAN & KONTAK WALI KELAS 6 TINGKATAN (TERKONEKSI SUPABASE) */}
+            <WaliKelasMonitoringTable
+              waliKelasList={waliKelasList}
+              onOpenEditor={() => {
+                setActiveTab('pengaturan');
+                setActiveControlSection('wali_kelas');
+              }}
+            />
 
             {/* FILTER KATEGORI TIPE ABSENSI SESUAI SPESIFIKASI */}
             <div className="space-y-2">
@@ -7270,13 +7388,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <span className="text-xs text-emerald-300 font-mono font-bold">
-                  {jadwalList.filter(j => 
-                    j.kelas.includes('TSANAWIYAH') &&
-                    (jadwalTsAngkatan === 'SEMUA' || j.kelas === jadwalTsAngkatan) &&
-                    (jadwalTsDay === 'SEMUA' || j.hari.toUpperCase() === jadwalTsDay.toUpperCase())
-                  ).length} Sesi Terjadwal
-                </span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {jadwalTsAngkatan !== 'SEMUA' && (
+                    <WaliKelasClassHeaderBadge
+                      kelas={jadwalTsAngkatan}
+                      waliKelasList={waliKelasList}
+                      settings={settings}
+                      guruList={guruList}
+                      pengurusList={pengurusList}
+                      compact
+                    />
+                  )}
+                  <span className="text-xs text-emerald-300 font-mono font-bold">
+                    {jadwalList.filter(j => 
+                      j.kelas.includes('TSANAWIYAH') &&
+                      (jadwalTsAngkatan === 'SEMUA' || j.kelas === jadwalTsAngkatan) &&
+                      (jadwalTsDay === 'SEMUA' || j.hari.toUpperCase() === jadwalTsDay.toUpperCase())
+                    ).length} Sesi Terjadwal
+                  </span>
+                </div>
               </div>
 
               {/* KONTROL FILTER KHUSUS TINGKATAN TSANAWIYAH */}
@@ -7436,13 +7566,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <span className="text-xs text-amber-300 font-mono font-bold">
-                  {jadwalList.filter(j => 
-                    j.kelas.includes('ALIYAH') &&
-                    (jadwalAlAngkatan === 'SEMUA' || j.kelas === jadwalAlAngkatan) &&
-                    (jadwalAlDay === 'SEMUA' || j.hari.toUpperCase() === jadwalAlDay.toUpperCase())
-                  ).length} Sesi Terjadwal
-                </span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {jadwalAlAngkatan !== 'SEMUA' && (
+                    <WaliKelasClassHeaderBadge
+                      kelas={jadwalAlAngkatan}
+                      waliKelasList={waliKelasList}
+                      settings={settings}
+                      guruList={guruList}
+                      pengurusList={pengurusList}
+                      compact
+                    />
+                  )}
+                  <span className="text-xs text-amber-300 font-mono font-bold">
+                    {jadwalList.filter(j => 
+                      j.kelas.includes('ALIYAH') &&
+                      (jadwalAlAngkatan === 'SEMUA' || j.kelas === jadwalAlAngkatan) &&
+                      (jadwalAlDay === 'SEMUA' || j.hari.toUpperCase() === jadwalAlDay.toUpperCase())
+                    ).length} Sesi Terjadwal
+                  </span>
+                </div>
               </div>
 
               {/* KONTROL FILTER KHUSUS TINGKATAN ALIYAH */}
@@ -8411,64 +8553,83 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[900px] text-left text-xs">
                   <thead className="bg-[#052216] text-[#d4af37]">
                     <tr>
                       <th className="p-3 w-12 text-center font-bold">NO</th>
                       <th className="p-3 font-bold">NAMA USTADZ / USTADZAH</th>
-                      <th className="p-3 font-bold">MATA PELAJARAN DIAMPUS</th>
+                      <th className="p-3 font-bold">MATA PELAJARAN DIAMPU</th>
                       <th className="p-3 font-bold">KITAB PEGON</th>
                       <th className="p-3 font-bold">ANGKATAN / KELAS</th>
-                      <th className="p-3 text-center w-28 font-bold">AKSI / HAPUS</th>
+                      <th className="p-3 font-bold">WHATSAPP</th>
+                      <th className="p-3 text-center w-52 font-bold">AKSI / HUBUNGI</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#d4af37]/10 bg-[#052216]/60">
                     {guruList
                       .filter(g => selectedAngkatanGuru === 'SEMUA' || g.kelas === selectedAngkatanGuru)
-                      .map((g, i) => (
-                        <tr key={`guru-row-${g.id || g.nama}-${i}`} className="hover:bg-[#d4af37]/10 transition">
-                          <td className="p-3 text-center font-bold text-[#d4af37]">{i + 1}</td>
-                          <td className="p-3">
-                            <div className="flex items-center space-x-2.5">
-                              {g.foto && g.foto.trim() !== '' && (
-                                <img
-                                  src={g.foto}
-                                  alt={g.nama}
-                                  className="w-8 h-8 rounded-full object-cover border border-[#d4af37]/40 shrink-0"
+                      .map((g, i) => {
+                        const teacherWa = g.noWa || lookupTeacherWaNumber(g.nama, guruList, pengurusList);
+                        return (
+                          <tr key={`guru-row-${g.id || g.nama}-${i}`} className="hover:bg-[#d4af37]/10 transition">
+                            <td className="p-3 text-center font-bold text-[#d4af37]">{i + 1}</td>
+                            <td className="p-3">
+                              <div className="flex items-center space-x-2.5">
+                                {g.foto && g.foto.trim() !== '' && (
+                                  <img
+                                    src={g.foto}
+                                    alt={g.nama}
+                                    className="w-8 h-8 rounded-full object-cover border border-[#d4af37]/40 shrink-0"
+                                  />
+                                )}
+                                <span className="font-bold text-white text-sm">{g.nama}</span>
+                              </div>
+                            </td>
+                            <td className="p-3 text-emerald-300 font-medium">{g.mapel}</td>
+                            <td className="p-3 text-white font-serif italic">{g.kitab || '-'}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 rounded bg-[#03140c] border border-[#d4af37]/30 text-[#d4af37] font-semibold">
+                                {g.kelas}
+                              </span>
+                            </td>
+                            <td className="p-3 font-mono text-emerald-200 whitespace-nowrap">
+                              {formatWhatsAppDisplay(teacherWa)}
+                            </td>
+                            <td className="p-3 text-center">
+                              <div className="flex items-center justify-center gap-2">
+                                <WhatsAppDirectButton
+                                  phone={teacherWa}
+                                  message={buildPengurusGreeting({
+                                    namaPengurus: g.nama,
+                                    jabatan: g.jabatan || 'Ustadz/Ustadzah Pengajar',
+                                    kelasBimbingan: g.kelas,
+                                  })}
+                                  label="💬 Hubungi WA"
+                                  size="xs"
                                 />
-                              )}
-                              <span className="font-bold text-white text-sm">{g.nama}</span>
-                            </div>
-                          </td>
-                          <td className="p-3 text-emerald-300 font-medium">{g.mapel}</td>
-                          <td className="p-3 text-white font-serif italic">{g.kitab || '-'}</td>
-                          <td className="p-3">
-                            <span className="px-2 py-0.5 rounded bg-[#03140c] border border-[#d4af37]/30 text-[#d4af37] font-semibold">
-                              {g.kelas}
-                            </span>
-                          </td>
-                          <td className="p-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (window.confirm(`Konfirmasi Penghapusan Guru / Ustadz:\n\nApakah Anda yakin ingin menghapus data pengajar:\nNama: ${g.nama}\nMapel: ${g.mapel}\nKelas: ${g.kelas}?\n\nData akan dihapus secara manual dari database.`)) {
-                                  if (onDeleteGuru) {
-                                    onDeleteGuru(g.id || g.nama);
-                                  }
-                                }
-                              }}
-                              className="px-3 py-1.5 rounded-xl bg-red-950/80 hover:bg-red-800 border border-red-500/50 text-red-200 text-xs font-bold inline-flex items-center gap-1.5 transition shadow active:scale-95"
-                              title="Hapus data ustadz ini secara manual"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                              <span>Hapus</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (window.confirm(`Konfirmasi Penghapusan Guru / Ustadz:\n\nApakah Anda yakin ingin menghapus data pengajar:\nNama: ${g.nama}\nMapel: ${g.mapel}\nKelas: ${g.kelas}?\n\nData akan dihapus secara manual dari database.`)) {
+                                      if (onDeleteGuru) {
+                                        onDeleteGuru(g.id || g.nama);
+                                      }
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-red-950/80 hover:bg-red-800 border border-red-500/50 text-red-200 text-[11px] font-bold inline-flex items-center gap-1 transition shadow active:scale-95"
+                                  title="Hapus data ustadz ini secara manual"
+                                >
+                                  <Trash2 className="w-3 h-3 text-red-400" />
+                                  <span>Hapus</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     {guruList.filter(g => selectedAngkatanGuru === 'SEMUA' || g.kelas === selectedAngkatanGuru).length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-emerald-300">
+                        <td colSpan={7} className="p-8 text-center text-emerald-300">
                           Belum ada data guru pengajar yang tercatat untuk angkatan {selectedAngkatanGuru}.
                         </td>
                       </tr>
@@ -8599,15 +8760,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Tabel Data Santri Khusus Angkatan Terpilih (PAGINATED & LAZY LOADED) */}
             <div className="space-y-3">
-              <div className="flex justify-between items-center p-3 rounded-xl bg-[#052216] border border-[#d4af37]/20">
-                <span className="text-xs font-bold text-white">
-                  Daftar Santri: <span className="text-[#d4af37]">{selectedAngkatanSantri}</span>
-                  {santriTabSearch && (
-                    <span className="ml-2 text-[11px] text-amber-300 font-normal">
-                      (Filter: "{santriTabSearch}")
-                    </span>
-                  )}
-                </span>
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-3 rounded-xl bg-[#052216] border border-[#d4af37]/20">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-xs font-bold text-white">
+                    Daftar Santri: <span className="text-[#d4af37]">{selectedAngkatanSantri}</span>
+                    {santriTabSearch && (
+                      <span className="ml-2 text-[11px] text-amber-300 font-normal">
+                        (Filter: "{santriTabSearch}")
+                      </span>
+                    )}
+                  </span>
+                  <WaliKelasClassHeaderBadge
+                    kelas={selectedAngkatanSantri}
+                    waliKelasList={waliKelasList}
+                    settings={settings}
+                    guruList={guruList}
+                    pengurusList={pengurusList}
+                  />
+                </div>
                 <span className="text-xs text-emerald-300 font-mono">
                   {paginatedSantriTabResult.totalCount} Santri Ditemukan
                 </span>
@@ -10054,7 +10224,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* TABEL NILAI EDITABLE TERKONEKSI REAL-TIME */}
             <div className="card-3d rounded-3xl p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-[#d4af37]/20">
+              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-3 border-b border-[#d4af37]/20">
                 <div>
                   <h4 className="text-base font-bold text-[#d4af37] text-gold-3d flex items-center gap-2">
                     Leger Penilaian Santri Kelas {selectedNilaiKelas}
@@ -10066,31 +10236,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Klik dan ketik langsung angka nilai (0 - 100) pada setiap kolom mata pelajaran. Rata-rata dan peringkat dihitung otomatis.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/30 text-emerald-300 font-medium">
+                <div className="flex flex-wrap items-center gap-2">
+                  <WaliKelasClassHeaderBadge
+                    kelas={selectedNilaiKelas}
+                    waliKelasList={waliKelasList}
+                    settings={settings}
+                    guruList={guruList}
+                    pengurusList={pengurusList}
+                  />
+                  <span className="text-[10px] px-2 py-1 rounded bg-emerald-950/70 border border-emerald-500/30 text-emerald-300 font-medium">
                     Kolom Mapel: {kurikulumForSelectedKelas.length} (9 - 10 Mapel)
                   </span>
                 </div>
               </div>
 
-              {/* Editable Matrix Table - Lebih Singkat, Sederhana & Nama Santri Bebas Menumpuk Saat Digeser */}
-              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 shadow-inner max-h-[620px] overflow-y-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-[#02130a] text-[#d4af37] sticky top-0 z-20 shadow-md">
+              {/* Editable Matrix Table - 2D Sticky Lock (Atas & Kiri Solid Anti-Tembus) */}
+              <div className="w-full max-w-full max-h-[65vh] overflow-auto rounded-2xl border border-emerald-400/25 relative shadow-inner">
+                <table className="nilai-2d-sticky-table w-full text-left text-xs border-separate border-spacing-0">
+                  <thead>
                     <tr>
-                      {/* Single Sticky Column: NO & NAMA SANTRI (Opaque Solid, Bebas Menumpuk Saat Digeser) */}
-                      <th className="py-2.5 px-2.5 font-bold border-b border-r-2 border-[#d4af37]/50 w-48 min-w-[170px] max-w-[195px] sticky left-0 z-30 bg-[#02130a] text-left shadow-[4px_0_10px_rgba(0,0,0,0.85)]">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-5 text-center text-stone-400 font-mono text-[10px]">NO</span>
-                          <span className="text-[11px] uppercase tracking-wide text-[#d4af37]">NAMA SANTRI</span>
+                      {/* Kunci Lapisan 1 — Sudut Kiri Atas (2D Lock: sticky top-0 left-0 z-40) */}
+                      <th className="nilai-sticky-col-header py-2.5 px-2.5 font-bold min-w-[190px] sm:min-w-[230px] max-w-[240px] sticky top-0 left-0 z-40 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[6px_4px_12px_rgba(0,0,0,0.7)] text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 text-center text-emerald-300/80 font-mono text-[10px]">NO</span>
+                          <span className="text-[10px] uppercase tracking-wide text-emerald-200">FOTO &amp; NAMA SANTRI</span>
                         </div>
                       </th>
 
-                      {/* Kolom 9-10 Mata Pelajaran Dinamis dari Kurikulum (Format Kompak & Ringkas) */}
+                      {/* Kunci Lapisan 2 — Seluruh Header Kolom Nilai di Atas (sticky top-0 z-30) */}
                       {kurikulumForSelectedKelas.map((mapelItem, idx) => (
                         <th
                           key={mapelItem.id || idx}
-                          className="py-1.5 px-1 font-bold border-b border-r border-[#d4af37]/20 w-14 min-w-[50px] max-w-[58px] text-center bg-[#031b10] hover:bg-[#072a1a] transition"
+                          className="nilai-sticky-top-header py-1.5 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] w-14 min-w-[50px] max-w-[58px] text-center"
                           title={`${mapelItem.mapel} (${mapelItem.kitab || ''}) - Pengampu: ${mapelItem.ustadzPengampu || 'Asatidz'}`}
                         >
                           <div className="text-white font-bold text-[10px] truncate leading-tight">
@@ -10104,28 +10281,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </th>
                       ))}
 
-                      {/* Kolom Ringkasan Singkat: Total, Rata-Rata, Predikat, Ranking */}
-                      <th className="py-2 px-1 font-bold border-b border-r border-[#d4af37]/20 text-center w-12 min-w-[44px] bg-[#02130a] text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-12 min-w-[44px] text-[10px]">
                         TOTAL
                       </th>
-                      <th className="py-2 px-1 font-bold border-b border-r border-[#d4af37]/20 text-center w-14 min-w-[48px] bg-[#041f12] text-amber-300 text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-14 min-w-[48px] text-amber-300 text-[10px]">
                         RATA²
                       </th>
-                      <th className="py-2 px-1 font-bold border-b border-r border-[#d4af37]/20 text-center w-16 min-w-[56px] bg-[#02130a] text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-16 min-w-[56px] text-[10px]">
                         PREDIKAT
                       </th>
-                      <th className="py-2 px-1 font-bold border-b border-[#d4af37]/20 text-center w-12 min-w-[40px] bg-[#041f12] text-amber-300 text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-12 min-w-[40px] text-amber-300 text-[10px]">
                         RANK
+                      </th>
+                      <th className="nilai-sticky-top-header py-2 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-44 min-w-[175px] text-emerald-200 text-[10px]">
+                        RAPORT ARAB (PDF)
                       </th>
                     </tr>
                   </thead>
 
-                  <tbody className="divide-y divide-[#d4af37]/15 bg-[#03150d]">
+                  <tbody className="bg-[#03150d]">
                     {santriForSelectedKelas.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={kurikulumForSelectedKelas.length + 5}
-                          className="p-8 text-center text-stone-400"
+                          colSpan={kurikulumForSelectedKelas.length + 6}
+                          className="p-8 text-center text-stone-400 border-b border-emerald-500/15"
                         >
                           Tidak ada santri yang ditemukan di kelas <b>{selectedNilaiKelas}</b>.
                         </td>
@@ -10140,13 +10319,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             key={`rapot-santri-${santri.id}-${rowIdx}`}
                             className="hover:bg-[#072f1a]/80 transition group"
                           >
-                            {/* Single Sticky Column: NO & NAMA SANTRI (Solid Opaque, Bebas Bentrok Ketika Digeser) */}
-                            <td className="py-1.5 px-2.5 border-r-2 border-[#d4af37]/50 sticky left-0 z-20 w-48 min-w-[170px] max-w-[195px] bg-[#02130a] group-hover:bg-[#052216] shadow-[4px_0_10px_rgba(0,0,0,0.85)]">
+                            {/* Kunci Lapisan 3 — Kolom Foto & Nama Santri Solid Pekat (sticky left-0 z-20 bg-[#041D15]) */}
+                            <td className="nilai-sticky-col-cell py-2 px-2.5 sticky left-0 z-20 min-w-[190px] sm:min-w-[230px] max-w-[240px] bg-[#041D15] border-r border-emerald-400/30 border-b border-emerald-500/15 shadow-[6px_0_15px_rgba(0,0,0,0.75)]">
                               <div className="flex items-center gap-2">
-                                <span className="text-[11px] font-mono font-bold text-stone-400 w-5 text-center shrink-0">
+                                <span className="text-[11px] font-mono font-bold text-stone-300 w-5 text-center shrink-0 tabular-nums">
                                   {rowIdx + 1}
                                 </span>
-                                <div className="w-7 h-7 rounded-full overflow-hidden bg-emerald-950 border border-[#d4af37]/45 flex items-center justify-center text-[10px] font-bold text-[#d4af37] shrink-0 shadow-sm">
+                                <div className="w-7 h-7 rounded-full overflow-hidden bg-emerald-950 border border-emerald-400/45 flex items-center justify-center text-[10px] font-bold text-emerald-200 shrink-0 shadow-sm">
                                   {santri.fotoThumbnail || santri.foto ? (
                                     <img
                                       src={santri.fotoThumbnail || santri.foto}
@@ -10182,7 +10361,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               return (
                                 <td
                                   key={mapelItem.id || colIdx}
-                                  className="p-1 text-center border-r border-[#d4af37]/15 w-14 min-w-[50px] max-w-[58px]"
+                                  className="p-1 text-center border-r border-[#d4af37]/15 border-b border-emerald-500/15 w-14 min-w-[50px] max-w-[58px]"
                                 >
                                   <input
                                     type="number"
@@ -10209,12 +10388,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             })}
 
                             {/* Ringkasan Total */}
-                            <td className="p-1 text-center font-mono font-bold text-white border-r border-[#d4af37]/15 bg-[#021109]/50 w-12 min-w-[44px] text-xs">
+                            <td className="p-1 text-center font-mono font-bold text-white border-r border-[#d4af37]/15 border-b border-emerald-500/15 bg-[#021109]/50 w-12 min-w-[44px] text-xs">
                               {metrics.total}
                             </td>
 
                             {/* Rata-Rata */}
-                            <td className="p-1 text-center border-r border-[#d4af37]/15 bg-[#041a0f]/60 w-14 min-w-[48px]">
+                            <td className="p-1 text-center border-r border-[#d4af37]/15 border-b border-emerald-500/15 bg-[#041a0f]/60 w-14 min-w-[48px]">
                               <span className={`px-1 py-0.5 rounded font-mono font-extrabold text-[11px] inline-block ${
                                 metrics.avg >= 90 ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/40' :
                                 metrics.avg >= 80 ? 'bg-sky-900/60 text-sky-300 border border-sky-500/40' :
@@ -10226,14 +10405,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </td>
 
                             {/* Predikat */}
-                            <td className="p-1 text-center border-r border-[#d4af37]/15 w-16 min-w-[56px]">
+                            <td className="p-1 text-center border-r border-[#d4af37]/15 border-b border-emerald-500/15 w-16 min-w-[56px]">
                               <span className="text-[10px] font-semibold text-emerald-200">
                                 {metrics.predikat}
                               </span>
                             </td>
 
                             {/* Peringkat / Rank */}
-                            <td className="p-1 text-center font-mono font-bold border-[#d4af37]/15 w-12 min-w-[40px]">
+                            <td className="p-1 text-center font-mono font-bold border-r border-[#d4af37]/15 border-b border-emerald-500/15 w-12 min-w-[40px]">
                               <span className={`px-1.5 py-0.2 rounded-full text-[10px] inline-flex items-center gap-0.5 ${
                                 rank === 1 ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/35 font-bold shadow' :
                                 rank === 2 ? 'bg-slate-300 text-black font-extrabold shadow' :
@@ -10242,6 +10421,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               }`}>
                                 #{rank}
                               </span>
+                            </td>
+
+                            {/* Tombol 3D Cetak Raport Bahasa Arab Resmi (PDF) */}
+                            <td className="p-1.5 text-center border-b border-emerald-500/15 w-44 min-w-[175px]">
+                              <button
+                                type="button"
+                                data-testid={`btn-cetak-raport-arab-${santri.id}`}
+                                onClick={() => setRaportModalSantri(santri)}
+                                className="btn-pill-gold-3d min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                              >
+                                <span>🖨️ Cetak Raport Arab (PDF)</span>
+                              </button>
                             </td>
                           </tr>
                         );
@@ -10273,6 +10464,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* TABEL STATUS KENAIKAN SANTRI (5 BAROMETER REAL-TIME 6 BULAN) */}
+            <NilaiKenaikanBarometerSection
+              selectedKelas={selectedNilaiKelas}
+              selectedSemester={selectedNilaiSemester}
+              santriList={santriForSelectedKelas}
+              evaluationsMap={barometerEvaluationsMap}
+              thresholds={activeKenaikanThresholds}
+              onPrintArabicRaport={(santri) => setRaportModalSantri(santri)}
+              onOpenThresholdSettings={() => {
+                setActiveTab('pengaturan');
+                setActiveControlSection('format_raport_arab');
+              }}
+            />
 
             {/* MODAL SETTING MATA PELAJARAN KURIKULUM (9 - 10 MAPEL REAL-TIME) */}
             {isKurikulumSettingOpen && (
@@ -10513,6 +10718,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             )}
+            {/* MODAL PRATINJAU & CETAK PDF RAPORT BAHASA ARAB RESMI */}
+            <ArabicRaportPrintModal
+              isOpen={Boolean(raportModalSantri)}
+              onClose={() => setRaportModalSantri(null)}
+              santri={raportModalSantri}
+              classStudents={santriForSelectedKelas}
+              onSelectSantri={(s) => setRaportModalSantri(s)}
+              kurikulumList={kurikulumForSelectedKelas}
+              semester={selectedNilaiSemester}
+              settings={settings}
+              absensiSantriList={combinedSantriLog}
+              getStudentScore={getStudentScore}
+              metrics={
+                raportModalSantri
+                  ? (studentMetrics.metricsMap.get(raportModalSantri.id) || { total: 0, avg: 0, predikat: '-', count: 0 })
+                  : { total: 0, avg: 0, predikat: '-', count: 0 }
+              }
+              rank={
+                raportModalSantri
+                  ? (studentMetrics.rankMap.get(raportModalSantri.id) ?? 1)
+                  : 1
+              }
+              barometerEval={
+                raportModalSantri
+                  ? (barometerEvaluationsMap.get(raportModalSantri.id) ?? null)
+                  : null
+              }
+              waliKelasList={waliKelasList}
+              onOpenRaportEditor={() => {
+                setActiveTab('pengaturan');
+                setActiveControlSection('format_raport_arab');
+              }}
+            />
           </div>
         )}
 
@@ -10629,6 +10867,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     { id: 'kelola_syahriyah', label: 'Syahriyah & Notif', icon: CreditCard },
                     { id: 'kelola_uang_saku', label: 'Mutasi Uang Saku', icon: Wallet },
                     { id: 'kelola_kurikulum', label: 'Kurikulum & Kitab', icon: BookOpen },
+                    { id: 'wali_kelas', label: 'Wali Kelas (6 Kelas)', icon: UserCheck },
+                    { id: 'format_raport_arab', label: 'Format Raport Arab', icon: FileText },
                     { id: 'input_santri', label: 'Input Santri', icon: Users },
                     { id: 'input_guru', label: 'Input Guru', icon: Award },
                     { id: 'input_jadwal', label: 'Input Jadwal', icon: Calendar },
@@ -10670,6 +10910,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onBatchUpdateSantri={onBatchUpdateSantri}
                     onUpdatePengurus={onUpdatePengurus}
                     onBatchUpdatePengurus={onBatchUpdatePengurus}
+                  />
+                )}
+
+                {/* SECTION MASTER WALI KELAS (1 TSANAWIYAH - 3 ALIYAH) */}
+                {activeControlSection === 'wali_kelas' && (
+                  <OptionPanelWaliKelasManager
+                    waliKelasList={waliKelasList}
+                    guruList={guruList}
+                    pengurusList={pengurusList}
+                    settings={settings}
+                    onSaveWaliKelasList={(list) => onSaveWaliKelasList?.(list)}
+                  />
+                )}
+
+                {/* SECTION FORMAT KOP SURAT, PEMETAAN ARAB & TANDA TANGAN RAPORT BAHASA ARAB */}
+                {activeControlSection === 'format_raport_arab' && (
+                  <OptionPanelRaportArabEditor
+                    settings={settings}
+                    kurikulumList={kurikulumList}
+                    onSaveSettings={onSaveSettings}
                   />
                 )}
 
@@ -12352,7 +12612,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         />
                       </div>
 
-                      <div className="flex justify-end pt-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                        <WhatsAppDirectButton
+                          phone={pengurusEditForm.noWa || currentSelectedPengurus?.noWa || currentSelectedPengurus?.noHp}
+                          message={buildPengurusGreeting({
+                            namaPengurus: pengurusEditForm.nama,
+                            jabatan: pengurusEditForm.jabatan,
+                            kelasBimbingan: pengurusEditForm.kelasBimbingan,
+                          })}
+                          label="💬 Hubungi WA Pengurus Ini"
+                          size="sm"
+                        />
                         <button
                           type="submit"
                           className="btn-3d-gold px-6 py-2.5 text-black font-extrabold text-xs rounded-xl flex items-center gap-2 shadow"
@@ -12374,7 +12644,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </span>
                       </div>
                       <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
-                        <table className="w-full text-xs text-left min-w-[850px]">
+                        <table className="w-full text-xs text-left min-w-[960px]">
                           <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
                             <tr>
                               <th className="p-3 text-center w-12">No</th>
@@ -12385,7 +12655,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <th className="p-3">Jabatan</th>
                               <th className="p-3">No. WhatsApp</th>
                               <th className="p-3 text-center">Status Real-Time</th>
-                              <th className="p-3 text-center">Aksi</th>
+                              <th className="p-3 text-center">Aksi &amp; WhatsApp</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
@@ -12397,20 +12667,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <td className="p-3 text-emerald-200">{p.mapel || '-'}</td>
                                 <td className="p-3 font-mono font-bold text-[#d4af37]">{p.password || 'pengurus123'}</td>
                                 <td className="p-3 text-emerald-300">{p.jabatan}</td>
-                                <td className="p-3 text-slate-300 font-mono whitespace-nowrap">{p.noWa}</td>
+                                <td className="p-3 text-slate-300 font-mono whitespace-nowrap">
+                                  {formatWhatsAppDisplay(p.noWa || p.noHp)}
+                                </td>
                                 <td className="p-3 text-center whitespace-nowrap">
                                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
                                     ✓ Guru Pengajar
                                   </span>
                                 </td>
                                 <td className="p-3 text-center whitespace-nowrap">
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedPengurusId(p.id)}
-                                    className="btn-pill-dark-3d px-2.5 py-1 rounded-lg text-[11px]"
-                                  >
-                                    Edit Sandi
-                                  </button>
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <WhatsAppDirectButton
+                                      phone={p.noWa || p.noHp}
+                                      message={buildPengurusGreeting({
+                                        namaPengurus: p.nama,
+                                        jabatan: p.jabatan,
+                                        kelasBimbingan: p.kelasBimbingan,
+                                      })}
+                                      label="💬 Hubungi WA"
+                                      size="xs"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedPengurusId(p.id)}
+                                      className="btn-pill-dark-3d px-2.5 py-1 rounded-lg text-[11px]"
+                                    >
+                                      Edit Sandi
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             ))}

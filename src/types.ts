@@ -346,6 +346,18 @@ export interface SilabusMemaknaiRecord {
 export interface WaliKelas {
   kelas: string;
   waliKelas: string;
+  namaWaliKelas?: string;
+  noWa?: string;
+  ttdUrl?: string;
+  updatedAt?: string;
+}
+
+export interface MasterWaliKelasRecord {
+  kelas: KelasMadrasah;
+  namaWaliKelas: string;
+  noWa: string;
+  ttdUrl: string;
+  updatedAt?: string;
 }
 
 export interface NadzhomRecord {
@@ -480,6 +492,43 @@ export interface AppSettings {
   show_quick_sync_button?: boolean;
   show_export_csv_button?: boolean;
   show_reset_dashboard_button?: boolean;
+
+  // Konfigurasi Format Kop Surat, Pemetaan Fan/Kitab & TTD Raport Bahasa Arab Resmi
+  raport_arab_config?: RaportArabConfig;
+}
+
+export interface RaportArabMapelMapping {
+  fanArab: string;
+  kitabArab: string;
+}
+
+export interface RaportArabWaliKelasConfig {
+  nama: string;
+  ttdUrl?: string;
+}
+
+export interface RaportKenaikanThresholds {
+  minSkorNaikKelas: number;
+  minSkorNaikBersyarat: number;
+  minKeaktifanPersen: number;
+}
+
+export interface RaportArabConfig {
+  namaLembagaArab: string;
+  namaLembagaLatin: string;
+  alamatKop: string;
+  websiteEmailKop?: string;
+  judulRaportArab: string;
+  subjudulSemester1Arab: string;
+  subjudulSemester2Arab: string;
+  tahunAjaranArab?: string;
+  kotaTanggalTtdArab?: string;
+  pengasuhNama: string;
+  pengasuhTtdUrl?: string;
+  waliKelasMap: Record<string, RaportArabWaliKelasConfig>;
+  mapelArabMap: Record<string, RaportArabMapelMapping>;
+  mapelArabByClass?: Record<string, Record<string, RaportArabMapelMapping>>;
+  kenaikanThresholds?: RaportKenaikanThresholds;
 }
 
 export interface DashboardStats {

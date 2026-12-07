@@ -35,6 +35,7 @@ export const SUPABASE_COLLECTION_KEYS: string[] = [
   'peringatan_guru_counter',
   'peringatan_guru_audit',
   'izin_mengajar',
+  'wali_kelas',
   'sync_meta',
 ];
 
@@ -183,6 +184,7 @@ export function resolveSupabaseTable(collectionKey: string): MadinSupabaseTable 
       return 'madin_pesan';
 
     case 'main_config':
+    case 'wali_kelas':
     case 'sync_meta':
     default:
       return 'madin_pengaturan';
@@ -222,6 +224,7 @@ const COLLECTION_LABEL_MAP: Record<string, string> = {
   peringatan_guru_counter: 'Counter Nomor SP Guru',
   peringatan_guru_audit: 'Log Audit Peringatan Guru',
   izin_mengajar: 'Pesan & Pengajuan Izin Mengajar',
+  wali_kelas: 'Master Wali Kelas (6 Kelas)',
   sync_meta: 'Metadata Sinkronisasi',
 };
 
@@ -244,6 +247,7 @@ const LOCAL_STORAGE_KEY_MAP: Record<string, string> = {
   syahriyah: 'sim_syahriyah',
   uang_saku: 'sim_uang_saku',
   izin_mengajar: 'sim_izin_mengajar',
+  wali_kelas: 'sim_wali_kelas',
 };
 
 function countPayloadItems(data: any): number {

@@ -4,8 +4,17 @@ import {
   GuruPengajar, NadzhomRecord, NilaiUjianRecord, AppSettings, DashboardStats, AuthSession,
   SyahriyahRecord, UangSakuRecord, KurikulumKitabRecord,
   Pengurus, KalenderAkademikEvent, UjianSantriRecord, IzinMengajarRequest,
-  SilabusMemaknaiRecord
+  SilabusMemaknaiRecord, MasterWaliKelasRecord
 } from './types';
+import {
+  WALI_KELAS_LOCAL_STORAGE_KEY,
+  buildInitialWaliKelasList,
+  loadWaliKelasFromSupabase,
+  saveWaliKelasToSupabase,
+  subscribeWaliKelasFromSupabase,
+  syncSettingsRaportMapIntoWaliKelasList,
+  syncWaliKelasListIntoSettings
+} from './lib/waliKelasService';
 import { calculateGuruAttendanceScore } from './lib/guruAttendanceScoring';
 import { 
   DEFAULT_SPREADSHEET_ID, DEFAULT_SETTINGS, INITIAL_SANTRI_LIST, 
@@ -313,6 +322,10 @@ export default function App() {
     return syncPengurusWithGuru(raw, initialGurus);
   });
 
+  const [waliKelasList, setWaliKelasList] = useState<MasterWaliKelasRecord[]>(() => {
+    return buildInitialWaliKelasList(guruList, pengurusList, settings);
+  });
+
   const pengurusHydratedRef = React.useRef<boolean>(false);
 
   // Menjaga jumlah login pengurus sama dengan data guru pengajar secara real-time (tanpa menimpa Supabase saat hidrasi awal)
@@ -600,6 +613,14 @@ export default function App() {
           localStorage.setItem('sim_rekap_guru_reset_keys', JSON.stringify(data));
         }
       }),
+      loadWaliKelasFromSupabase({ guruList, pengurusList, settings }).then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setWaliKelasList(data);
+          try {
+            localStorage.setItem(WALI_KELAS_LOCAL_STORAGE_KEY, JSON.stringify(data));
+          } catch {}
+        }
+      }),
     ]);
   };
 
@@ -739,6 +760,17 @@ export default function App() {
         localStorage.setItem('sim_uang_saku', JSON.stringify(data));
       }
     });
+    const unsubWaliKelas = subscribeWaliKelasFromSupabase(
+      (data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setWaliKelasList(data);
+          try {
+            localStorage.setItem(WALI_KELAS_LOCAL_STORAGE_KEY, JSON.stringify(data));
+          } catch {}
+        }
+      },
+      { guruList, pengurusList, settings }
+    );
 
     return () => {
       unsubscribeSettings();
@@ -760,6 +792,7 @@ export default function App() {
       unsubUjian();
       unsubSyahriyah();
       unsubUangSaku();
+      unsubWaliKelas();
     };
   }, []);
 
@@ -1790,6 +1823,35 @@ export default function App() {
     saveSettingsToSupabase(st).catch((err) => {
       console.warn('Could not save settings directly to Supabase:', err);
     });
+
+    if (st.raport_arab_config?.waliKelasMap) {
+      const syncedWali = syncSettingsRaportMapIntoWaliKelasList(
+        waliKelasList,
+        st.raport_arab_config.waliKelasMap,
+        guruList,
+        pengurusList
+      );
+      if (JSON.stringify(syncedWali) !== JSON.stringify(waliKelasList)) {
+        setWaliKelasList(syncedWali);
+        saveWaliKelasToSupabase(syncedWali).catch(() => {});
+      }
+    }
+  };
+
+  const handleSaveWaliKelasList = async (nextList: MasterWaliKelasRecord[]) => {
+    const res = await saveWaliKelasToSupabase(nextList);
+    setWaliKelasList(nextList);
+
+    const nextSettings = syncWaliKelasListIntoSettings(settings, nextList);
+    setSettings(nextSettings);
+    try {
+      localStorage.setItem('sim_settings', JSON.stringify(nextSettings));
+    } catch {}
+    saveSettingsToSupabase(nextSettings).catch((err) => {
+      console.warn('Could not sync waliKelasMap into settings:', err);
+    });
+
+    return res;
   };
 
   const handleSaveRekapSantriHistory = async (records: AbsensiSantriRecord[]) => {
@@ -2073,6 +2135,9 @@ export default function App() {
           onLogout={handleLogout}
           spreadsheetId=""
           settings={settings}
+          waliKelasList={waliKelasList}
+          guruList={guruList}
+          pengurusList={pengurusList}
         />
       );
     }
@@ -2107,6 +2172,7 @@ export default function App() {
           ujianList={ujianList}
           izinList={izinMengajarList}
           rekapGuruHistoryList={rekapGuruHistoryList}
+          waliKelasList={waliKelasList}
           onLogout={handleLogout}
           onUpdatePengurusProfile={handleUpdatePengurus}
           onSaveAbsensiSantri={handleSaveAbsensiSantri}
@@ -2144,6 +2210,8 @@ export default function App() {
         kurikulumList={kurikulumList}
         silabusList={silabusList}
         pengurusList={pengurusList}
+        waliKelasList={waliKelasList}
+        onSaveWaliKelasList={handleSaveWaliKelasList}
         kalenderList={kalenderList}
         ujianList={ujianList}
         izinList={izinMengajarList}

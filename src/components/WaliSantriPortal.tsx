@@ -1,7 +1,8 @@
 import React from 'react';
 import { 
   Santri, NadzhomRecord, NilaiUjianRecord, AbsensiSantriRecord, 
-  SyahriyahRecord, UangSakuRecord, AppSettings, UjianSantriRecord 
+  SyahriyahRecord, UangSakuRecord, AppSettings, UjianSantriRecord,
+  GuruPengajar, Pengurus, MasterWaliKelasRecord
 } from '../types';
 import { 
   LogOut, BookOpen, Award, ShieldCheck, 
@@ -14,6 +15,13 @@ import { BrandLogos } from './BrandLogos';
 import { PWAInstallButton } from './PWAInstallButton';
 import { getOrCreateSantriHistory } from '../lib/kenaikanKelasService';
 import { Kpi3DCard } from './Analytics3DSuite';
+import { resolveWaliKelasForClass } from '../lib/waliKelasService';
+import {
+  buildWaliKelasGreeting,
+  buildWhatsAppUrl,
+  formatWhatsAppDisplay
+} from '../lib/whatsappHelper';
+import { WhatsAppDirectButton } from './WhatsAppDirectButton';
 
 interface WaliSantriPortalProps {
   santri: Santri;
@@ -26,6 +34,9 @@ interface WaliSantriPortalProps {
   onLogout: () => void;
   spreadsheetId: string;
   settings?: AppSettings;
+  waliKelasList?: MasterWaliKelasRecord[];
+  guruList?: GuruPengajar[];
+  pengurusList?: Pengurus[];
 }
 
 export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
@@ -37,7 +48,10 @@ export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
   uangSakuList = [],
   ujianList = [],
   onLogout,
-  settings
+  settings,
+  waliKelasList = [],
+  guruList = [],
+  pengurusList = []
 }) => {
   const [showHistoryModal, setShowHistoryModal] = React.useState<boolean>(false);
   // Filter data strictly for this santri (Row-Level Security)
@@ -65,10 +79,22 @@ export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
     myUangSaku.length > 0 ? myUangSaku[myUangSaku.length - 1].saldoSetelah : 0
   );
 
-  const cleanWaNumber = (santri.noWaWaliKelas || '628123456789').replace(/\D/g, '');
-  const waUrl = `https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(
-    `Assalamu'alaikum Warahmatullahi Wabarakatuh, Ustadz/Ustadzah ${santri.namaWaliKelas || 'Wali Kelas'}, saya wali dari ananda ${santri.nama} (${santri.kelas}) ingin berkonsultasi mengenai perkembangan ananda di madrasah.`
-  )}`;
+  const waliKelasInfo = resolveWaliKelasForClass({
+    kelas: santri.kelas,
+    waliKelasList,
+    settings,
+    guruList,
+    pengurusList,
+    fallbackNama: santri.namaWaliKelas,
+    fallbackNoWa: santri.noWaWaliKelas,
+  });
+
+  const waliKelasGreeting = buildWaliKelasGreeting({
+    namaWaliKelas: waliKelasInfo.namaWaliKelas,
+    kelas: waliKelasInfo.kelas,
+    namaSantri: santri.nama,
+    dariWaliSantri: true,
+  });
 
   // Evaluasi Ujian Santri Terintegrasi (Koreksian Kitab, Muhafadzoh, Baca Kitab)
   const myUjian = (ujianList || []).find(u => u.idSantri === santri.id);
@@ -232,27 +258,36 @@ export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
 
               {/* Wali Kelas & Saldo Terkini Sub-Card */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                {/* Kontak Wali Kelas */}
-                <div className="p-3.5 rounded-2xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] flex flex-col justify-between space-y-2">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <span className="text-[10px] text-emerald-300 uppercase tracking-wider font-semibold block">Wali Kelas Pengampu</span>
-                      <h4 className="font-bold text-sm text-white mt-0.5">{santri.namaWaliKelas || 'Ustazah Fina Nikmatul Kamelia'}</h4>
-                      <p className="text-[11px] text-emerald-200/80 font-mono mt-0.5">WA: {santri.noWaWaliKelas || '0812-3456-7890'}</p>
+                {/* Informasi & Kontak Wali Kelas */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.8),0_8px_20px_-6px_rgba(16,185,129,0.1)] flex flex-col justify-between space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] text-emerald-300 uppercase tracking-wider font-semibold">
+                          Informasi &amp; Kontak Wali Kelas
+                        </span>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#02110C] border border-emerald-400/30 text-emerald-200 font-bold">
+                          {waliKelasInfo.kelas}
+                        </span>
+                      </div>
+                      <h4 className="font-bold text-sm text-white mt-0.5 truncate">
+                        {waliKelasInfo.namaWaliKelas}
+                      </h4>
+                      <p className="text-[11px] text-emerald-200/85 font-mono mt-0.5">
+                        WA: {formatWhatsAppDisplay(waliKelasInfo.noWa)}
+                      </p>
                     </div>
-                    <div className="w-8 h-8 rounded-full bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300">
+                    <div className="w-8 h-8 rounded-full bg-[#02110C] border border-emerald-400/25 flex items-center justify-center text-emerald-300 shrink-0">
                       <Phone className="w-4 h-4" />
                     </div>
                   </div>
-                  <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full btn-3d-gold font-semibold flex items-center justify-center space-x-2"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Hubungi via WhatsApp</span>
-                  </a>
+                  <WhatsAppDirectButton
+                    phone={waliKelasInfo.noWa}
+                    message={waliKelasGreeting}
+                    label="Hubungi Wali Kelas via WhatsApp"
+                    size="sm"
+                    fullWidth
+                  />
                 </div>
 
                 {/* Saldo Terkini Uang Saku */}
@@ -824,9 +859,9 @@ export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
               )}
               {settings?.link_wa && (
                 <a
-                  href={settings.link_wa.startsWith('http') ? settings.link_wa : `https://wa.me/${settings.link_wa.replace(/\D/g, '')}`}
+                  href={settings.link_wa.startsWith('http') ? settings.link_wa : buildWhatsAppUrl(settings.link_wa)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   title="WhatsApp Admin / Layanan"
                   className="w-10 h-10 rounded-full border border-emerald-400/25 bg-[#02110C] text-emerald-300 hover:bg-[#06281D] flex items-center justify-center transition shadow"
                 >

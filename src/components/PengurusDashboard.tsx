@@ -3,8 +3,9 @@ import {
   Pengurus, KalenderAkademikEvent, AppSettings, Santri, GuruPengajar, JadwalPelajaran, 
   NadzhomRecord, NilaiUjianRecord, AbsensiSantriRecord, AbsensiGuruRecord, 
   SyahriyahRecord, UangSakuRecord, KurikulumKitabRecord, UjianSantriRecord, DashboardStats,
-  IzinMengajarRequest, SilabusMemaknaiRecord
+  IzinMengajarRequest, SilabusMemaknaiRecord, MasterWaliKelasRecord
 } from '../types';
+import { WaliKelasClassHeaderBadge } from './WaliKelasClassHeaderBadge';
 import { 
   UserCheck, Calendar, BookOpen, Award, LogOut, Clock, 
   CheckCircle2, AlertTriangle, Phone, MessageCircle, 
@@ -54,6 +55,7 @@ interface PengurusDashboardProps {
   ujianList?: UjianSantriRecord[];
   izinList?: IzinMengajarRequest[];
   rekapGuruHistoryList?: AbsensiGuruRecord[];
+  waliKelasList?: MasterWaliKelasRecord[];
   onLogout: () => void;
   onUpdatePengurusProfile?: (updated: Pengurus) => Promise<boolean> | void;
   onSaveAbsensiSantri?: (records: AbsensiSantriRecord[]) => void;
@@ -84,6 +86,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   ujianList = [],
   izinList = [],
   rekapGuruHistoryList = [],
+  waliKelasList = [],
   onLogout,
   onUpdatePengurusProfile,
   onSaveAbsensiSantri,
@@ -2945,7 +2948,14 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 w-full md:w-auto">
+                <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                  <WaliKelasClassHeaderBadge
+                    kelas={waliKelasKelas}
+                    waliKelasList={waliKelasList}
+                    settings={settings}
+                    guruList={guruList}
+                    compact
+                  />
                   <button
                     onClick={handleSaveClassAttendance}
                     className="btn-3d-gold w-full md:w-auto px-4 py-2.5 rounded-xl text-black font-extrabold text-xs flex items-center justify-center gap-2 shadow"
@@ -3245,6 +3255,17 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               ))}
             </div>
 
+            {selectedClassSantriTab !== 'SEMUA' && (
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <WaliKelasClassHeaderBadge
+                  kelas={selectedClassSantriTab}
+                  waliKelasList={waliKelasList}
+                  settings={settings}
+                  guruList={guruList}
+                />
+              </div>
+            )}
+
             {/* Tabel Input Presensi Santri Interaktif */}
             <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
               <table className="w-full min-w-[750px] text-sm text-left">
@@ -3363,9 +3384,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   </div>
                 </div>
 
-                <span className="text-xs text-emerald-300 bg-[#020e08] px-3 py-1 rounded-full border border-emerald-500/30 self-start md:self-auto font-mono">
-                  Sesi Pagi / Siang
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {jadwalTsAngkatan !== 'SEMUA' && (
+                    <WaliKelasClassHeaderBadge
+                      kelas={jadwalTsAngkatan}
+                      waliKelasList={waliKelasList}
+                      settings={settings}
+                      guruList={guruList}
+                      compact
+                    />
+                  )}
+                  <span className="text-xs text-emerald-300 bg-[#020e08] px-3 py-1 rounded-full border border-emerald-500/30 self-start md:self-auto font-mono">
+                    Sesi Pagi / Siang
+                  </span>
+                </div>
               </div>
 
               {/* Filter Khusus Tabel Tsanawiyah */}
@@ -3483,9 +3515,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   </div>
                 </div>
 
-                <span className="text-xs text-indigo-300 bg-[#020e08] px-3 py-1 rounded-full border border-indigo-500/30 self-start md:self-auto font-mono">
-                  Sesi Malam (Ba&apos;da Maghrib / Isya)
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {jadwalAlAngkatan !== 'SEMUA' && (
+                    <WaliKelasClassHeaderBadge
+                      kelas={jadwalAlAngkatan}
+                      waliKelasList={waliKelasList}
+                      settings={settings}
+                      guruList={guruList}
+                      compact
+                    />
+                  )}
+                  <span className="text-xs text-indigo-300 bg-[#020e08] px-3 py-1 rounded-full border border-indigo-500/30 self-start md:self-auto font-mono">
+                    Sesi Malam (Ba&apos;da Maghrib / Isya)
+                  </span>
+                </div>
               </div>
 
               {/* Filter Khusus Tabel Aliyah */}
