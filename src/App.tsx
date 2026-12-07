@@ -15,13 +15,25 @@ import {
   syncSettingsRaportMapIntoWaliKelasList,
   syncWaliKelasListIntoSettings
 } from './lib/waliKelasService';
+import {
+  KALENDER_LOCAL_STORAGE_KEY,
+  KALENDER_SEEDED_FLAG_KEY,
+  OFFICIAL_ALMALIKI_KALENDER_EVENTS,
+  checkAndTriggerUpcomingAgendaNotifications,
+  deleteKalenderRowFromDirectTable,
+  loadKalenderFromAllSupabaseStores,
+  mergeWithOfficialAlMalikiEvents,
+  saveKalenderToAllSupabaseStores,
+  sortKalenderEvents,
+  subscribeKalenderFromAllSupabaseStores
+} from './lib/kalenderAkademikService';
 import { calculateGuruAttendanceScore } from './lib/guruAttendanceScoring';
 import { 
   DEFAULT_SPREADSHEET_ID, DEFAULT_SETTINGS, INITIAL_SANTRI_LIST, 
   INITIAL_GURU_LIST, INITIAL_JADWAL_LIST, INITIAL_NADZHOM_LIST, 
   INITIAL_NILAI_LIST, INITIAL_ABSENSI_SANTRI, INITIAL_ABSENSI_GURU,
   INITIAL_SYAHRIYAH_LIST, INITIAL_UANG_SAKU_LIST, INITIAL_KURIKULUM_LIST,
-  INITIAL_PENGURUS_LIST, INITIAL_KALENDER_AKADEMIK, INITIAL_UJIAN_SANTRI_LIST,
+  INITIAL_PENGURUS_LIST, INITIAL_UJIAN_SANTRI_LIST,
   INITIAL_IZIN_MENGAJAR_LIST, INITIAL_SILABUS_MEMAKNAI
 } from './data';
 import {
@@ -375,23 +387,36 @@ export default function App() {
     }
   }, [pengurusList, session]);
   const [kalenderList, setKalenderList] = useState<KalenderAkademikEvent[]>(() => {
-    const saved = localStorage.getItem('sim_kalender');
+    const saved = localStorage.getItem(KALENDER_LOCAL_STORAGE_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as KalenderAkademikEvent[];
-        const filtered = parsed.filter(e => 
-          e.id !== 'EVT-001' && 
-          e.id !== 'EVT-002' && 
+        const filtered = parsed.filter(e =>
+          e.id !== 'EVT-001' &&
+          e.id !== 'EVT-002' &&
           !e.judul.toLowerCase().includes('rapat pleno dewan pengurus') &&
           !e.judul.toLowerCase().includes('pekan ujian muhafadzoh')
         );
-        localStorage.setItem('sim_kalender', JSON.stringify(filtered));
-        return filtered;
+        const hasSeededFlag = Boolean(localStorage.getItem(KALENDER_SEEDED_FLAG_KEY));
+        if (filtered.length === 0 || (!hasSeededFlag && !filtered.some(e => e.id?.startsWith('ALM-')))) {
+          const seeded = mergeWithOfficialAlMalikiEvents(filtered);
+          localStorage.setItem(KALENDER_LOCAL_STORAGE_KEY, JSON.stringify(seeded));
+          localStorage.setItem(KALENDER_SEEDED_FLAG_KEY, 'true');
+          return seeded;
+        }
+        const sorted = sortKalenderEvents(filtered);
+        localStorage.setItem(KALENDER_LOCAL_STORAGE_KEY, JSON.stringify(sorted));
+        return sorted;
       } catch {
-        return INITIAL_KALENDER_AKADEMIK;
+        return sortKalenderEvents(OFFICIAL_ALMALIKI_KALENDER_EVENTS);
       }
     }
-    return INITIAL_KALENDER_AKADEMIK;
+    const seeded = sortKalenderEvents(OFFICIAL_ALMALIKI_KALENDER_EVENTS);
+    try {
+      localStorage.setItem(KALENDER_LOCAL_STORAGE_KEY, JSON.stringify(seeded));
+      localStorage.setItem(KALENDER_SEEDED_FLAG_KEY, 'true');
+    } catch {}
+    return seeded;
   });
   const [ujianList, setUjianList] = useState<UjianSantriRecord[]>(() => {
     return safeReadArray<UjianSantriRecord>('sim_ujian_kitab', INITIAL_UJIAN_SANTRI_LIST);
@@ -577,10 +602,26 @@ export default function App() {
           localStorage.setItem('sim_pengurus', JSON.stringify(normalized));
         }
       }),
-      loadMasterDataFromSupabase<KalenderAkademikEvent[]>('kalender').then((data) => {
-        if (data && Array.isArray(data)) {
-          setKalenderList(data);
-          localStorage.setItem('sim_kalender', JSON.stringify(data));
+      loadKalenderFromAllSupabaseStores().then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          const hasOfficial = data.some(e => e.id?.startsWith('ALM-'));
+          const alreadySeeded = Boolean(localStorage.getItem(KALENDER_SEEDED_FLAG_KEY));
+          if (!hasOfficial && !alreadySeeded) {
+            const merged = mergeWithOfficialAlMalikiEvents(data);
+            setKalenderList(merged);
+            localStorage.setItem(KALENDER_SEEDED_FLAG_KEY, 'true');
+            saveKalenderToAllSupabaseStores(merged);
+          } else {
+            const sorted = sortKalenderEvents(data);
+            setKalenderList(sorted);
+            localStorage.setItem(KALENDER_LOCAL_STORAGE_KEY, JSON.stringify(sorted));
+          }
+        } else {
+          // Tabel kalender masih kosong di Supabase: otomatis isi jadwal resmi Al Maliki
+          const seeded = sortKalenderEvents(OFFICIAL_ALMALIKI_KALENDER_EVENTS);
+          setKalenderList(seeded);
+          localStorage.setItem(KALENDER_SEEDED_FLAG_KEY, 'true');
+          saveKalenderToAllSupabaseStores(seeded);
         }
       }),
       loadMasterDataFromSupabase<UjianSantriRecord[]>('ujian_kitab').then((data) => {
@@ -736,10 +777,11 @@ export default function App() {
         localStorage.setItem('sim_kurikulum', JSON.stringify(data));
       }
     });
-    const unsubKalender = subscribeMasterDataFromSupabase<KalenderAkademikEvent[]>('kalender', (data) => {
+    const unsubKalender = subscribeKalenderFromAllSupabaseStores((data) => {
       if (data && Array.isArray(data)) {
-        setKalenderList(data);
-        localStorage.setItem('sim_kalender', JSON.stringify(data));
+        const sorted = sortKalenderEvents(data);
+        setKalenderList(sorted);
+        localStorage.setItem(KALENDER_LOCAL_STORAGE_KEY, JSON.stringify(sorted));
       }
     });
     const unsubUjian = subscribeMasterDataFromSupabase<UjianSantriRecord[]>('ujian_kitab', (data) => {
@@ -1773,6 +1815,13 @@ export default function App() {
     saveMasterDataToSupabase('pengurus', updatedList);
   };
 
+  // Otomatis cek pengingat agenda H-1 & Hari-H untuk System Notification berlogo resmi
+  useEffect(() => {
+    if (kalenderList.length > 0) {
+      checkAndTriggerUpcomingAgendaNotifications(kalenderList).catch(() => {});
+    }
+  }, [kalenderList]);
+
   // Kalender Akademik Handlers
   const handleSaveKalender = (evt: KalenderAkademikEvent) => {
     const existingIdx = kalenderList.findIndex(e => e.id === evt.id);
@@ -1783,16 +1832,23 @@ export default function App() {
     } else {
       updated = [evt, ...kalenderList];
     }
-    setKalenderList(updated);
-    localStorage.setItem('sim_kalender', JSON.stringify(updated));
-    saveMasterDataToSupabase('kalender', updated);
+    const sorted = sortKalenderEvents(updated);
+    setKalenderList(sorted);
+    saveKalenderToAllSupabaseStores(sorted);
+  };
+
+  const handleBatchSaveKalender = async (events: KalenderAkademikEvent[]) => {
+    const sorted = sortKalenderEvents(events);
+    setKalenderList(sorted);
+    localStorage.setItem(KALENDER_SEEDED_FLAG_KEY, 'true');
+    await saveKalenderToAllSupabaseStores(sorted);
   };
 
   const handleDeleteKalender = (id: string) => {
-    const updated = kalenderList.filter(e => e.id !== id);
+    const updated = sortKalenderEvents(kalenderList.filter(e => e.id !== id));
     setKalenderList(updated);
-    localStorage.setItem('sim_kalender', JSON.stringify(updated));
-    saveMasterDataToSupabase('kalender', updated);
+    deleteKalenderRowFromDirectTable(id);
+    saveKalenderToAllSupabaseStores(updated);
   };
 
   // Ujian Santri Handlers
@@ -2265,6 +2321,7 @@ export default function App() {
         onBatchUpdatePengurus={handleBatchUpdatePengurus}
         onSaveKalender={handleSaveKalender}
         onDeleteKalender={handleDeleteKalender}
+        onBatchSaveKalender={handleBatchSaveKalender}
         onSaveUjianSantri={handleSaveUjianSantri}
         onApproveIzinMengajar={handleApproveIzinMengajar}
         onSubmitIzinMengajar={handleAddIzinMengajar}

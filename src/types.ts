@@ -141,6 +141,8 @@ export interface KalenderAkademikEvent {
   judul: string;
   tanggalMulai: string; // YYYY-MM-DD
   tanggalSelesai?: string;
+  tanggalHijriyah?: string; // contoh: "2 Rajab" atau "2 Rajab 1448 H"
+  semester?: 'Semester Ganjil' | 'Semester Genap';
   waktu?: string; // contoh: "19.30 WIB - Selesai"
   kategori: 'Rapat' | 'Ujian' | 'Libur' | 'Pengajian' | 'Kegiatan' | 'Peringatan';
   lokasi: string;

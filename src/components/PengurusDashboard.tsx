@@ -13,6 +13,7 @@ import { PengurusNilaiUjianQuickInput } from './PengurusNilaiUjianQuickInput';
 import { PengurusDynamicIslandWarta } from './PengurusDynamicIslandWarta';
 import { PengurusSilabusJadwalCard } from './PengurusSilabusJadwalCard';
 import { ExamQrScannerModal } from './ExamQrScannerModal';
+import { KalenderAkademikPanel } from './KalenderAkademikPanel';
 import { createDefaultUjianConfig, mergeUjianConfigWithDefaults } from '../lib/ujianExamHelpers';
 import { loadMasterDataFromFirestore, subscribeMasterDataFromFirestore } from '../firebase';
 import { 
@@ -2947,55 +2948,12 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 
         {/* ===================== TAB 4: KALENDER & AGENDA ===================== */}
         {activeTab === 'kalender' && (
-          <div className="space-y-4 sm:space-y-6">
-            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 flex justify-between items-center">
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-white text-gold-3d">
-                  Kalender Akademik & Agenda Madrasah Diniyah
-                </h2>
-                <p className="text-xs text-emerald-200">
-                  Agenda rapat, pengajian akbar, dan ujian semester yang disinkronkan langsung dari Admin.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-              {kalenderList.map(evt => (
-                <div
-                  key={evt.id}
-                  data-pengurus-reveal
-                  className={`card-3d-glass rounded-2xl p-4 sm:p-5 border-t border-l border-b-2 border-r border-black/60 space-y-3 ${
-                    evt.isUrgentNotif ? 'border-t-red-400/60 border-l-red-400/40 bg-red-950/20' : 'border-emerald-400/25'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      evt.kategori === 'Rapat' ? 'bg-red-500/20 text-red-300 border border-red-500/40' :
-                      evt.kategori === 'Ujian' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
-                      'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    }`}>
-                      {evt.kategori}
-                    </span>
-                    {evt.isUrgentNotif && (
-                      <span className="text-[10px] font-extrabold text-red-400 animate-pulse">
-                        🔥 Mendesak
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="font-bold text-white text-sm">{evt.judul}</h3>
-                  <p className="text-xs text-slate-300">{evt.deskripsi}</p>
-
-                  <div className="space-y-1 pt-2 border-t border-[#d4af37]/15 text-xs text-emerald-200 font-medium">
-                    <div>📅 {evt.tanggalMulai} {evt.tanggalSelesai ? `s/d ${evt.tanggalSelesai}` : ''}</div>
-                    {evt.waktu && <div>⏰ {evt.waktu}</div>}
-                    {evt.lokasi && <div>📍 {evt.lokasi}</div>}
-                    {evt.sasaran && <div className="text-[11px] text-slate-400">👥 {evt.sasaran}</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <KalenderAkademikPanel
+            kalenderList={kalenderList}
+            canEdit={false}
+            title="Kalender Akademik & Agenda Pondok Pesantren Salaf Al Maliki"
+            subtitle="Kalender Ganda Masehi & Hijriyah Real-Time beserta Pengingat Notifikasi HP"
+          />
         )}
 
         {/* ===================== TAB 5: PRESENSI MANUAL SELURUH SANTRI ===================== */}

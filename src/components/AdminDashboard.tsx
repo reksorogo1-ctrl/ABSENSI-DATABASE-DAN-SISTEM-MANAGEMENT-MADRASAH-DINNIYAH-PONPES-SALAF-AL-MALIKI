@@ -60,6 +60,8 @@ import {
 import { OptionPanelWaliKelasManager, WaliKelasMonitoringTable } from './OptionPanelWaliKelasManager';
 import { WaliKelasClassHeaderBadge } from './WaliKelasClassHeaderBadge';
 import { WhatsAppDirectButton } from './WhatsAppDirectButton';
+import { KalenderAkademikPanel } from './KalenderAkademikPanel';
+import { formatHijriDayMonth } from '../lib/kalenderAkademikService';
 import { buildPengurusGreeting, formatWhatsAppDisplay } from '../lib/whatsappHelper';
 import { lookupTeacherWaNumber } from '../lib/waliKelasService';
 import {
@@ -154,6 +156,7 @@ interface AdminDashboardProps {
   onBatchUpdatePengurus?: (updatedList: Pengurus[]) => void;
   onSaveKalender?: (event: KalenderAkademikEvent) => void;
   onDeleteKalender?: (id: string) => void;
+  onBatchSaveKalender?: (events: KalenderAkademikEvent[]) => Promise<void> | void;
   onSaveUjianSantri?: (record: UjianSantriRecord) => void;
   onApproveIzinMengajar?: (id: string, ustadzPengganti: string, status: 'Disetujui' | 'Ditolak', catatan?: string) => void;
   onSubmitIzinMengajar?: (req: IzinMengajarRequest) => void;
@@ -236,6 +239,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onBatchUpdatePengurus,
   onSaveKalender,
   onDeleteKalender,
+  onBatchSaveKalender,
   onSaveUjianSantri,
   onApproveIzinMengajar,
   onSubmitIzinMengajar,
@@ -2703,19 +2707,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       });
     }
   }, [currentSelectedPengurus]);
-
-  // State Kalender Akademik Form
-  const [kalenderForm, setKalenderForm] = useState({
-    judul: '',
-    tanggalMulai: new Date().toISOString().split('T')[0],
-    tanggalSelesai: '',
-    kategori: 'Rapat' as 'Rapat' | 'Kegiatan' | 'Ujian' | 'Libur' | 'Pengajian',
-    deskripsi: '',
-    lokasi: 'Aula Utama Pondok',
-    waktu: '20.00 - 22.00 WIB',
-    isUrgentNotif: true,
-    sasaran: 'Seluruh Dewan Asatidz & Pengurus'
-  });
 
   // Konfigurasi Terpusat Ujian Muhafadzoh, Baca Kitab, Koreksian Kitab & Takziran (Supabase Realtime)
   const [ujianExamConfig, setUjianExamConfig] = useState<UjianExamGlobalConfig>(() =>
@@ -5764,13 +5755,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {evt.kategori}
                       </span>
                       {evt.isUrgentNotif && (
-                        <span className="text-[10px] text-red-400 font-bold animate-pulse">🔥 Mendesak</span>
+                        <span className="text-[10px] text-red-400 font-bold">Prioritas</span>
                       )}
                     </div>
                     <h4 className="font-bold text-white text-xs sm:text-sm">{evt.judul}</h4>
                     <p className="text-xs text-slate-300 line-clamp-2">{evt.deskripsi}</p>
                     <div className="pt-2 border-t border-[#d4af37]/15 text-[11px] text-emerald-300 font-mono">
-                      📅 {evt.tanggalMulai} {evt.waktu ? `• ${evt.waktu}` : ''}
+                      {evt.tanggalMulai} • {evt.tanggalHijriyah || formatHijriDayMonth(evt.tanggalMulai)}
                     </div>
                   </div>
                 ))}
@@ -6157,114 +6148,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* TAB: KALENDER AKADEMIK & AGENDA MADRASAH */}
         {activeTab === 'kalender' && (
-          <div className="space-y-6">
-            <div className="card-3d rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-emerald-500/20">
-              <div>
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#0b3824] border border-[#d4af37]/50 flex items-center justify-center text-[#d4af37] shadow">
-                    <Calendar className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-white text-gold-3d">
-                      Kalender Akademik & Agenda Madrasah Diniyah
-                    </h2>
-                    <p className="text-xs text-emerald-200/90">
-                      Kelola jadwal rapat, ujian, pengajian akbar, dan agenda pondok. Event mendesak/rapat otomatis muncul di Dashboard Pengurus.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  setActiveTab('pengaturan');
-                  setActiveControlSection('kelola_kalender');
-                }}
-                className="btn-3d-gold px-4 py-2.5 rounded-xl text-black font-extrabold text-xs flex items-center gap-2 shadow"
-              >
-                <PlusCircle className="w-4 h-4 text-black" />
-                <span>+ Buat Agenda / Rapat Baru</span>
-              </button>
-            </div>
-
-            {/* Grid Kartu Agenda */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {kalenderList.map(evt => (
-                <div
-                  key={evt.id}
-                  className={`card-3d-glass rounded-2xl p-5 border space-y-4 relative overflow-hidden ${
-                    evt.isUrgentNotif
-                      ? 'border-red-500/60 bg-red-950/20'
-                      : 'border-[#d4af37]/30'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2 border-b border-[#d4af37]/20 pb-3">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase ${
-                      evt.kategori === 'Rapat' ? 'bg-red-500/20 text-red-300 border border-red-500/40' :
-                      evt.kategori === 'Ujian' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
-                      'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    }`}>
-                      {evt.kategori}
-                    </span>
-
-                    {evt.isUrgentNotif && (
-                      <span className="px-2 py-0.5 rounded bg-red-600 text-white font-mono text-[9px] font-extrabold uppercase animate-pulse">
-                        🔥 Notif Pengurus Aktif
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-white text-base leading-snug">{evt.judul}</h3>
-                    <p className="text-xs text-slate-300 mt-2 line-clamp-3 leading-relaxed">
-                      {evt.deskripsi || 'Agenda resmi madrasah diniyah salafiyah.'}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5 pt-2 border-t border-[#d4af37]/15 text-xs text-emerald-200/90 font-medium">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-[#d4af37]" />
-                      <span>{evt.tanggalMulai} {evt.tanggalSelesai ? `s/d ${evt.tanggalSelesai}` : ''}</span>
-                    </div>
-                    {evt.waktu && (
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 text-[#d4af37]" />
-                        <span>{evt.waktu}</span>
-                      </div>
-                    )}
-                    {evt.lokasi && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-[#d4af37]">📍</span>
-                        <span className="truncate">{evt.lokasi}</span>
-                      </div>
-                    )}
-                    {evt.sasaran && (
-                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                        <span>👥</span>
-                        <span className="truncate">{evt.sasaran}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {onDeleteKalender && (
-                    <div className="flex justify-end pt-2">
-                      <button
-                        onClick={() => {
-                          if (window.confirm(`Hapus agenda "${evt.judul}"?`)) {
-                            onDeleteKalender(evt.id);
-                          }
-                        }}
-                        className="text-red-400 hover:text-red-300 text-xs font-bold flex items-center gap-1 transition"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Hapus Agenda</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <KalenderAkademikPanel
+            kalenderList={kalenderList}
+            canEdit={true}
+            onSaveKalender={onSaveKalender}
+            onDeleteKalender={onDeleteKalender}
+            onBatchSaveKalender={onBatchSaveKalender}
+          />
         )}
 
         {/* TAB UJIAN TERPISAH 1: MUHAFADZOH */}
@@ -12781,243 +12671,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* SECTION: KELOLA KALENDER AKADEMIK & NOTIFIKASI RAPAT */}
                 {activeControlSection === 'kelola_kalender' && (
-                  <div className="bg-[#052216]/90 border border-[#d4af37]/30 rounded-2xl p-5 space-y-6">
-                    <div className="flex items-center space-x-2 border-b border-[#d4af37]/20 pb-3">
-                      <Calendar className="w-5 h-5 text-[#d4af37]" />
-                      <div>
-                        <h4 className="text-sm font-bold text-white text-gold-3d">
-                          Kalender Akademik & Notifikasi Agenda Madrasah
-                        </h4>
-                        <p className="text-[11px] text-emerald-300">
-                          Sesuai permintaan Anda, ketika madrasah ada event/rapat, notifikasinya langsung muncul pada dashboard utama pengurus secara otomatis.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Form Input Event / Rapat Baru */}
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!kalenderForm.judul.trim()) {
-                          alert('Judul agenda wajib diisi!');
-                          return;
-                        }
-                        const newEvent: KalenderAkademikEvent = {
-                          id: `EVT-${Date.now().toString().slice(-4)}`,
-                          judul: kalenderForm.judul.trim(),
-                          tanggalMulai: kalenderForm.tanggalMulai,
-                          tanggalSelesai: kalenderForm.tanggalSelesai || undefined,
-                          kategori: kalenderForm.kategori,
-                          deskripsi: kalenderForm.deskripsi,
-                          lokasi: kalenderForm.lokasi,
-                          waktu: kalenderForm.waktu,
-                          isUrgentNotif: kalenderForm.isUrgentNotif,
-                          sasaran: kalenderForm.sasaran
-                        };
-                        if (onSaveKalender) {
-                          onSaveKalender(newEvent);
-                        }
-                        alert(`Agenda "${kalenderForm.judul}" berhasil disimpan! Notifikasi akan langsung tampil di Dashboard Pengurus.`);
-                        setKalenderForm({
-                          judul: '',
-                          tanggalMulai: new Date().toISOString().split('T')[0],
-                          tanggalSelesai: '',
-                          kategori: 'Rapat',
-                          deskripsi: '',
-                          lokasi: 'Aula Utama Pondok',
-                          waktu: '20.00 - 22.00 WIB',
-                          isUrgentNotif: true,
-                          sasaran: 'Seluruh Dewan Asatidz & Pengurus'
-                        });
-                      }}
-                      className="card-3d rounded-xl p-5 space-y-4 border border-[#d4af37]/30"
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-bold text-[#d4af37] block mb-1">
-                            Judul Agenda / Rapat:
-                          </label>
-                          <input
-                            type="text"
-                            value={kalenderForm.judul}
-                            onChange={(e) => setKalenderForm({ ...kalenderForm, judul: e.target.value })}
-                            className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white"
-                            placeholder="e.g. Rapat Pleno Evaluasi Semester Ganjil Dewan Asatidz"
-                            required
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-emerald-200 block mb-1">
-                            Kategori Agenda:
-                          </label>
-                          <select
-                            value={kalenderForm.kategori}
-                            onChange={(e) => setKalenderForm({ ...kalenderForm, kategori: e.target.value as any })}
-                            className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white"
-                          >
-                            <option value="Rapat">Rapat Dewan Pengurus / Asatidz</option>
-                            <option value="Ujian">Ujian Madrasah / Semester</option>
-                            <option value="Pengajian">Pengajian Kitab Akbar</option>
-                            <option value="Kegiatan">Kegiatan Santri / Pondok</option>
-                            <option value="Libur">Libur Madrasah</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-emerald-200 block mb-1">
-                            Tanggal Pelaksanaan:
-                          </label>
-                          <input
-                            type="date"
-                            value={kalenderForm.tanggalMulai}
-                            onChange={(e) => setKalenderForm({ ...kalenderForm, tanggalMulai: e.target.value })}
-                            className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white"
-                            required
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-emerald-200 block mb-1">
-                            Waktu / Jam:
-                          </label>
-                          <input
-                            type="text"
-                            value={kalenderForm.waktu}
-                            onChange={(e) => setKalenderForm({ ...kalenderForm, waktu: e.target.value })}
-                            className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white"
-                            placeholder="e.g. 20.00 - 22.00 WIB"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-emerald-200 block mb-1">
-                            Lokasi Kegiatan:
-                          </label>
-                          <input
-                            type="text"
-                            value={kalenderForm.lokasi}
-                            onChange={(e) => setKalenderForm({ ...kalenderForm, lokasi: e.target.value })}
-                            className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white"
-                            placeholder="e.g. Gedung Aula Pondok"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-emerald-200 block mb-1">
-                          Sasaran Peserta Agenda:
-                        </label>
-                        <input
-                          type="text"
-                          value={kalenderForm.sasaran}
-                          onChange={(e) => setKalenderForm({ ...kalenderForm, sasaran: e.target.value })}
-                          className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white"
-                          placeholder="e.g. Seluruh Dewan Asatidz & Pengurus Harian"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-emerald-200 block mb-1">
-                          Keterangan / Deskripsi Acara:
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={kalenderForm.deskripsi}
-                          onChange={(e) => setKalenderForm({ ...kalenderForm, deskripsi: e.target.value })}
-                          className="w-full bg-[#02180e] border border-[#d4af37]/40 rounded-xl p-2.5 text-xs text-white resize-none"
-                          placeholder="Tuliskan agenda rapat atau rincian kegiatan..."
-                        />
-                      </div>
-
-                      <div className="flex items-center gap-3 bg-[#02180e] p-3 rounded-xl border border-[#d4af37]/25">
-                        <input
-                          type="checkbox"
-                          id="urgentToggle"
-                          checked={kalenderForm.isUrgentNotif}
-                          onChange={(e) => setKalenderForm({ ...kalenderForm, isUrgentNotif: e.target.checked })}
-                          className="w-4 h-4 accent-[#d4af37]"
-                        />
-                        <label htmlFor="urgentToggle" className="text-xs text-white font-bold cursor-pointer">
-                          🔥 Aktifkan Notifikasi Mendesak (Langsung Muncul Banner Merah di Dasbor Pengurus)
-                        </label>
-                      </div>
-
-                      <div className="text-right pt-2 border-t border-[#d4af37]/20">
-                        <button
-                          type="submit"
-                          className="btn-3d-gold px-6 py-2.5 text-black font-extrabold text-xs rounded-xl flex items-center gap-2 ml-auto shadow"
-                        >
-                          <PlusCircle className="w-4 h-4 text-black" />
-                          <span>Simpan Agenda & Terbitkan Notifikasi</span>
-                        </button>
-                      </div>
-                    </form>
-
-                    {/* Tabel Daftar Agenda Kalender */}
-                    <div className="space-y-2">
-                      <span className="text-xs text-[#d4af37] font-bold block">
-                        Daftar Agenda & Event Madrasah Terjadwal
-                      </span>
-                      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-[#d4af37]/25">
-                        <table className="w-full text-xs text-left min-w-[700px]">
-                          <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/30">
-                            <tr>
-                              <th className="p-3">Kategori</th>
-                              <th className="p-3">Judul Agenda</th>
-                              <th className="p-3">Tanggal & Waktu</th>
-                              <th className="p-3">Lokasi</th>
-                              <th className="p-3 text-center">Status Notif</th>
-                              <th className="p-3 text-center">Aksi</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#d4af37]/10 bg-[#020e08]/70">
-                            {kalenderList.map(evt => (
-                              <tr key={evt.id} className="hover:bg-[#d4af37]/5">
-                                <td className="p-3">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    evt.kategori === 'Rapat' ? 'bg-red-950 text-red-300 border border-red-500/40' :
-                                    evt.kategori === 'Ujian' ? 'bg-amber-950 text-amber-300 border border-amber-500/40' :
-                                    'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
-                                  }`}>
-                                    {evt.kategori}
-                                  </span>
-                                </td>
-                                <td className="p-3 font-bold text-white">{evt.judul}</td>
-                                <td className="p-3 text-slate-300 font-mono">{evt.tanggalMulai} {evt.waktu ? `(${evt.waktu})` : ''}</td>
-                                <td className="p-3 text-emerald-300">{evt.lokasi}</td>
-                                <td className="p-3 text-center">
-                                  {evt.isUrgentNotif ? (
-                                    <span className="px-2 py-0.5 rounded bg-red-600/30 text-red-300 border border-red-500/40 text-[10px] font-bold">
-                                      Muncul di Pengurus
-                                    </span>
-                                  ) : (
-                                    <span className="text-slate-400 text-[10px]">Normal</span>
-                                  )}
-                                </td>
-                                <td className="p-3 text-center">
-                                  {onDeleteKalender && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        if (window.confirm(`Hapus agenda "${evt.judul}"?`)) {
-                                          onDeleteKalender(evt.id);
-                                        }
-                                      }}
-                                      className="p-1 rounded bg-red-950/60 hover:bg-red-900 border border-red-500/30 text-red-300"
-                                      title="Hapus Agenda"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
+                  <KalenderAkademikPanel
+                    kalenderList={kalenderList}
+                    canEdit={true}
+                    onSaveKalender={onSaveKalender}
+                    onDeleteKalender={onDeleteKalender}
+                    onBatchSaveKalender={onBatchSaveKalender}
+                  />
                 )}
 
                 {/* SECTION: KELOLA UJIAN MUHAFADZOH, KOREKSIAN KITAB, BACA KITAB, & TAKZIRAN UJIAN */}
