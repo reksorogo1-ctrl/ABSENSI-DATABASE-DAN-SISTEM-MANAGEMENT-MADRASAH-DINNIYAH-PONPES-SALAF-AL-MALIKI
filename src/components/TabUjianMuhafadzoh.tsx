@@ -11,7 +11,10 @@ import {
   BookOpen,
   Layers,
   Medal,
-  RotateCcw
+  RotateCcw,
+  Calendar,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -37,6 +40,8 @@ import {
 import {
   KELAS_MADRASAH_LIST,
   evaluateMuhafadzohKategori,
+  formatTanggalIndoSingkat,
+  getJadwalUjianForKelas,
   getTargetForKelas,
   resolveDefaultHafalanFromSantri
 } from '../lib/ujianExamHelpers';
@@ -180,8 +185,23 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
       const hafalanGanjil = rec ? rec.hafalanGanjil : defaults.hafalanGanjil;
       const hafalanGenap = rec ? rec.hafalanGenap : defaults.hafalanGenap;
 
-      const statusGanjil = evaluateMuhafadzohKategori(hafalanGanjil, targetCfg.targetGanjil);
-      const statusGenap = evaluateMuhafadzohKategori(hafalanGenap, targetCfg.targetGenap);
+      const rawGanjil: 'JAYYID' | 'MUTAWASIT' | 'RODI' =
+        rec?.statusGanjil ||
+        (rec
+          ? evaluateMuhafadzohKategori(hafalanGanjil, targetCfg.targetGanjil)
+          : s.kategoriMhf === 'RODI'
+          ? 'RODI'
+          : 'JAYYID');
+      const rawGenap: 'JAYYID' | 'MUTAWASIT' | 'RODI' =
+        rec?.statusGenap ||
+        (rec
+          ? evaluateMuhafadzohKategori(hafalanGenap, targetCfg.targetGenap)
+          : s.kategoriMhf === 'RODI'
+          ? 'RODI'
+          : 'JAYYID');
+
+      const statusGanjil: 'JAYYID' | 'RODI' = rawGanjil === 'RODI' ? 'RODI' : 'JAYYID';
+      const statusGenap: 'JAYYID' | 'RODI' = rawGenap === 'RODI' ? 'RODI' : 'JAYYID';
 
       const isRodi =
         semesterView === 'GANJIL'
@@ -194,10 +214,10 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
 
       const alasanKekurangan: string[] = [];
       if (statusGanjil === 'RODI' && semesterView !== 'GENAP') {
-        alasanKekurangan.push(`Ganjil ${hafalanGanjil}/${targetCfg.targetGanjil} bait`);
+        alasanKekurangan.push('Ganjil: Rodi');
       }
       if (statusGenap === 'RODI' && semesterView !== 'GANJIL') {
-        alasanKekurangan.push(`Genap ${hafalanGenap}/${targetCfg.targetGenap} bait`);
+        alasanKekurangan.push('Genap: Rodi');
       }
 
       return {
@@ -216,7 +236,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
         alasanKekurangan: alasanKekurangan.join(' · '),
         statusHerGanjil: rec?.statusHerGanjil || 'Belum Her',
         statusHerGenap: rec?.statusHerGenap || 'Belum Her',
-        score: Number(s.nilaiMuhafadzoh ?? 90)
+        score: isRodi ? 40 : 100
       };
     });
   }, [santriList, config, recordMap, semesterView]);
@@ -310,17 +330,42 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
     );
   }, [config.muhafadzohAngkatanRanking]);
 
-  // Simpan perubahan hafalan Ganjil / Genap santri ke Firestore
-  const handleUpdateHafalan = async (
+  // Indikator Persentase Kelulusan Per Kelas (Jumlah Jayyid / Total Santri Kelas * 100%)
+  const classPassPercentages = useMemo(() => {
+    return KELAS_MADRASAH_LIST.map((kelas) => {
+      const list = enrichedList.filter((s) => s.kelas === kelas);
+      const total = list.length;
+      const jayyidCount = list.filter((s) => !s.isRodi).length;
+      const rodiCount = list.filter((s) => s.isRodi).length;
+      const percent = total > 0 ? Number(((jayyidCount / total) * 100).toFixed(1)) : 0;
+      const jadwal = getJadwalUjianForKelas(config, kelas);
+      return {
+        kelas,
+        total,
+        jayyidCount,
+        rodiCount,
+        percent,
+        tanggalMuhafadzoh: jadwal.tanggalMuhafadzoh
+      };
+    });
+  }, [enrichedList, config]);
+
+  // Simpan perubahan status Jayyid / Rodi atau Status Her santri ke Supabase
+  const handleSelectMuhafadzohStatus = async (
     santri: (typeof enrichedList)[number],
-    field: 'hafalanGanjil' | 'hafalanGenap' | 'statusHerGanjil' | 'statusHerGenap',
-    value: number | string
+    semesterKey: 'GANJIL' | 'GENAP',
+    nextStatus: 'JAYYID' | 'RODI'
   ) => {
     const recId = `${santri.id}__${santri.tahun}`;
-    const nextGanjil =
-      field === 'hafalanGanjil' ? Number(value) || 0 : santri.hafalanGanjil;
-    const nextGenap =
-      field === 'hafalanGenap' ? Number(value) || 0 : santri.hafalanGenap;
+    const nextStatusGanjil: 'JAYYID' | 'RODI' =
+      semesterKey === 'GANJIL' ? nextStatus : santri.statusGanjil;
+    const nextStatusGenap: 'JAYYID' | 'RODI' =
+      semesterKey === 'GENAP' ? nextStatus : santri.statusGenap;
+
+    const nextHafalanGanjil =
+      nextStatusGanjil === 'JAYYID' ? santri.targetCfg.targetGanjil : 0;
+    const nextHafalanGenap =
+      nextStatusGenap === 'JAYYID' ? santri.targetCfg.targetGenap : 0;
 
     const newRec: MuhafadzohSemesterRecord = {
       id: recId,
@@ -328,8 +373,63 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
       namaSantri: santri.nama,
       kelas: santri.kelas,
       tahunAjaran: santri.tahun,
-      hafalanGanjil: nextGanjil,
-      hafalanGenap: nextGenap,
+      hafalanGanjil: nextHafalanGanjil,
+      hafalanGenap: nextHafalanGenap,
+      statusGanjil: nextStatusGanjil,
+      statusGenap: nextStatusGenap,
+      statusHerGanjil: nextStatusGanjil === 'JAYYID' ? 'Belum Her' : santri.statusHerGanjil,
+      statusHerGenap: nextStatusGenap === 'JAYYID' ? 'Belum Her' : santri.statusHerGenap,
+      updatedAt: new Date().toISOString()
+    };
+
+    const others = muhafadzohRecords.filter(
+      (r) => !(r.idSantri === santri.id && r.tahunAjaran === santri.tahun)
+    );
+    const nextList = [newRec, ...others];
+    setMuhafadzohRecords(nextList);
+    await saveMasterDataToFirestore('ujian_muhafadzoh_records', nextList);
+    setSavedNotice(
+      `Tersimpan real-time: ${santri.nama} — ${nextStatus === 'JAYYID' ? 'Jayyid (Lulus · 100)' : 'Rodi (Kurang · 40)'}`
+    );
+    window.setTimeout(() => setSavedNotice(null), 2200);
+
+    if (onUpdateSantriProfile) {
+      const hasRodi =
+        semesterView === 'GANJIL'
+          ? nextStatusGanjil === 'RODI'
+          : semesterView === 'GENAP'
+          ? nextStatusGenap === 'RODI'
+          : nextStatusGanjil === 'RODI' || nextStatusGenap === 'RODI';
+      const finalKat: 'JAYYID' | 'RODI' = hasRodi ? 'RODI' : 'JAYYID';
+      onUpdateSantriProfile({
+        ...santri,
+        kategoriMhf: finalKat,
+        nilaiMuhafadzoh: finalKat === 'RODI' ? 40 : 100,
+        kitabMuhafadzoh: santri.targetCfg.namaNadzhomGenap,
+        predikatMuhafadzoh:
+          finalKat === 'RODI'
+            ? 'Rodi (Perlu Mengulang / Wajib Her)'
+            : 'Jayyid (Lulus)'
+      });
+    }
+  };
+
+  const handleUpdateHafalan = async (
+    santri: (typeof enrichedList)[number],
+    field: 'statusHerGanjil' | 'statusHerGenap',
+    value: string
+  ) => {
+    const recId = `${santri.id}__${santri.tahun}`;
+    const newRec: MuhafadzohSemesterRecord = {
+      id: recId,
+      idSantri: santri.id,
+      namaSantri: santri.nama,
+      kelas: santri.kelas,
+      tahunAjaran: santri.tahun,
+      hafalanGanjil: santri.hafalanGanjil,
+      hafalanGenap: santri.hafalanGenap,
+      statusGanjil: santri.statusGanjil,
+      statusGenap: santri.statusGenap,
       statusHerGanjil:
         field === 'statusHerGanjil'
           ? (value as MuhafadzohSemesterRecord['statusHerGanjil'])
@@ -347,35 +447,8 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
     const nextList = [newRec, ...others];
     setMuhafadzohRecords(nextList);
     await saveMasterDataToFirestore('ujian_muhafadzoh_records', nextList);
-    setSavedNotice(`Tersimpan real-time: ${santri.nama}`);
+    setSavedNotice(`Status Her tersimpan real-time: ${santri.nama}`);
     window.setTimeout(() => setSavedNotice(null), 2200);
-
-    // Sinkronkan juga ke profil santri agar terbaca di Wali Santri
-    if (onUpdateSantriProfile) {
-      const sGanjil = evaluateMuhafadzohKategori(nextGanjil, santri.targetCfg.targetGanjil);
-      const sGenap = evaluateMuhafadzohKategori(nextGenap, santri.targetCfg.targetGenap);
-      const finalKat: 'JAYYID' | 'RODI' =
-        sGanjil === 'RODI' || sGenap === 'RODI' ? 'RODI' : 'JAYYID';
-      const pctScore = Math.min(
-        100,
-        Math.round(
-          ((nextGanjil / Math.max(1, santri.targetCfg.targetGanjil) +
-            nextGenap / Math.max(1, santri.targetCfg.targetGenap)) /
-            2) *
-            100
-        )
-      );
-      onUpdateSantriProfile({
-        ...santri,
-        kategoriMhf: finalKat,
-        nilaiMuhafadzoh: pctScore,
-        kitabMuhafadzoh: santri.targetCfg.namaNadzhomGenap,
-        predikatMuhafadzoh:
-          finalKat === 'RODI'
-            ? `RODI — Wajib Her (Ganjil ${nextGanjil}/${santri.targetCfg.targetGanjil}, Genap ${nextGenap}/${santri.targetCfg.targetGenap})`
-            : `JAYYID — Memenuhi Target (${nextGanjil + nextGenap} Bait)`
-      });
-    }
   };
 
   return (
@@ -395,9 +468,9 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-black text-white">Input Nilai Muhafadzoh</h2>
+              <h2 className="text-base font-black text-white">Input Nilai Muhafadzoh (Jayyid / Rodi)</h2>
               <p className="text-xs text-emerald-200/80">
-                Pilih kelas lalu ketik jumlah bait hafalan santri — tersimpan real-time.
+                Ketuk tombol Jayyid (Baik) atau Rodi (Kurang Baik) — persentase kelulusan kelas dihitung otomatis.
               </p>
             </div>
           </div>
@@ -416,14 +489,14 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                 TAB UJIAN MUHAFADZOH NADZHOM
               </h2>
               <p className="text-xs text-emerald-200/85 mt-0.5">
-                Penilaian hafalan Semester Ganjil & Genap per kelas, Tabel Her Rodi, Surat Takziran otomatis, Rekap sederhana, dan Peringkat Angkatan.
+                Penilaian cepat Jayyid (Baik · 100) vs Rodi (Kurang Baik · 40), indikator persentase kelulusan otomatis per kelas, dan sinkron ke Evaluasi Kenaikan Santri.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-mono tabular-nums text-emerald-300 mr-2">
-              {filteredList.length} Santri · {filteredList.filter((s) => s.isRodi).length} Wajib Her (Rodi)
+              {filteredList.length} Santri · {filteredList.filter((s) => s.isRodi).length} Rodi (Wajib Her)
             </span>
             <button
               type="button"
@@ -436,6 +509,51 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
           </div>
         </div>
       )}
+
+      {/* JADWAL PELAKSANAAN + INDIKATOR PERSENTASE KELULUSAN OTOMATIS PER KELAS */}
+      <div className="card-3d rounded-2xl p-4 border border-emerald-400/25 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/20 pb-2">
+          <div className="flex items-center gap-2 text-xs font-black text-emerald-200">
+            <Calendar className="w-4 h-4 text-emerald-400" />
+            <span>Jadwal Pelaksanaan &amp; Persentase Kelulusan Ujian Muhafadzoh Per Kelas</span>
+          </div>
+          <span className="text-[11px] font-mono tabular-nums text-emerald-300 font-bold">
+            Total Lulus Jayyid: {enrichedList.filter((s) => !s.isRodi).length}/{enrichedList.length} (
+            {enrichedList.length > 0
+              ? ((enrichedList.filter((s) => !s.isRodi).length / enrichedList.length) * 100).toFixed(1)
+              : '0.0'}
+            %)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {classPassPercentages.map((item) => (
+            <button
+              key={`mhf-pct-${item.kelas}`}
+              type="button"
+              onClick={() => setFilterKelas(filterKelas === item.kelas ? 'SEMUA' : item.kelas)}
+              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                filterKelas === item.kelas
+                  ? 'bg-[#083828] border-emerald-300'
+                  : 'bg-[#02110C] border-emerald-400/25 hover:border-emerald-400/50'
+              }`}
+            >
+              <div className="text-[10px] font-black text-emerald-300 uppercase truncate">
+                {item.kelas}
+              </div>
+              <div className="text-lg font-black font-mono tabular-nums text-white mt-0.5">
+                {item.percent}%
+              </div>
+              <div className="text-[10px] font-mono tabular-nums text-emerald-200/80">
+                {item.jayyidCount}/{item.total} Jayyid
+              </div>
+              <div className="text-[10px] text-amber-300/90 mt-1 truncate">
+                Tgl: {formatTanggalIndoSingkat(item.tanggalMuhafadzoh)}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* FILTER CONTROLS */}
       <div className="card-3d-glass p-4 rounded-2xl border border-emerald-400/25 space-y-3">
@@ -549,32 +667,33 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
 
         {groupedSantriByClass.map(([kelasName, santris]) => {
           const targetCfg = getTargetForKelas(config, kelasName);
+          const classJayyid = santris.filter((s) => !s.isRodi).length;
+          const classPct = santris.length > 0 ? ((classJayyid / santris.length) * 100).toFixed(1) : '0.0';
           return (
             <div
               key={`mhf-kelas-${kelasName}`}
               className="card-3d rounded-2xl border border-[#d4af37]/30 overflow-hidden bg-[#020e08]/95"
             >
-              {/* Header Kelas + Info Nadzhom & Target */}
+              {/* Header Kelas + Persentase Kelulusan + Info Nadzhom */}
               <div className="p-4 bg-[#052216] border-b border-[#d4af37]/25 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2">
                 <div>
-                  <h4 className="text-sm font-black text-[#f5e298]">
-                    Kelas {kelasName} ({santris.length} Santri)
-                  </h4>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h4 className="text-sm font-black text-[#f5e298]">
+                      Kelas {kelasName} ({santris.length} Santri)
+                    </h4>
+                    <span className="text-xs font-mono tabular-nums font-black text-emerald-300 bg-emerald-950/90 border border-emerald-400/35 px-2.5 py-0.5 rounded">
+                      Kelulusan: {classPct}% ({classJayyid}/{santris.length} Jayyid)
+                    </span>
+                  </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-200/90 mt-1">
                     {semesterView !== 'GENAP' && (
                       <span>
-                        Ganjil: <strong className="text-white">{targetCfg.namaNadzhomGanjil}</strong> · Target{' '}
-                        <strong className="text-[#f5e298] font-mono tabular-nums">
-                          {targetCfg.targetGanjil} Bait
-                        </strong>
+                        Ganjil: <strong className="text-white">{targetCfg.namaNadzhomGanjil}</strong>
                       </span>
                     )}
                     {semesterView !== 'GANJIL' && (
                       <span>
-                        Genap: <strong className="text-white">{targetCfg.namaNadzhomGenap}</strong> · Target{' '}
-                        <strong className="text-[#f5e298] font-mono tabular-nums">
-                          {targetCfg.targetGenap} Bait
-                        </strong>
+                        Genap: <strong className="text-white">{targetCfg.namaNadzhomGenap}</strong>
                       </span>
                     )}
                   </div>
@@ -587,28 +706,22 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                     className="text-xs font-bold text-[#d4af37] hover:text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     <Sliders className="w-3.5 h-3.5" />
-                    <span>Ubah Nadzhom & Target</span>
+                    <span>Ubah Nadzhom &amp; Target</span>
                   </button>
                 )}
               </div>
 
               <div className="w-full max-w-full overflow-x-auto">
-                <table className="w-full text-xs text-left min-w-[720px]">
+                <table className="w-full text-xs text-left min-w-[700px]">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/20">
                     <tr>
                       <th className="p-3 w-12 text-center">No</th>
-                      <th className="p-3">Santri & NIS</th>
+                      <th className="p-3">Santri &amp; NIS</th>
                       {semesterView !== 'GENAP' && (
-                        <>
-                          <th className="p-3 text-center">Hafalan Ganjil (Bait)</th>
-                          <th className="p-3 text-center">Hasil Ganjil</th>
-                        </>
+                        <th className="p-3 text-center">Penilaian Ganjil</th>
                       )}
                       {semesterView !== 'GANJIL' && (
-                        <>
-                          <th className="p-3 text-center">Hafalan Genap (Bait)</th>
-                          <th className="p-3 text-center">Hasil Genap</th>
-                        </>
+                        <th className="p-3 text-center">Penilaian Genap</th>
                       )}
                       <th className="p-3 text-center">Status Akhir</th>
                       {!compactManualOnly && <th className="p-3 text-center">Aksi Detail</th>}
@@ -628,71 +741,77 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                         </td>
 
                         {semesterView !== 'GENAP' && (
-                          <>
-                            <td className="p-3 text-center">
-                              <div className="inline-flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  value={s.hafalanGanjil}
-                                  onChange={(e) =>
-                                    handleUpdateHafalan(s, 'hafalanGanjil', Number(e.target.value))
-                                  }
-                                  className="w-20 px-2 py-1 rounded-lg bg-[#03150c] border border-[#d4af37]/40 text-white font-mono tabular-nums text-center font-bold"
-                                />
-                                <span className="text-[11px] text-zinc-400 font-mono tabular-nums">
-                                  / {s.targetCfg.targetGanjil}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="p-3 text-center font-mono font-bold">
-                              {s.statusGanjil === 'RODI' ? (
-                                <span className="text-red-400">RODI (Kurang Target)</span>
-                              ) : (
-                                <span className="text-emerald-400">JAYYID (Tercapai)</span>
-                              )}
-                            </td>
-                          </>
+                          <td className="p-3 text-center">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSelectMuhafadzohStatus(s, 'GANJIL', 'JAYYID')}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1 border cursor-pointer transition ${
+                                  s.statusGanjil === 'JAYYID'
+                                    ? 'bg-emerald-700 border-emerald-300 text-white shadow'
+                                    : 'bg-[#03150c] border-emerald-500/30 text-emerald-200 hover:bg-emerald-950'
+                                }`}
+                              >
+                                <ThumbsUp className="w-3.5 h-3.5" />
+                                <span>Jayyid</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectMuhafadzohStatus(s, 'GANJIL', 'RODI')}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1 border cursor-pointer transition ${
+                                  s.statusGanjil === 'RODI'
+                                    ? 'bg-rose-800 border-rose-300 text-white shadow'
+                                    : 'bg-[#03150c] border-rose-500/30 text-rose-200 hover:bg-rose-950'
+                                }`}
+                              >
+                                <ThumbsDown className="w-3.5 h-3.5" />
+                                <span>Rodi</span>
+                              </button>
+                            </div>
+                          </td>
                         )}
 
                         {semesterView !== 'GANJIL' && (
-                          <>
-                            <td className="p-3 text-center">
-                              <div className="inline-flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  value={s.hafalanGenap}
-                                  onChange={(e) =>
-                                    handleUpdateHafalan(s, 'hafalanGenap', Number(e.target.value))
-                                  }
-                                  className="w-20 px-2 py-1 rounded-lg bg-[#03150c] border border-[#d4af37]/40 text-white font-mono tabular-nums text-center font-bold"
-                                />
-                                <span className="text-[11px] text-zinc-400 font-mono tabular-nums">
-                                  / {s.targetCfg.targetGenap}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="p-3 text-center font-mono font-bold">
-                              {s.statusGenap === 'RODI' ? (
-                                <span className="text-red-400">RODI (Kurang Target)</span>
-                              ) : (
-                                <span className="text-emerald-400">JAYYID (Tercapai)</span>
-                              )}
-                            </td>
-                          </>
+                          <td className="p-3 text-center">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSelectMuhafadzohStatus(s, 'GENAP', 'JAYYID')}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1 border cursor-pointer transition ${
+                                  s.statusGenap === 'JAYYID'
+                                    ? 'bg-emerald-700 border-emerald-300 text-white shadow'
+                                    : 'bg-[#03150c] border-emerald-500/30 text-emerald-200 hover:bg-emerald-950'
+                                }`}
+                              >
+                                <ThumbsUp className="w-3.5 h-3.5" />
+                                <span>Jayyid</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectMuhafadzohStatus(s, 'GENAP', 'RODI')}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1 border cursor-pointer transition ${
+                                  s.statusGenap === 'RODI'
+                                    ? 'bg-rose-800 border-rose-300 text-white shadow'
+                                    : 'bg-[#03150c] border-rose-500/30 text-rose-200 hover:bg-rose-950'
+                                }`}
+                              >
+                                <ThumbsDown className="w-3.5 h-3.5" />
+                                <span>Rodi</span>
+                              </button>
+                            </div>
+                          </td>
                         )}
 
                         <td className="p-3 text-center">
                           {s.kategoriAkhir === 'RODI' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-black text-red-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-black text-rose-400">
                               <AlertTriangle className="w-3.5 h-3.5" />
-                              <span>RODI · Wajib Her</span>
+                              <span>Rodi · 40 (Wajib Her)</span>
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-400">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>JAYYID</span>
+                              <span>Jayyid · 100 (Lulus)</span>
                             </span>
                           )}
                         </td>

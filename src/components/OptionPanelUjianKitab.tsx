@@ -10,6 +10,11 @@ import {
   Trash2,
   GraduationCap,
   CheckCircle2,
+  Lock,
+  Package,
+  Power,
+  QrCode,
+  ShieldCheck,
   Sliders
 } from 'lucide-react';
 import {
@@ -35,8 +40,13 @@ interface OptionPanelUjianKitabProps {
   kurikulumList: KurikulumKitabRecord[];
   santriList: Santri[];
   settings: AppSettings;
+  onSaveSettings?: (next: AppSettings) => void;
   onUpdateSantriProfile?: (updated: Santri) => void;
   onSaveUjianSantri?: (rec: UjianSantriRecord) => void;
+  onOpenJadwalUjianTab?: () => void;
+  onOpenKartuUjianModal?: (kelas?: string) => void;
+  onOpenQrAmplopModal?: () => void;
+  onOpenExamQrScanner?: () => void;
 }
 
 type OptionUjianSubTab = 'muhafadzoh' | 'baca_kitab' | 'koreksian' | 'takziran' | 'wali_sync';
@@ -47,8 +57,13 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
   kurikulumList,
   santriList,
   settings,
+  onSaveSettings,
   onUpdateSantriProfile,
-  onSaveUjianSantri
+  onSaveUjianSantri,
+  onOpenJadwalUjianTab,
+  onOpenKartuUjianModal,
+  onOpenQrAmplopModal,
+  onOpenExamQrScanner
 }) => {
   const [subTab, setSubTab] = useState<OptionUjianSubTab>('muhafadzoh');
   const [draft, setDraft] = useState<UjianExamGlobalConfig>(config);
@@ -255,6 +270,145 @@ export const OptionPanelUjianKitab: React.FC<OptionPanelUjianKitabProps> = ({
           <span>{saveNotice}</span>
         </div>
       )}
+
+      {/* SAKELAR UTAMA: STATUS MASA UJIAN TAHUNAN (ON / OFF) + INFO KARTU & AMPLOP */}
+      {(() => {
+        const isModeUjianOn = draft.modeUjianAktif !== false && settings.mode_ujian_aktif !== false;
+        const handleToggleModeUjianMaster = async () => {
+          const nextState = !isModeUjianOn;
+          const nextDraft: UjianExamGlobalConfig = {
+            ...draft,
+            modeUjianAktif: nextState
+          };
+          if (onSaveSettings) {
+            onSaveSettings({
+              ...settings,
+              mode_ujian_aktif: nextState,
+              tahun_pelajaran_ujian: draft.tahunPelajaranUjian || settings.tahun_pelajaran_ujian || settings.tahun_ajaran
+            });
+          }
+          await handleSaveConfigToFirestore(
+            nextDraft,
+            nextState
+              ? 'Mode Ujian Tahunan AKTIF (ON) — Scan QR Kartu Ujian & QR Amplop Soal dibuka penuh.'
+              : 'Mode Ujian Tahunan NONAKTIF (OFF) — Pemindai QR Ujian dikunci rapi agar kartu & QR amplop aman digunakan tahun depan.'
+          );
+        };
+
+        return (
+          <div className="rounded-2xl p-4 sm:p-5 bg-[#03140c] border border-emerald-400/30 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
+                    isModeUjianOn
+                      ? 'bg-emerald-900/60 border-emerald-400/60 text-emerald-300'
+                      : 'bg-rose-950/70 border-rose-500/40 text-rose-300'
+                  }`}
+                >
+                  {isModeUjianOn ? <ShieldCheck className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h5 className="text-sm font-extrabold text-white">
+                      Status Masa Ujian Tahunan (Mode Ujian)
+                    </h5>
+                    <span
+                      className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                        isModeUjianOn ? 'text-emerald-300' : 'text-rose-300'
+                      }`}
+                    >
+                      {isModeUjianOn ? '• AKTIF (ON)' : '• TERKUNCI (OFF)'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-emerald-200/80 leading-relaxed">
+                    Saat <b>ON</b>, fitur Scan QR Kartu Peserta Ujian dan Scan QR Belakang Amplop Soal aktif penuh. Saat <b>OFF</b>, seluruh pemindai QR Ujian terkunci rapi agar kartu peserta dan QR amplop soal dapat digunakan kembali di tahun ajaran berikutnya.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleToggleModeUjianMaster}
+                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-2 border cursor-pointer whitespace-nowrap shrink-0 transition-all ${
+                  isModeUjianOn
+                    ? 'bg-gradient-to-b from-emerald-600 to-emerald-800 border-emerald-300/60 text-white shadow-[0_6px_18px_rgba(16,185,129,0.28)]'
+                    : 'bg-gradient-to-b from-rose-900/90 to-rose-950 border-rose-400/50 text-rose-100'
+                }`}
+              >
+                <Power className="w-4 h-4" />
+                <span>{isModeUjianOn ? 'Mode Ujian: ON (Klik untuk Kunci)' : 'Mode Ujian: OFF (Klik untuk Aktifkan)'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-3 border-t border-emerald-400/15">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                  Tahun Pelajaran Kartu Ujian
+                </label>
+                <input
+                  type="text"
+                  value={draft.tahunPelajaranUjian || settings.tahun_pelajaran_ujian || settings.tahun_ajaran || '2026/2027 (1447/1448 H)'}
+                  onChange={(e) => setDraft({ ...draft, tahunPelajaranUjian: e.target.value })}
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#052216] border border-emerald-400/30 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                  Pengasuh / Mudirul Ma&apos;had (TTD Kartu)
+                </label>
+                <input
+                  type="text"
+                  value={draft.pengasuhKartuUjianNama || 'Romo KH. M. Saifuddin Amirin'}
+                  onChange={(e) => setDraft({ ...draft, pengasuhKartuUjianNama: e.target.value })}
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#052216] border border-emerald-400/30 text-xs text-white"
+                />
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                {onOpenJadwalUjianTab && (
+                  <button
+                    type="button"
+                    onClick={onOpenJadwalUjianTab}
+                    className="px-3 py-2 rounded-lg bg-[#072E21] hover:bg-[#0c4532] border border-emerald-400/35 text-[11px] font-bold text-emerald-100 cursor-pointer"
+                  >
+                    Atur Jadwal Ujian 6 Kelas
+                  </button>
+                )}
+                {onOpenKartuUjianModal && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenKartuUjianModal()}
+                    className="px-3 py-2 rounded-lg bg-[#072E21] hover:bg-[#0c4532] border border-emerald-400/35 text-[11px] font-bold text-emerald-100 cursor-pointer"
+                  >
+                    Cetak Kartu Ujian
+                  </button>
+                )}
+                {onOpenQrAmplopModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenQrAmplopModal}
+                    className="px-3 py-2 rounded-lg bg-[#072E21] hover:bg-[#0c4532] border border-emerald-400/35 text-[11px] font-bold text-emerald-100 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Package className="w-3.5 h-3.5" />
+                    <span>QR Amplop 6 Kelas</span>
+                  </button>
+                )}
+                {onOpenExamQrScanner && (
+                  <button
+                    type="button"
+                    onClick={onOpenExamQrScanner}
+                    className="px-3 py-2 rounded-lg btn-3d-gold text-black text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>Scan QR Ujian</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* SUB-TAB NAVIGASI OPTION PANEL */}
       <div className="flex flex-wrap gap-1.5 p-1.5 rounded-xl bg-[#03140c] border border-[#d4af37]/25">

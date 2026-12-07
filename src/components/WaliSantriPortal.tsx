@@ -87,7 +87,7 @@ export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
 
   useEffect(() => {
     let active = true;
-    loadMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_exam_config').then((d) => {
+    loadMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_config').then((d) => {
       if (active && d && typeof d === 'object') setUjianExamConfig(mergeUjianConfigWithDefaults(d, _kurikulumList));
     });
     loadMasterDataFromFirestore<MuhafadzohSemesterRecord[]>('ujian_muhafadzoh_records').then((d) => {
@@ -107,7 +107,7 @@ export const WaliSantriPortal: React.FC<WaliSantriPortalProps> = ({
     });
 
     const unsubs = [
-      subscribeMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_exam_config', (d) => {
+      subscribeMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_config', (d) => {
         if (active && d && typeof d === 'object') setUjianExamConfig(mergeUjianConfigWithDefaults(d, _kurikulumList));
       }),
       subscribeMasterDataFromFirestore<MuhafadzohSemesterRecord[]>('ujian_muhafadzoh_records', (d) => {

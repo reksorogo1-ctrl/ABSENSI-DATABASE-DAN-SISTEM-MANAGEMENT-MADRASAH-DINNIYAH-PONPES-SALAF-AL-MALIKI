@@ -48,6 +48,10 @@ export interface Santri {
   catatanMuhafadzoh?: string;
   kitabBaca?: string;
   kitabKoreksian?: string;
+  tempatLahir?: string;
+  tanggalLahir?: string;
+  ttl?: string;
+  nomorPesertaUjian?: string;
 }
 
 // Skema Objek Metadata Cloud Storage Skala Besar (Hingga ±5 TB)
@@ -497,6 +501,10 @@ export interface AppSettings {
 
   // Konfigurasi Format Kop Surat, Pemetaan Fan/Kitab & TTD Raport Bahasa Arab Resmi
   raport_arab_config?: RaportArabConfig;
+
+  // Sakelar Status Masa Ujian Tahunan (ON / OFF) & Tahun Pelajaran Kartu Ujian
+  mode_ujian_aktif?: boolean;
+  tahun_pelajaran_ujian?: string;
 }
 
 export interface RaportArabMapelMapping {
@@ -918,7 +926,31 @@ export interface UjianTakziranSettings {
   ukuranKertas: 'A4' | 'F4';
 }
 
+export type HariUjian = 'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | "Jum'at" | 'Sabtu';
+
+export interface JadwalUjianTulisItem {
+  hari: HariUjian;
+  jam1Waktu: string;
+  jam1Mapel: string;
+  jam2Waktu: string;
+  jam2Mapel: string;
+}
+
+export interface JadwalUjianKelasConfig {
+  kelas: string;
+  jadwalTulis: JadwalUjianTulisItem[];
+  tanggalMuhafadzoh: string;
+  tanggalKoreksian: string;
+  tanggalBacaKitab: string;
+  catatanUjian?: string;
+}
+
 export interface UjianExamGlobalConfig {
+  modeUjianAktif?: boolean;
+  tahunPelajaranUjian?: string;
+  pengasuhKartuUjianNama?: string;
+  pengasuhKartuUjianJabatan?: string;
+  jadwalUjianPerKelas?: Record<string, JadwalUjianKelasConfig>;
   muhafadzohTargets: MuhafadzohClassTargetConfig[];
   muhafadzohRekapRows: MuhafadzohRekapRowConfig[];
   muhafadzohAngkatanRanking: MuhafadzohAngkatanRankingRow[];
@@ -938,6 +970,8 @@ export interface MuhafadzohSemesterRecord {
   tahunAjaran: string;
   hafalanGanjil: number;
   hafalanGenap: number;
+  statusGanjil?: 'JAYYID' | 'RODI';
+  statusGenap?: 'JAYYID' | 'RODI';
   nilaiKelancaran?: number;
   statusHerGanjil?: 'Belum Her' | 'Sedang Her' | 'Lulus Her';
   statusHerGenap?: 'Belum Her' | 'Sedang Her' | 'Lulus Her';

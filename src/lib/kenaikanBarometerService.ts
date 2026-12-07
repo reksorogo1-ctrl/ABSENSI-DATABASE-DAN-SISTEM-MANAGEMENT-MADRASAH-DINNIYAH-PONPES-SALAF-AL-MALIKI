@@ -195,46 +195,48 @@ export function computeSantri5Barometer(params: {
   let muhafadzohScore: number;
   let muhafadzohStatusText: string;
   if (mhfRec) {
-    const pctGanjil = Math.min(
-      100,
-      Math.round((mhfRec.hafalanGanjil / Math.max(1, targetCfg.targetGanjil)) * 100)
-    );
-    const pctGenap = Math.min(
-      100,
-      Math.round((mhfRec.hafalanGenap / Math.max(1, targetCfg.targetGenap)) * 100)
-    );
+    const resolvedStatusGanjil: 'JAYYID' | 'RODI' =
+      mhfRec.statusGanjil ||
+      (mhfRec.hafalanGanjil >= targetCfg.targetGanjil ? 'JAYYID' : 'RODI');
+    const resolvedStatusGenap: 'JAYYID' | 'RODI' =
+      mhfRec.statusGenap ||
+      (mhfRec.hafalanGenap >= targetCfg.targetGenap ? 'JAYYID' : 'RODI');
+
     if (isSemester1) {
-      muhafadzohScore = pctGanjil;
+      muhafadzohScore = resolvedStatusGanjil === 'JAYYID' ? 100 : 40;
       muhafadzohStatusText =
-        mhfRec.hafalanGanjil >= targetCfg.targetGanjil
+        resolvedStatusGanjil === 'JAYYID'
           ? 'Jayyid'
           : mhfRec.statusHerGanjil === 'Lulus Her'
           ? 'Lulus Her'
           : 'Rodi';
     } else if (isSemester2) {
-      muhafadzohScore = pctGenap;
+      muhafadzohScore = resolvedStatusGenap === 'JAYYID' ? 100 : 40;
       muhafadzohStatusText =
-        mhfRec.hafalanGenap >= targetCfg.targetGenap
+        resolvedStatusGenap === 'JAYYID'
           ? 'Jayyid'
           : mhfRec.statusHerGenap === 'Lulus Her'
           ? 'Lulus Her'
           : 'Rodi';
     } else {
-      muhafadzohScore = Math.round((pctGanjil + pctGenap) / 2);
-      muhafadzohStatusText =
-        mhfRec.hafalanGanjil >= targetCfg.targetGanjil &&
-        mhfRec.hafalanGenap >= targetCfg.targetGenap
-          ? 'Jayyid'
-          : 'Rodi';
+      const bothJayyid = resolvedStatusGanjil === 'JAYYID' && resolvedStatusGenap === 'JAYYID';
+      muhafadzohScore =
+        resolvedStatusGanjil === 'JAYYID' && resolvedStatusGenap === 'JAYYID'
+          ? 100
+          : resolvedStatusGanjil === 'RODI' && resolvedStatusGenap === 'RODI'
+          ? 40
+          : 70;
+      muhafadzohStatusText = bothJayyid ? 'Jayyid' : 'Rodi';
     }
+  } else if (santri.kategoriMhf === 'JAYYID') {
+    muhafadzohScore = 100;
+    muhafadzohStatusText = 'Jayyid';
+  } else if (santri.kategoriMhf === 'RODI') {
+    muhafadzohScore = 40;
+    muhafadzohStatusText = 'Rodi';
   } else {
-    muhafadzohScore = Math.max(0, Math.min(100, Math.round(Number(santri.nilaiMuhafadzoh ?? 90))));
-    muhafadzohStatusText =
-      santri.kategoriMhf === 'RODI' || muhafadzohScore < 70
-        ? 'Rodi'
-        : muhafadzohScore >= 85
-        ? 'Jayyid'
-        : 'Mutawasit';
+    muhafadzohScore = Math.max(0, Math.min(100, Math.round(Number(santri.nilaiMuhafadzoh ?? 100))));
+    muhafadzohStatusText = muhafadzohScore < 70 ? 'Rodi' : 'Jayyid';
   }
 
   // 3. Baca Kitab

@@ -12,6 +12,7 @@ import {
   mergeRaportArabConfig,
   OFFICIAL_LOGO_MADRASAH_RAPORT,
   OFFICIAL_LOGO_PONDOK_RAPORT,
+  OFFICIAL_TTD_PENGASUH_RAPORT,
   resolveArabicMapel,
   toArabicIndicDigits,
   translateKelasToArabic,
@@ -471,12 +472,13 @@ export const ArabicRaportPrintModal: React.FC<ArabicRaportPrintModalProps> = ({
               {/* KANAN (Anak pertama pada dir="rtl"): المدرّس (Wali Kelas) */}
               <div className="flex flex-col items-center justify-between min-h-[104px]">
                 <div className="font-bold text-base">المدرّس</div>
-                <div className="h-12 flex items-center justify-center my-1">
+                <div className="h-14 flex items-center justify-center my-1">
                   {waliInfo.ttdUrl ? (
                     <img
                       src={waliInfo.ttdUrl}
                       alt={`Tanda Tangan ${waliInfo.nama}`}
-                      className="max-h-12 max-w-[160px] object-contain"
+                      style={{ mixBlendMode: 'multiply' }}
+                      className="max-h-14 max-w-[160px] object-contain"
                     />
                   ) : null}
                 </div>
@@ -488,17 +490,16 @@ export const ArabicRaportPrintModal: React.FC<ArabicRaportPrintModalProps> = ({
               {/* KIRI (Anak kedua pada dir="rtl"): المدير (Pengasuh Pondok) */}
               <div className="flex flex-col items-center justify-between min-h-[104px]">
                 <div className="font-bold text-base">المدير</div>
-                <div className="h-12 flex items-center justify-center my-1">
-                  {config.pengasuhTtdUrl ? (
-                    <img
-                      src={config.pengasuhTtdUrl}
-                      alt={`Tanda Tangan ${config.pengasuhNama}`}
-                      className="max-h-12 max-w-[160px] object-contain"
-                    />
-                  ) : null}
+                <div className="h-14 flex items-center justify-center my-1">
+                  <img
+                    src={config.pengasuhTtdUrl || OFFICIAL_TTD_PENGASUH_RAPORT}
+                    alt={`Tanda Tangan ${config.pengasuhNama}`}
+                    style={{ mixBlendMode: 'multiply' }}
+                    className="max-h-14 max-w-[170px] object-contain"
+                  />
                 </div>
                 <div className="font-bold underline underline-offset-4">
-                  {config.pengasuhNama || '........................'}
+                  {config.pengasuhNama || 'Romo KH. M. Saifuddin Amirin'}
                 </div>
               </div>
             </div>

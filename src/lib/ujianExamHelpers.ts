@@ -1,5 +1,8 @@
 import {
   BacaKitabClassConfig,
+  HariUjian,
+  JadwalUjianKelasConfig,
+  JadwalUjianTulisItem,
   KoreksianBatasMateriRow,
   KurikulumKitabRecord,
   MuhafadzohAngkatanRankingRow,
@@ -232,10 +235,179 @@ export function buildDefaultKoreksianBatasMateriFromKurikulum(
   return rows;
 }
 
+export const HARI_UJIAN_LIST: HariUjian[] = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  "Jum'at",
+  'Sabtu'
+];
+
+export const TATA_TERTIB_UJIAN_14: string[] = [
+  'Peserta ujian wajib hadir di ruang ujian selambat-lambatnya 15 menit sebelum ujian dimulai.',
+  'Peserta wajib membawa Kartu Peserta Ujian resmi dan dilarang keras meminjamkan kepada orang lain.',
+  'Peserta wajib mengenakan busana muslim/muslimah rapi, sopan, dan sesuai ketentuan Pondok Pesantren Salaf Al Maliki.',
+  'Peserta dilarang membawa catatan, kitab, buku, atau alat bantu elektronik (HP/kalkulator) ke dalam ruang ujian tanpa izin panitia.',
+  'Peserta wajib menempati tempat duduk sesuai nomor peserta masing-masing yang telah ditentukan panitia.',
+  'Peserta baru diperbolehkan mengerjakan soal setelah ada tanda/aba-aba resmi dari pengawas ruang ujian.',
+  'Peserta wajib mengisi identitas (Nama, Nomor Peserta, Kelas, dan Mata Pelajaran) pada lembar jawaban dengan jelas.',
+  'Selama ujian berlangsung, peserta wajib menjaga ketenangan, ketertiban, dan kekhidmatan ruang ujian.',
+  'Peserta dilarang keras bekerja sama, menyontek, atau memberi/menerima jawaban dalam bentuk apa pun.',
+  'Apabila terdapat soal yang kurang jelas atau rusak, peserta hanya diperbolehkan bertanya kepada pengawas ruang.',
+  'Peserta yang terlambat lebih dari 15 menit tidak diperkenankan masuk kecuali atas izin khusus Ketua Panitia Ujian.',
+  'Peserta dilarang meninggalkan ruang ujian sebelum waktu ujian berakhir kecuali dalam kondisi darurat seizin pengawas.',
+  'Peserta yang berhalangan hadir karena sakit/uzur syar\'i wajib melapor kepada panitia ujian paling lambat sebelum ujian dimulai.',
+  'Pelanggaran terhadap tata tertib ini dapat dikenakan sanksi akademik maupun takziran sesuai kebijakan Madrasah Diniyah.'
+];
+
+const DEFAULT_MAPEL_PER_KELAS_UJIAN: Record<string, string[]> = {
+  '1 TSANAWIYAH': ['Aqidatul Awam', 'Mabadi Fiqh', 'Nahwu Jurumiyah', 'Shorof Dasar', 'Akhlaq Lil Banin', 'Tajwid Hidayatus Shibyan', 'Imla & Pegon', 'Tarikh Nabi', 'Hadits Arbain', 'Khot Arab', 'Bahasa Arab', 'Praktek Ibadah'],
+  '2 TSANAWIYAH': ['Nahwu Jurumiyah', 'Shorof Maqsud', 'Fiqih Matan Taqrib', 'Tauhid Kifayatul Awam', 'Ta\'limul Muta\'allim', 'Hadits Bulughul Maram', 'Tarikh Khulafa', 'Tafsir Jalalain', 'Tajwid Tuhfatul Athfal', 'I\'lal & I\'rab', 'Bahasa Arab', 'Fasholatan'],
+  '3 TSANAWIYAH': ['Nahwu Imrithi', 'Shorof Kailani', 'Fiqih Fathul Qorib', 'Ushul Fiqh Mabadi', 'Tauhid Jawahirul Kalamiyah', 'Adabul Alim wal Muta\'allim', 'Hadits Riyadus Sholihin', 'Tafsir Jalalain', 'Musthalahul Hadits', 'Tarikh Tasyri\'', 'Faroidl Dasar', 'Balaghah Dasar'],
+  '1 ALIYAH': ['Alfiyah Ibnu Malik Jilid 1', 'Fiqih Fathul Qorib 2', 'Ushul Fiqh Waraqat', 'Tauhid Sanusiyah', 'Tafsir Jalalain', 'Hadits Bulughul Maram', 'Mantiq Sullamul Munawroq', 'Balaghah Jauharul Maknun', 'Qowaid Fiqhiyyah', 'Tarikh Islam', 'Faraidl Rahabiyah', 'Falak Dasar'],
+  '2 ALIYAH': ['Alfiyah Ibnu Malik Jilid 2', 'Fiqih Fathul Mu\'in', 'Ushul Fiqh Luma\'', 'Tafsir Ayat Ahkam', 'Hadits Sahih Muslim', 'Balaghah Bayan & Badi\'', 'Qowaidul Asasiyah', 'Tauhid Hudhudi', 'Mantiq Isagoge', 'Tarikh Tasyri\'', 'Faraidl Lanjut', 'Arudh Wal Qowafi'],
+  '3 ALIYAH': ['Alfiyah Ibnu Malik Khatam', 'Fiqih Fathul Wahhab', 'Ushul Fiqh Jam\'ul Jawami\'', 'Tafsir Ibn Katsir', 'Hadits Sahih Bukhari', 'Musthalah Baiquniyah', 'Balaghah Uqudul Juman', 'Qowaid Asybah wan Nadhoir', 'Tauhid Jauharut Tauhid', 'Bahtsul Masa\'il', 'Ilmu Falak', 'Khitobah & Dakwah']
+};
+
+export function buildDefaultJadwalUjianForKelas(
+  kelas: string,
+  kurikulumList: KurikulumKitabRecord[] = []
+): JadwalUjianKelasConfig {
+  const norm = (kelas || '1 TSANAWIYAH').trim().toUpperCase();
+  const kelasKurikulum = kurikulumList
+    .filter((k) => (k.kelas || '').trim().toUpperCase() === norm)
+    .map((k) => k.mapel.trim())
+    .filter(Boolean);
+
+  const fallbackPool =
+    DEFAULT_MAPEL_PER_KELAS_UJIAN[norm] || DEFAULT_MAPEL_PER_KELAS_UJIAN['1 TSANAWIYAH'];
+  const pool = kelasKurikulum.length >= 6 ? kelasKurikulum : fallbackPool;
+
+  const jadwalTulis: JadwalUjianTulisItem[] = HARI_UJIAN_LIST.map((hari, idx) => ({
+    hari,
+    jam1Waktu: '15:30 - 16:30',
+    jam1Mapel: pool[(idx * 2) % pool.length] || fallbackPool[(idx * 2) % fallbackPool.length],
+    jam2Waktu: '16:30 - 17:30',
+    jam2Mapel: pool[(idx * 2 + 1) % pool.length] || fallbackPool[(idx * 2 + 1) % fallbackPool.length]
+  }));
+
+  return {
+    kelas: norm,
+    jadwalTulis,
+    tanggalMuhafadzoh: '2026-12-14',
+    tanggalKoreksian: '2026-12-15',
+    tanggalBacaKitab: '2026-12-16',
+    catatanUjian: 'Hadir 15 menit sebelum jadwal ujian dimulai dengan membawa Kartu Peserta Ujian.'
+  };
+}
+
+export function buildDefaultJadwalUjianPerKelas(
+  kurikulumList: KurikulumKitabRecord[] = []
+): Record<string, JadwalUjianKelasConfig> {
+  const result: Record<string, JadwalUjianKelasConfig> = {};
+  KELAS_MADRASAH_LIST.forEach((kelas) => {
+    result[kelas] = buildDefaultJadwalUjianForKelas(kelas, kurikulumList);
+  });
+  return result;
+}
+
+export function getJadwalUjianForKelas(
+  config: UjianExamGlobalConfig,
+  kelas: string,
+  kurikulumList: KurikulumKitabRecord[] = []
+): JadwalUjianKelasConfig {
+  const norm = (kelas || '1 TSANAWIYAH').trim().toUpperCase();
+  const saved = config.jadwalUjianPerKelas?.[norm];
+  if (saved && Array.isArray(saved.jadwalTulis) && saved.jadwalTulis.length > 0) {
+    return saved;
+  }
+  return buildDefaultJadwalUjianForKelas(norm, kurikulumList);
+}
+
+export const OFFICIAL_LOGO_KARTU_UJIAN =
+  'https://cdn.phototourl.com/anon/2026-12-07-8f80b749-2bbe-4f62-898c-122465887f1a.jpg';
+export const OFFICIAL_TTD_PENGASUH =
+  'https://cdn.phototourl.com/anon/2026-12-07-749e56f3-cb05-4ad6-b0a6-81a9eb0ce09d.jpg';
+
+export function encodeEnvelopeQrPayload(kelas: string, mapel?: string): string {
+  const norm = (kelas || '1 TSANAWIYAH').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (mapel && mapel.trim()) {
+    return `AMPLOP|${norm}|${mapel.trim()}`;
+  }
+  return `AMPLOP-UJIAN-${norm.replace(/\s+/g, '-')}`;
+}
+
+export function decodeEnvelopeQrPayload(
+  raw: string
+): { valid: boolean; kelas: string | null; mapel: string | null } {
+  const trimmed = (raw || '').trim();
+  const upper = trimmed.toUpperCase();
+
+  // Format utama: AMPLOP|[KELAS]|[MAPEL]
+  if (upper.startsWith('AMPLOP|')) {
+    const parts = trimmed.split('|');
+    const rawKelas = (parts[1] || '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+    const rawMapel = parts.slice(2).join('|').trim();
+    const matched = KELAS_MADRASAH_LIST.find((k) => k === rawKelas) || null;
+    return matched
+      ? { valid: true, kelas: matched, mapel: rawMapel || null }
+      : { valid: false, kelas: null, mapel: null };
+  }
+
+  // Format kompatibilitas lama: AMPLOP-UJIAN-[KELAS]
+  if (upper.startsWith('AMPLOP-UJIAN-')) {
+    const suffix = upper.replace('AMPLOP-UJIAN-', '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+    const matched = KELAS_MADRASAH_LIST.find((k) => k === suffix) || null;
+    return matched ? { valid: true, kelas: matched, mapel: null } : { valid: false, kelas: null, mapel: null };
+  }
+
+  return { valid: false, kelas: null, mapel: null };
+}
+
+export function encodeSantriExamQrPayload(santriId: string): string {
+  return `SANTRI-${(santriId || '').trim()}`;
+}
+
+export function decodeSantriExamQrPayload(raw: string): { valid: boolean; santriId: string | null } {
+  const trimmed = (raw || '').trim();
+  const upper = trimmed.toUpperCase();
+  if (!upper.startsWith('SANTRI-')) {
+    return { valid: false, santriId: null };
+  }
+  const santriId = trimmed.slice('SANTRI-'.length).trim();
+  return santriId ? { valid: true, santriId } : { valid: false, santriId: null };
+}
+
+export function getCurrentIndonesianExamDay(date: Date = new Date()): HariUjian {
+  const day = date.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  switch (day) {
+    case 1:
+      return 'Senin';
+    case 2:
+      return 'Selasa';
+    case 3:
+      return 'Rabu';
+    case 4:
+      return 'Kamis';
+    case 5:
+      return "Jum'at";
+    case 6:
+      return 'Sabtu';
+    default:
+      return 'Senin';
+  }
+}
+
 export function createDefaultUjianConfig(
   kurikulumList: KurikulumKitabRecord[] = []
 ): UjianExamGlobalConfig {
   return {
+    modeUjianAktif: true,
+    tahunPelajaranUjian: '2026/2027 (1447/1448 H)',
+    pengasuhKartuUjianNama: 'Romo KH. M. Saifuddin Amirin',
+    pengasuhKartuUjianJabatan: 'Mudirul Ma\'had / Pengasuh',
+    jadwalUjianPerKelas: buildDefaultJadwalUjianPerKelas(kurikulumList),
     muhafadzohTargets: DEFAULT_MUHAFADZOH_TARGETS,
     muhafadzohRekapRows: DEFAULT_REKAP_MUHAFADZOH_ROWS,
     muhafadzohAngkatanRanking: DEFAULT_ANGKATAN_RANKING_ROWS,
@@ -275,7 +447,34 @@ export function mergeUjianConfigWithDefaults(
     });
   }
 
+  const mergedJadwal: Record<string, JadwalUjianKelasConfig> = {
+    ...(def.jadwalUjianPerKelas || {})
+  };
+  if (loaded.jadwalUjianPerKelas && typeof loaded.jadwalUjianPerKelas === 'object') {
+    Object.entries(loaded.jadwalUjianPerKelas).forEach(([k, val]) => {
+      const norm = k.trim().toUpperCase();
+      if (val && typeof val === 'object') {
+        const base = mergedJadwal[norm] || buildDefaultJadwalUjianForKelas(norm, kurikulumList);
+        mergedJadwal[norm] = {
+          ...base,
+          ...val,
+          kelas: norm,
+          jadwalTulis:
+            Array.isArray(val.jadwalTulis) && val.jadwalTulis.length > 0
+              ? val.jadwalTulis
+              : base.jadwalTulis
+        };
+      }
+    });
+  }
+
   return {
+    modeUjianAktif:
+      typeof loaded.modeUjianAktif === 'boolean' ? loaded.modeUjianAktif : def.modeUjianAktif,
+    tahunPelajaranUjian: loaded.tahunPelajaranUjian || def.tahunPelajaranUjian,
+    pengasuhKartuUjianNama: loaded.pengasuhKartuUjianNama || def.pengasuhKartuUjianNama,
+    pengasuhKartuUjianJabatan: loaded.pengasuhKartuUjianJabatan || def.pengasuhKartuUjianJabatan,
+    jadwalUjianPerKelas: mergedJadwal,
     muhafadzohTargets:
       Array.isArray(loaded.muhafadzohTargets) && loaded.muhafadzohTargets.length > 0
         ? loaded.muhafadzohTargets

@@ -75,6 +75,8 @@ export const OFFICIAL_LOGO_MADRASAH_RAPORT =
   'https://cdn.phototourl.com/anon/2026-12-07-9d2f972f-1c93-457e-b670-69b8f7e8b82a.jpg';
 export const OFFICIAL_LOGO_PONDOK_RAPORT =
   'https://cdn.phototourl.com/anon/2026-12-07-8f80b749-2bbe-4f62-898c-122465887f1a.jpg';
+export const OFFICIAL_TTD_PENGASUH_RAPORT =
+  'https://cdn.phototourl.com/anon/2026-12-07-749e56f3-cb05-4ad6-b0a6-81a9eb0ce09d.jpg';
 
 export const DEFAULT_RAPORT_ARAB_CONFIG: RaportArabConfig = {
   namaLembagaArab: 'المعهد الاسلامي السلفي المالكي',
@@ -88,8 +90,8 @@ export const DEFAULT_RAPORT_ARAB_CONFIG: RaportArabConfig = {
   subjudulSemester2Arab: 'فصل الدراسية الثانية — المدرسة المعهد السلفى المالكي',
   tahunAjaranArab: '١٤٤٧ - ١٤٤٨ هـ / ٢٠٢٦ - ٢٠٢٧ م',
   kotaTanggalTtdArab: 'بيكالونجان، ............',
-  pengasuhNama: 'KH. Ahmad Musthofa Al-Maliki',
-  pengasuhTtdUrl: '',
+  pengasuhNama: 'Romo KH. M. Saifuddin Amirin',
+  pengasuhTtdUrl: OFFICIAL_TTD_PENGASUH_RAPORT,
   waliKelasMap: {
     '1 TSANAWIYAH': { nama: 'Ustazah Fina Nikmatul Kamelia', ttdUrl: '' },
     '2 TSANAWIYAH': { nama: 'Ustadz Ahmad Shobirin', ttdUrl: '' },
@@ -153,7 +155,7 @@ export function mergeRaportArabConfig(settings: AppSettings): RaportArabConfig {
     tahunAjaranArab: custom?.tahunAjaranArab || DEFAULT_RAPORT_ARAB_CONFIG.tahunAjaranArab,
     kotaTanggalTtdArab: custom?.kotaTanggalTtdArab || DEFAULT_RAPORT_ARAB_CONFIG.kotaTanggalTtdArab,
     pengasuhNama: custom?.pengasuhNama || DEFAULT_RAPORT_ARAB_CONFIG.pengasuhNama,
-    pengasuhTtdUrl: custom?.pengasuhTtdUrl || '',
+    pengasuhTtdUrl: custom?.pengasuhTtdUrl?.trim() || DEFAULT_RAPORT_ARAB_CONFIG.pengasuhTtdUrl,
     waliKelasMap,
     mapelArabMap: {
       ...DEFAULT_MAPEL_ARAB_MAP,

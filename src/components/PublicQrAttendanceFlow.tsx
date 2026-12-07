@@ -2,11 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   ArrowLeft,
+  Award,
+  BookOpen,
   Camera,
   CheckCircle2,
   Clock,
   Crosshair,
+  FileText,
   Loader2,
+  Lock,
   MapPin,
   QrCode,
   RefreshCw,
@@ -14,6 +18,8 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  ThumbsDown,
+  ThumbsUp,
   Upload,
   UserCheck,
   Users,
@@ -23,12 +29,24 @@ import {
   AbsensiGuruRecord,
   AbsensiSantriRecord,
   AppSettings,
+  BacaKitabRecord,
   GuruPengajar,
   JadwalPelajaran,
   KelasMadrasah,
+  KoreksianKitabRecord,
+  KoreksianStatus,
+  KurikulumKitabRecord,
+  MuhafadzohSemesterRecord,
+  NilaiUjianRecord,
   Santri,
+  UjianExamGlobalConfig,
 } from '../types';
 import { resolveLogos } from '../brand';
+import {
+  loadMasterDataFromFirestore,
+  saveMasterDataToFirestore,
+  subscribeMasterDataFromFirestore,
+} from '../firebase';
 import { DEFAULT_GEOFENCE_ZONE, GeofenceCheckResult, validateGeofence } from '../lib/geofencing';
 import {
   buildQrTeacherAttendanceRecord,
@@ -38,6 +56,16 @@ import {
   resolveActiveQrSchedule,
   resolveQrLessonSlot,
 } from '../lib/qrAttendanceService';
+import {
+  createDefaultUjianConfig,
+  decodeEnvelopeQrPayload,
+  decodeSantriExamQrPayload,
+  getBacaKitabRuleForKelas,
+  getCurrentIndonesianExamDay,
+  getJadwalUjianForKelas,
+  getTargetForKelas,
+  mergeUjianConfigWithDefaults,
+} from '../lib/ujianExamHelpers';
 import { getServerTime } from '../serverTime';
 
 interface PublicQrAttendanceFlowProps {
@@ -45,8 +73,13 @@ interface PublicQrAttendanceFlowProps {
   santriList: Santri[];
   jadwalList: JadwalPelajaran[];
   guruList: GuruPengajar[];
+  kurikulumList?: KurikulumKitabRecord[];
+  nilaiList?: NilaiUjianRecord[];
   onSaveAbsensiGuru: (records: AbsensiGuruRecord[]) => Promise<void> | void;
   onSaveAbsensiSantri: (records: AbsensiSantriRecord[]) => Promise<void> | void;
+  onSaveNilai?: (record: NilaiUjianRecord) => void;
+  onSaveBatchNilai?: (records: NilaiUjianRecord[]) => void;
+  onUpdateSantriProfile?: (updated: Santri) => void;
   onClose: () => void;
 }
 
@@ -55,8 +88,11 @@ type FlowStage =
   | 'verifying'
   | 'geo_rejected'
   | 'qr_invalid'
+  | 'exam_locked'
   | 'select_schedule'
   | 'santri_attendance'
+  | 'santri_exam_grading'
+  | 'envelope_exam_grading'
   | 'done';
 
 type SantriAttendanceStatus = 'Hadir' | 'Izin' | 'Sakit' | 'Alpha';
@@ -69,8 +105,13 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   santriList,
   jadwalList,
   guruList,
+  kurikulumList = [],
+  nilaiList = [],
   onSaveAbsensiGuru,
   onSaveAbsensiSantri,
+  onSaveNilai,
+  onSaveBatchNilai,
+  onUpdateSantriProfile,
   onClose,
 }) => {
   const [stage, setStage] = useState<FlowStage>('scan');
@@ -88,6 +129,7 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   const [gpsError, setGpsError] = useState<string>('');
   const [geoCheck, setGeoCheck] = useState<GeofenceCheckResult | null>(null);
   const [lastDecodedRaw, setLastDecodedRaw] = useState<string>('');
+  const [manualQrInput, setManualQrInput] = useState<string>('');
 
   // Schedule & Attendance state
   const [scannedKelas, setScannedKelas] = useState<KelasMadrasah | null>(null);
@@ -103,9 +145,57 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   const [santriSearch, setSantriSearch] = useState<string>('');
   const [isSavingSantri, setIsSavingSantri] = useState<boolean>(false);
 
+  // Smart Exam Config & Grading States (Kartu Ujian & Amplop Soal)
+  const [ujianConfig, setUjianConfig] = useState<UjianExamGlobalConfig>(() =>
+    createDefaultUjianConfig(kurikulumList)
+  );
+  const [examNotice, setExamNotice] = useState<string | null>(null);
+  const [examSaving, setExamSaving] = useState<boolean>(false);
+  const [lockedQrLabel, setLockedQrLabel] = useState<string>('');
+
+  // Tipe 2: Kartu Peserta Ujian Santri
+  const [scannedExamSantri, setScannedExamSantri] = useState<Santri | null>(null);
+  const [activeOralTab, setActiveOralTab] = useState<'muhafadzoh' | 'baca' | 'koreksian'>('muhafadzoh');
+  const [cardMuhafadzohStatus, setCardMuhafadzohStatus] = useState<'JAYYID' | 'RODI'>('JAYYID');
+  const [cardBacaNilai, setCardBacaNilai] = useState<number>(88);
+  const [cardKoreksianStatus, setCardKoreksianStatus] = useState<KoreksianStatus>('Tam');
+
+  // Tipe 3: QR Belakang Amplop Soal
+  const [envelopeKelas, setEnvelopeKelas] = useState<string>('1 TSANAWIYAH');
+  const [envelopeMapel, setEnvelopeMapel] = useState<string>('');
+  const [envelopeSemester, setEnvelopeSemester] = useState<string>(
+    settings.semester_aktif?.toLowerCase().includes('2') || settings.semester_aktif?.toLowerCase().includes('genap')
+      ? 'Semester 2'
+      : 'Semester 1'
+  );
+  const [envelopeScores, setEnvelopeScores] = useState<Record<string, string>>({});
+  const [envelopeSearch, setEnvelopeSearch] = useState<string>('');
+
   const logos = resolveLogos(settings);
   const logoSrc = logos.pondok || logos.madrasah;
   const geoEnabled = settings.geofencing_enabled !== false;
+  const isModeUjianAktif = ujianConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false;
+
+  // Muat & subscribe real-time 'ujian_config' dari Supabase agar status ON/OFF selalu sinkron
+  useEffect(() => {
+    let active = true;
+    loadMasterDataFromFirestore<Partial<UjianExamGlobalConfig>>('ujian_config')
+      .then((loaded) => {
+        if (!active || !loaded) return;
+        setUjianConfig(mergeUjianConfigWithDefaults(loaded, kurikulumList));
+      })
+      .catch(() => {});
+
+    const unsub = subscribeMasterDataFromFirestore<Partial<UjianExamGlobalConfig>>('ujian_config', (loaded) => {
+      if (!active || !loaded) return;
+      setUjianConfig(mergeUjianConfigWithDefaults(loaded, kurikulumList));
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [kurikulumList]);
 
   // Update clock tiap 15 detik agar sinkron real-time dengan Jam 1 & Jam 2
   useEffect(() => {
@@ -268,6 +358,85 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
     [gpsCoords, geoEnabled, readCurrentGps, settings, jadwalList, santriList, guruList, onSaveAbsensiGuru]
   );
 
+  const envelopeSubjects = useMemo(() => {
+    const sched = getJadwalUjianForKelas(ujianConfig, envelopeKelas, kurikulumList);
+    const list: string[] = [];
+    if (envelopeMapel.trim()) list.push(envelopeMapel.trim());
+    sched.jadwalTulis.forEach((slot) => {
+      if (slot.jam1Mapel.trim()) list.push(slot.jam1Mapel.trim());
+      if (slot.jam2Mapel.trim()) list.push(slot.jam2Mapel.trim());
+    });
+    kurikulumList
+      .filter((k) => k.kelas.trim().toUpperCase() === envelopeKelas.trim().toUpperCase())
+      .forEach((k) => {
+        if (k.mapel.trim()) list.push(k.mapel.trim());
+      });
+    return Array.from(new Set(list));
+  }, [ujianConfig, envelopeKelas, envelopeMapel, kurikulumList]);
+
+  const envelopeClassSantri = useMemo(() => {
+    const norm = envelopeKelas.trim().toUpperCase();
+    return santriList.filter((s) => {
+      if ((s.kelas || '').trim().toUpperCase() !== norm) return false;
+      if (envelopeSearch.trim()) {
+        const q = envelopeSearch.toLowerCase();
+        return s.nama.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }, [santriList, envelopeKelas, envelopeSearch]);
+
+  useEffect(() => {
+    if (stage !== 'envelope_exam_grading' || !envelopeMapel) return;
+    const draft: Record<string, string> = {};
+    const targetNorm = envelopeKelas.trim().toUpperCase();
+    santriList
+      .filter((s) => (s.kelas || '').trim().toUpperCase() === targetNorm)
+      .forEach((s) => {
+        const existing = nilaiList.find(
+          (n) =>
+            n.idSantri === s.id &&
+            n.pelajaran.trim().toLowerCase() === envelopeMapel.trim().toLowerCase() &&
+            n.semester.toLowerCase().includes(envelopeSemester.toLowerCase().includes('2') ? '2' : '1')
+        );
+        draft[s.id] = existing !== undefined ? String(existing.nilai) : '';
+      });
+    setEnvelopeScores(draft);
+  }, [stage, envelopeKelas, envelopeMapel, envelopeSemester, santriList, nilaiList]);
+
+  const openExamSantriCard = useCallback((santri: Santri) => {
+    setScannedExamSantri(santri);
+    setActiveOralTab('muhafadzoh');
+    setCardMuhafadzohStatus(santri.kategoriMhf === 'RODI' ? 'RODI' : 'JAYYID');
+    setCardBacaNilai(Number(santri.nilaiBacaKitab ?? 88));
+    const isNaqish =
+      (santri.predikatKoreksianKitab || '').toLowerCase().includes('naqish') ||
+      (santri.predikatKoreksianKitab || '').toLowerCase().includes('naqis') ||
+      Number(santri.nilaiKoreksianKitab ?? 90) < 70;
+    setCardKoreksianStatus(isNaqish ? 'Naqish' : 'Tam');
+    setExamNotice(null);
+    setStage('santri_exam_grading');
+  }, []);
+
+  const openEnvelopeExamGrading = useCallback(
+    (kelas: string, mapelOverride?: string | null) => {
+      const sched = getJadwalUjianForKelas(ujianConfig, kelas, kurikulumList);
+      const todayIndo = getCurrentIndonesianExamDay(getServerTime());
+      const todayRow = sched.jadwalTulis.find((r) => r.hari === todayIndo) || sched.jadwalTulis[0];
+      const serverNow = getServerTime();
+      const totalMins = serverNow.getHours() * 60 + serverNow.getMinutes();
+      const autoMapel =
+        totalMins >= 16 * 60 + 30 ? todayRow?.jam2Mapel || todayRow?.jam1Mapel : todayRow?.jam1Mapel;
+
+      setEnvelopeKelas(kelas);
+      setEnvelopeMapel((mapelOverride && mapelOverride.trim()) || autoMapel || 'Nahwu');
+      setEnvelopeSearch('');
+      setExamNotice(null);
+      setStage('envelope_exam_grading');
+    },
+    [ujianConfig, kurikulumList]
+  );
+
   const handleDecodedQrText = useCallback(
     async (decodedText: string) => {
       if (isHandlingScanRef.current) return;
@@ -277,18 +446,211 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
       // Matikan kamera secepatnya agar perangkat mobile ringan dan tidak memicu scan ganda
       await stopCameraSafely();
 
-      const parsed = decodeClassQrPayload(decodedText);
-      if (!parsed.valid || !parsed.kelas) {
-        setStage('qr_invalid');
+      // TIPE 1: QR Dinding Kelas (KELAS-...) -> Tetap aktif kapan pun (meski Mode Ujian OFF)
+      const parsedKelas = decodeClassQrPayload(decodedText);
+      if (parsedKelas.valid && parsedKelas.kelas) {
+        await runGeofenceAndScheduleCheck(parsedKelas.kelas, true);
         isHandlingScanRef.current = false;
         return;
       }
 
-      await runGeofenceAndScheduleCheck(parsed.kelas, true);
+      // Cek Mode Ujian Real-Time untuk Tipe 2 & Tipe 3
+      let modeUjianActiveLive = isModeUjianAktif;
+      try {
+        const latestUjianCfg = await loadMasterDataFromFirestore<Partial<UjianExamGlobalConfig>>('ujian_config');
+        if (latestUjianCfg) {
+          const merged = mergeUjianConfigWithDefaults(latestUjianCfg, kurikulumList);
+          setUjianConfig(merged);
+          modeUjianActiveLive = merged.modeUjianAktif !== false && settings.mode_ujian_aktif !== false;
+        }
+      } catch {
+        // fallback ke state lokal jika offline sesaat
+      }
+
+      // TIPE 2: QR Kartu Peserta Ujian Santri (SANTRI-[ID])
+      const parsedSantriCard = decodeSantriExamQrPayload(decodedText);
+      if (parsedSantriCard.valid && parsedSantriCard.santriId) {
+        if (!modeUjianActiveLive) {
+          setLockedQrLabel('QR Kartu Peserta Ujian Santri');
+          setStage('exam_locked');
+          isHandlingScanRef.current = false;
+          return;
+        }
+        const target = santriList.find(
+          (s) => s.id.trim().toUpperCase() === parsedSantriCard.santriId!.trim().toUpperCase()
+        );
+        if (target) {
+          openExamSantriCard(target);
+        } else {
+          setStage('qr_invalid');
+        }
+        isHandlingScanRef.current = false;
+        return;
+      }
+
+      // TIPE 3: QR Belakang Amplop Soal (AMPLOP|[KELAS]|[MAPEL] atau format lama AMPLOP-UJIAN-...)
+      const parsedEnvelope = decodeEnvelopeQrPayload(decodedText);
+      if (parsedEnvelope.valid && parsedEnvelope.kelas) {
+        if (!modeUjianActiveLive) {
+          setLockedQrLabel('QR Belakang Amplop Soal Ujian');
+          setStage('exam_locked');
+          isHandlingScanRef.current = false;
+          return;
+        }
+        openEnvelopeExamGrading(parsedEnvelope.kelas, parsedEnvelope.mapel);
+        isHandlingScanRef.current = false;
+        return;
+      }
+
+      setStage('qr_invalid');
       isHandlingScanRef.current = false;
     },
-    [stopCameraSafely, runGeofenceAndScheduleCheck]
+    [
+      stopCameraSafely,
+      runGeofenceAndScheduleCheck,
+      isModeUjianAktif,
+      kurikulumList,
+      settings.mode_ujian_aktif,
+      santriList,
+      openExamSantriCard,
+      openEnvelopeExamGrading,
+    ]
   );
+
+  const handleSaveExamSantriScores = async (scanNextAfterSave: boolean) => {
+    if (!scannedExamSantri) return;
+    setExamSaving(true);
+    try {
+      const tahun = scannedExamSantri.tahunAjaranAktif || scannedExamSantri.tahunAjaran || '2026/2027';
+      const targetCfg = getTargetForKelas(ujianConfig, scannedExamSantri.kelas);
+      const bacaRule = getBacaKitabRuleForKelas(ujianConfig, scannedExamSantri.kelas);
+      const isJayyid = cardMuhafadzohStatus === 'JAYYID';
+      const mhfScore = isJayyid ? 100 : 40;
+      const koreksianScore = cardKoreksianStatus === 'Tam' ? 90 : 50;
+
+      const existingMhf =
+        (await loadMasterDataFromFirestore<MuhafadzohSemesterRecord[]>('ujian_muhafadzoh_records')) || [];
+      const newMhf: MuhafadzohSemesterRecord = {
+        id: `${scannedExamSantri.id}__${tahun}`,
+        idSantri: scannedExamSantri.id,
+        namaSantri: scannedExamSantri.nama,
+        kelas: scannedExamSantri.kelas,
+        tahunAjaran: tahun,
+        hafalanGanjil: isJayyid ? targetCfg.targetGanjil : 0,
+        hafalanGenap: isJayyid ? targetCfg.targetGenap : 0,
+        statusGanjil: cardMuhafadzohStatus,
+        statusGenap: cardMuhafadzohStatus,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveMasterDataToFirestore('ujian_muhafadzoh_records', [
+        newMhf,
+        ...existingMhf.filter((r) => !(r.idSantri === scannedExamSantri.id && r.tahunAjaran === tahun)),
+      ]);
+
+      const existingBk =
+        (await loadMasterDataFromFirestore<BacaKitabRecord[]>('ujian_baca_kitab_records')) || [];
+      const bkPredikat =
+        cardBacaNilai >= 90
+          ? 'Mumtaz (Fashih & Paham Tarkib)'
+          : cardBacaNilai >= bacaRule.nilaiRataRataMinimal
+          ? 'Jayyid (Memenuhi Standar)'
+          : 'Di Bawah Rata-Rata (Wajib Takziran)';
+      const newBk: BacaKitabRecord = {
+        id: `${scannedExamSantri.id}__${tahun}`,
+        idSantri: scannedExamSantri.id,
+        namaSantri: scannedExamSantri.nama,
+        kelas: scannedExamSantri.kelas,
+        tahunAjaran: tahun,
+        kitab: scannedExamSantri.kitabBaca || bacaRule.kitabStandar,
+        nilai: cardBacaNilai,
+        predikat: bkPredikat,
+        tanggal: new Date().toISOString().slice(0, 10),
+        updatedAt: new Date().toISOString(),
+      };
+      await saveMasterDataToFirestore('ujian_baca_kitab_records', [
+        newBk,
+        ...existingBk.filter((r) => !(r.idSantri === scannedExamSantri.id && r.tahunAjaran === tahun)),
+      ]);
+
+      const existingKor =
+        (await loadMasterDataFromFirestore<KoreksianKitabRecord[]>('ujian_koreksian_records')) || [];
+      const newKor: KoreksianKitabRecord = {
+        id: `${scannedExamSantri.id}__${tahun}`,
+        idSantri: scannedExamSantri.id,
+        namaSantri: scannedExamSantri.nama,
+        kelas: scannedExamSantri.kelas,
+        tahunAjaran: tahun,
+        kitab: scannedExamSantri.kitabKoreksian || 'Kitab Kurikulum Kelas',
+        statusKoreksian: cardKoreksianStatus,
+        nilaiAngka: koreksianScore,
+        tanggal: new Date().toISOString().slice(0, 10),
+        updatedAt: new Date().toISOString(),
+      };
+      await saveMasterDataToFirestore('ujian_koreksian_records', [
+        newKor,
+        ...existingKor.filter((r) => !(r.idSantri === scannedExamSantri.id && r.tahunAjaran === tahun)),
+      ]);
+
+      if (onUpdateSantriProfile) {
+        onUpdateSantriProfile({
+          ...scannedExamSantri,
+          kategoriMhf: cardMuhafadzohStatus,
+          nilaiMuhafadzoh: mhfScore,
+          predikatMuhafadzoh: isJayyid ? 'Jayyid (Lulus)' : 'Rodi (Perlu Mengulang)',
+          nilaiBacaKitab: cardBacaNilai,
+          predikatBacaKitab: bkPredikat,
+          nilaiKoreksianKitab: koreksianScore,
+          predikatKoreksianKitab:
+            cardKoreksianStatus === 'Tam' ? 'Tam (90 - Makna Komplit)' : 'Naqis Her (50 - Makna Kurang)',
+          tanggalUjianKitab: new Date().toISOString().slice(0, 10),
+        });
+      }
+
+      const savedMsg = `Nilai ${scannedExamSantri.nama} (Muhafadzoh ${cardMuhafadzohStatus}, Baca Kitab ${cardBacaNilai}, Koreksian ${cardKoreksianStatus} ${koreksianScore}) tersimpan ke Supabase.`;
+      setExamNotice(savedMsg);
+
+      if (scanNextAfterSave) {
+        setScannedExamSantri(null);
+        setStage('scan');
+      }
+    } finally {
+      setExamSaving(false);
+    }
+  };
+
+  const handleSaveEnvelopeExamScores = () => {
+    const norm = envelopeKelas.trim().toUpperCase();
+    const records: NilaiUjianRecord[] = [];
+    santriList
+      .filter((s) => (s.kelas || '').trim().toUpperCase() === norm)
+      .forEach((s) => {
+        const raw = envelopeScores[s.id];
+        if (raw === undefined || raw === '') return;
+        const val = Math.max(0, Math.min(100, Number(raw)));
+        if (isNaN(val)) return;
+        records.push({
+          idSantri: s.id,
+          nama: s.nama,
+          kelas: s.kelas,
+          pelajaran: envelopeMapel,
+          nilai: val,
+          semester: envelopeSemester,
+        });
+      });
+
+    if (records.length === 0) {
+      setExamNotice('Isi minimal satu nilai santri sebelum menyimpan.');
+      return;
+    }
+
+    if (onSaveBatchNilai) {
+      onSaveBatchNilai(records);
+    } else if (onSaveNilai) {
+      records.forEach((r) => onSaveNilai(r));
+    }
+
+    setExamNotice(`Berhasil menyimpan ${records.length} nilai ${envelopeMapel} (${envelopeKelas}) ke Supabase!`);
+  };
 
   // Inisialisasi & Cleanup Kamera Html5Qrcode saat stage === 'scan'
   useEffect(() => {
@@ -508,10 +870,10 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
             />
             <div className="min-w-0">
               <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/85 truncate">
-                {settings.nama_madrasah || 'Madrasah Diniyah Al-Maliki'} • Tanpa Login
+                {settings.nama_madrasah || 'Madrasah Diniyah Al-Maliki'} • Smart QR Scanner
               </div>
               <h1 className="text-sm sm:text-lg font-extrabold text-white truncate">
-                Scan QR Kelas (Absen Pengajar &amp; Santri)
+                Scan QR Kelas, Kartu Ujian &amp; Amplop Soal
               </h1>
             </div>
           </div>
@@ -533,9 +895,46 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
           </div>
         </header>
 
+        {examNotice && stage === 'scan' && (
+          <div className="px-4 py-3 rounded-2xl bg-emerald-950/90 border border-emerald-400/50 text-emerald-100 text-xs font-bold flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{examNotice}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setExamNotice(null)}
+              className="text-emerald-300 hover:text-white text-[11px] font-bold shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {/* STAGE 1: SCAN QR CODE */}
         {stage === 'scan' && (
           <div className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-3xl p-5 sm:p-6 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)] space-y-5">
+            {/* Status 3 Mode Deteksi Otomatis & Masa Ujian */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[#02110C] border border-emerald-400/25 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 text-emerald-200/90">
+                <span className="font-bold text-white">Deteksi Otomatis 3 QR:</span>
+                <span>1. Dinding Kelas</span>
+                <span>•</span>
+                <span>2. Kartu Ujian Santri</span>
+                <span>•</span>
+                <span>3. Amplop Soal</span>
+              </div>
+              <span
+                className={`font-extrabold px-2.5 py-0.5 rounded-lg border ${
+                  isModeUjianAktif
+                    ? 'bg-emerald-950 border-emerald-400/50 text-emerald-300'
+                    : 'bg-rose-950 border-rose-400/45 text-rose-200'
+                }`}
+              >
+                {isModeUjianAktif ? 'Mode Ujian: AKTIF (ON)' : 'Mode Ujian: NONAKTIF (Hanya Absen Kelas)'}
+              </span>
+            </div>
+
             {/* Info Rentang Jam Pelajaran 1 & 2 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div
@@ -589,7 +988,7 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                 {cameraStatus === 'starting' && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#02110C]/90 text-emerald-200 p-4 text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-emerald-400" />
-                    <span className="text-xs font-semibold">Menyiapkan kamera scanner QR Kelas...</span>
+                    <span className="text-xs font-semibold">Menyiapkan kamera Smart QR Scanner...</span>
                   </div>
                 )}
 
@@ -609,8 +1008,8 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                 )}
               </div>
 
-              <div className="text-center text-xs text-emerald-200/85">
-                Arahkan kamera ke Kartu QR Code yang tertempel di dinding kelas (1 Tsanawiyah – 3 Aliyah).
+              <div className="text-center text-xs text-emerald-200/85 leading-relaxed">
+                Arahkan kamera ke <b>QR Dinding Kelas</b> (Absen KBM), <b>QR Kartu Peserta Ujian Santri</b>, atau <b>QR Belakang Amplop Soal</b> — sistem otomatis mengenali tujuan Anda.
               </div>
 
               {/* Opsi Scan dari Foto QR jika kamera terhalang */}
@@ -635,6 +1034,31 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                   <span>Perbarui Sinyal GPS</span>
                 </button>
               </div>
+
+              {/* Input Kode QR Manual (Cadangan jika kamera tidak dipakai) */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (manualQrInput.trim()) {
+                    void handleDecodedQrText(manualQrInput.trim());
+                  }
+                }}
+                className="flex gap-2 pt-1"
+              >
+                <input
+                  type="text"
+                  value={manualQrInput}
+                  onChange={(e) => setManualQrInput(e.target.value)}
+                  placeholder="Atau tempel kode QR (KELAS-... / SANTRI-... / AMPLOP|...)"
+                  className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#02110C] border border-emerald-400/25 text-xs font-mono text-white placeholder:text-emerald-200/40"
+                />
+                <button
+                  type="submit"
+                  className="btn-pill-dark-3d px-4 min-h-[40px] rounded-xl text-xs font-bold shrink-0"
+                >
+                  Buka
+                </button>
+              </form>
             </div>
 
             {/* Status GPS Geofencing Real-Time */}
@@ -694,7 +1118,7 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
             <XCircle className="w-12 h-12 text-rose-400 mx-auto" />
             <h2 className="text-lg font-extrabold text-white">QR Code Tidak Dikenali</h2>
             <p className="text-xs text-rose-200/90 max-w-md mx-auto leading-relaxed">
-              Kode QR yang dipindai (<code className="font-mono">{lastDecodedRaw || '-'}</code>) bukan merupakan Kartu QR resmi salah satu dari 6 Kelas Madrasah Diniyah.
+              Kode QR yang dipindai (<code className="font-mono">{lastDecodedRaw || '-'}</code>) bukan merupakan QR Kelas, Kartu Peserta Ujian Santri, maupun QR Amplop Soal Madrasah Diniyah.
             </p>
             <button
               type="button"
@@ -702,8 +1126,49 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
               className="btn-pill-gold-3d min-h-[44px] px-5 py-2.5 rounded-xl text-xs inline-flex items-center gap-2"
             >
               <QrCode className="w-4 h-4" />
-              <span>Scan Ulang QR Kelas</span>
+              <span>Scan Ulang QR</span>
             </button>
+          </div>
+        )}
+
+        {/* STAGE 2A-LOCKED: MASA UJIAN SEDANG NONAKTIF (OFF) */}
+        {stage === 'exam_locked' && (
+          <div
+            data-testid="qr-exam-locked"
+            className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-amber-400/45 border-b-2 border-r border-black/80 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)]"
+          >
+            <div className="w-16 h-16 rounded-2xl bg-rose-950/90 border border-rose-400/45 mx-auto flex items-center justify-center text-rose-300">
+              <Lock className="w-8 h-8" />
+            </div>
+            <div className="space-y-2 max-w-lg mx-auto">
+              <h2 className="text-lg sm:text-xl font-black text-white">
+                Sesi Ujian Sedang Ditutup oleh Admin
+              </h2>
+              <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+                Anda memindai <b>{lockedQrLabel || 'QR Ujian'}</b>, namun sakelar <b>Masa Ujian Tahunan (Mode Ujian)</b> di Option Panel Admin saat ini berstatus <b>OFF (Nonaktif)</b>.
+              </p>
+              <p className="text-xs text-emerald-200/80 leading-relaxed">
+                Kartu Peserta Ujian dan QR Belakang Amplop Soal aman tersimpan untuk periode ujian aktif, sedangkan pemindaian <b>QR Dinding Kelas (Absensi KBM Harian)</b> tetap berjalan normal.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setStage('scan')}
+                className="btn-pill-gold-3d min-h-[46px] px-5 py-2.5 rounded-xl text-xs inline-flex items-center gap-2"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>Scan QR Lain</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleBackToLogin}
+                className="btn-pill-dark-3d min-h-[46px] px-5 py-2.5 rounded-xl text-xs inline-flex items-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali ke Login</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -1152,6 +1617,343 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                 <ArrowLeft className="w-4 h-4" />
                 <span>Selesai &amp; Kembali ke Login</span>
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* STAGE 3B (TIPE 2): PENILAIAN UJIAN LISAN / PRAKTIK DARI QR KARTU PESERTA SANTRI */}
+        {stage === 'santri_exam_grading' && scannedExamSantri && (
+          <div
+            data-testid="qr-santri-exam-grading-stage"
+            className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/35 border-b-2 border-r border-black/80 rounded-3xl p-5 sm:p-6 space-y-5 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)]"
+          >
+            {examNotice && (
+              <div className="px-4 py-2.5 rounded-xl bg-emerald-950 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{examNotice}</span>
+              </div>
+            )}
+
+            <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/30 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">
+                  Kartu Peserta Ujian Santri Terdeteksi
+                </span>
+                <h2 className="text-lg font-black text-white">{scannedExamSantri.nama}</h2>
+                <p className="text-xs font-mono text-emerald-200 tabular-nums">
+                  NIS / No. Peserta: {scannedExamSantri.id} • Kelas {scannedExamSantri.kelas}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStage('scan')}
+                className="btn-pill-dark-3d min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold"
+              >
+                Scan QR Lain
+              </button>
+            </div>
+
+            {/* 3 Tab Penilaian Cepat */}
+            <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#02110C] border border-emerald-400/25">
+              <button
+                type="button"
+                onClick={() => setActiveOralTab('muhafadzoh')}
+                className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  activeOralTab === 'muhafadzoh'
+                    ? 'bg-emerald-700 text-white shadow'
+                    : 'text-emerald-200/80 hover:text-white'
+                }`}
+              >
+                Muhafadzoh
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveOralTab('baca')}
+                className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  activeOralTab === 'baca'
+                    ? 'bg-emerald-700 text-white shadow'
+                    : 'text-emerald-200/80 hover:text-white'
+                }`}
+              >
+                Baca Kitab
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveOralTab('koreksian')}
+                className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                  activeOralTab === 'koreksian'
+                    ? 'bg-emerald-700 text-white shadow'
+                    : 'text-emerald-200/80 hover:text-white'
+                }`}
+              >
+                Koreksian Kitab
+              </button>
+            </div>
+
+            {activeOralTab === 'muhafadzoh' && (
+              <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/25 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-black text-emerald-200 uppercase">
+                  <Award className="w-4 h-4 text-amber-400" />
+                  <span>Penilaian Ujian Muhafadzoh (Jayyid / Rodi)</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setCardMuhafadzohStatus('JAYYID')}
+                    className={`min-h-[52px] py-3.5 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 border cursor-pointer transition ${
+                      cardMuhafadzohStatus === 'JAYYID'
+                        ? 'bg-emerald-700 border-emerald-300 text-white shadow-lg'
+                        : 'bg-[#041D15] border-emerald-400/25 text-emerald-200 hover:bg-[#072E21]'
+                    }`}
+                  >
+                    <ThumbsUp className="w-4 h-4" />
+                    <span>JAYYID (Baik · 100 / Lulus)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCardMuhafadzohStatus('RODI')}
+                    className={`min-h-[52px] py-3.5 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 border cursor-pointer transition ${
+                      cardMuhafadzohStatus === 'RODI'
+                        ? 'bg-rose-800 border-rose-300 text-white shadow-lg'
+                        : 'bg-[#041D15] border-rose-400/25 text-rose-200 hover:bg-rose-950/60'
+                    }`}
+                  >
+                    <ThumbsDown className="w-4 h-4" />
+                    <span>RODI (Kurang · 40 / Mengulang)</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeOralTab === 'baca' && (
+              <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/25 space-y-2.5">
+                <label className="flex items-center gap-2 text-xs font-black text-emerald-200 uppercase">
+                  <BookOpen className="w-4 h-4 text-emerald-400" />
+                  <span>Nilai Ujian Baca Kitab (0 - 100)</span>
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={cardBacaNilai}
+                  onChange={(e) =>
+                    setCardBacaNilai(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
+                  }
+                  className="w-full min-h-[48px] px-3 py-2.5 rounded-xl bg-[#041D15] border border-emerald-400/40 text-white font-mono tabular-nums font-black text-lg"
+                />
+              </div>
+            )}
+
+            {activeOralTab === 'koreksian' && (
+              <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/25 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-black text-emerald-200 uppercase">
+                  <FileText className="w-4 h-4 text-emerald-400" />
+                  <span>Status Koreksian Kitab (Tam 90 / Naqis Her 50)</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setCardKoreksianStatus('Tam')}
+                    className={`min-h-[52px] py-3.5 px-4 rounded-xl text-xs font-black border cursor-pointer ${
+                      cardKoreksianStatus === 'Tam'
+                        ? 'bg-emerald-700 border-emerald-300 text-white shadow-lg'
+                        : 'bg-[#041D15] border-emerald-400/25 text-emerald-200'
+                    }`}
+                  >
+                    TAM (90 — Makna Komplit)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCardKoreksianStatus('Naqish')}
+                    className={`min-h-[52px] py-3.5 px-4 rounded-xl text-xs font-black border cursor-pointer ${
+                      cardKoreksianStatus === 'Naqish'
+                        ? 'bg-rose-800 border-rose-300 text-white shadow-lg'
+                        : 'bg-[#041D15] border-amber-400/25 text-amber-200'
+                    }`}
+                  >
+                    NAQIS HER (50 — Wajib Perbaikan)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-emerald-400/20">
+              <button
+                type="button"
+                disabled={examSaving}
+                onClick={() => void handleSaveExamSantriScores(false)}
+                className="btn-pill-dark-3d min-h-[46px] px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>Simpan</span>
+              </button>
+              <button
+                type="button"
+                disabled={examSaving}
+                data-testid="btn-save-and-scan-next-santri"
+                onClick={() => void handleSaveExamSantriScores(true)}
+                className="btn-pill-gold-3d min-h-[46px] px-6 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer"
+              >
+                {examSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}
+                <span>Simpan &amp; Scan Berikutnya</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STAGE 3C (TIPE 3): INPUT NILAI UJIAN SEMESTER DARI QR BELAKANG AMPLOP SOAL */}
+        {stage === 'envelope_exam_grading' && (
+          <div
+            data-testid="qr-envelope-exam-grading-stage"
+            className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/35 border-b-2 border-r border-black/80 rounded-3xl p-5 sm:p-6 space-y-4 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)]"
+          >
+            {examNotice && (
+              <div className="px-4 py-2.5 rounded-xl bg-emerald-950 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{examNotice}</span>
+              </div>
+            )}
+
+            <div className="p-4 rounded-2xl bg-[#02110C] border border-emerald-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300 block">
+                  QR Belakang Amplop Soal Terdeteksi
+                </span>
+                <h2 className="text-base sm:text-lg font-black text-white">
+                  Input Nilai Ujian Semester — {envelopeKelas} ({envelopeMapel})
+                </h2>
+                <p className="text-xs text-emerald-200/80 mt-0.5">
+                  Daftar santri difilter otomatis untuk kelas <b>{envelopeKelas}</b> dengan kolom nilai <b>{envelopeMapel}</b> disorot.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStage('scan')}
+                className="btn-pill-dark-3d min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold self-start sm:self-center shrink-0"
+              >
+                Scan QR Lain
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-[#02110C] border border-emerald-400/20">
+              <div>
+                <label className="block text-[11px] font-bold text-emerald-200 mb-1">
+                  Mata Pelajaran (Otomatis dari QR):
+                </label>
+                <select
+                  value={envelopeMapel}
+                  onChange={(e) => setEnvelopeMapel(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#041D15] border border-amber-400/45 text-amber-300 text-xs font-black"
+                >
+                  {envelopeSubjects.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-emerald-200 mb-1">Semester:</label>
+                <select
+                  value={envelopeSemester}
+                  onChange={(e) => setEnvelopeSemester(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#041D15] border border-emerald-400/35 text-white text-xs font-bold"
+                >
+                  <option value="Semester 1">Semester 1 (Ganjil)</option>
+                  <option value="Semester 2">Semester 2 (Genap)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-emerald-200 mb-1">Cari Santri:</label>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-emerald-300/75 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={envelopeSearch}
+                    onChange={(e) => setEnvelopeSearch(e.target.value)}
+                    placeholder="Nama / NIS..."
+                    className="w-full min-h-[42px] pl-9 pr-3 py-2 rounded-xl bg-[#041D15] border border-emerald-400/35 text-white text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-400/25 overflow-hidden bg-[#02110C]">
+              <div className="max-h-[48vh] overflow-auto">
+                <table className="w-full text-xs text-left border-separate border-spacing-0">
+                  <thead className="sticky top-0 bg-[#072E21] z-10">
+                    <tr>
+                      <th className="p-3 w-12 text-center border-b border-emerald-400/25 text-emerald-200">No</th>
+                      <th className="p-3 border-b border-emerald-400/25 text-white">Nama &amp; NIS Santri</th>
+                      <th className="p-3 text-center border-b border-amber-400/45 w-40 bg-amber-950/55 text-amber-300 font-black">
+                        Nilai: {envelopeMapel}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {envelopeClassSantri.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="p-6 text-center text-emerald-200/70">
+                          Tidak ada santri ditemukan di kelas {envelopeKelas}.
+                        </td>
+                      </tr>
+                    ) : (
+                      envelopeClassSantri.map((s, idx) => (
+                        <tr key={s.id} className="border-b border-white/5 hover:bg-white/[0.03]">
+                          <td className="p-3 text-center font-mono tabular-nums text-emerald-300 font-bold border-b border-emerald-400/10">
+                            {idx + 1}
+                          </td>
+                          <td className="p-3 border-b border-emerald-400/10">
+                            <div className="font-bold text-white">{s.nama}</div>
+                            <div className="text-[10px] font-mono text-emerald-300/75 tabular-nums">{s.id}</div>
+                          </td>
+                          <td className="p-2.5 text-center bg-amber-950/20 border-b border-emerald-400/10">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={envelopeScores[s.id] ?? ''}
+                              placeholder="0-100"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const bounded =
+                                  raw === '' ? '' : String(Math.max(0, Math.min(100, Number(raw) || 0)));
+                                setEnvelopeScores((prev) => ({ ...prev, [s.id]: bounded }));
+                              }}
+                              className="w-24 min-h-[40px] px-2 py-1.5 rounded-lg bg-[#041D15] border border-amber-400/55 text-center font-mono tabular-nums font-black text-white text-sm focus:outline-none focus:border-amber-300"
+                            />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-between items-center gap-3 pt-2 border-t border-emerald-400/20">
+              <span className="text-xs text-emerald-200/80 tabular-nums">
+                Total santri ditampilkan: <b>{envelopeClassSantri.length}</b> santri
+              </span>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setStage('scan')}
+                  className="btn-pill-dark-3d min-h-[46px] px-4 py-2.5 rounded-xl text-xs flex items-center gap-2"
+                >
+                  <QrCode className="w-4 h-4 text-emerald-300" />
+                  <span>Scan Amplop Lain</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="btn-save-envelope-exam-scores"
+                  onClick={handleSaveEnvelopeExamScores}
+                  className="btn-pill-gold-3d min-h-[46px] px-6 py-2.5 rounded-xl text-xs font-black flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>Simpan Nilai {envelopeMapel} ke Supabase</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

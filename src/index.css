@@ -1763,6 +1763,105 @@ button.mobile-radial-item {
   body.qr-printing-mode .no-print {
     display: none !important;
   }
+
+  /* CETAK KARTU PESERTA UJIAN 2 SISI */
+  body.kartu-ujian-printing-mode,
+  body.kartu-ujian-printing-mode html {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body.kartu-ujian-printing-mode * {
+    visibility: hidden !important;
+  }
+
+  body.kartu-ujian-printing-mode #kartu-ujian-print-sheet,
+  body.kartu-ujian-printing-mode #kartu-ujian-print-sheet * {
+    visibility: visible !important;
+  }
+
+  body.kartu-ujian-printing-mode .fixed.inset-0,
+  body.kartu-ujian-printing-mode .fixed.inset-0 > div,
+  body.kartu-ujian-printing-mode #root,
+  body.kartu-ujian-printing-mode #root > div {
+    position: static !important;
+    transform: none !important;
+    animation: none !important;
+    overflow: visible !important;
+    max-height: none !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  body.kartu-ujian-printing-mode #kartu-ujian-print-sheet {
+    width: 100% !important;
+    max-width: 196mm !important;
+    margin: 0 auto !important;
+    padding: 4mm !important;
+    background: #ffffff !important;
+  }
+
+  body.kartu-ujian-printing-mode .kartu-ujian-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    box-shadow: none !important;
+    margin-bottom: 6mm !important;
+  }
+
+  body.kartu-ujian-printing-mode .no-print {
+    display: none !important;
+  }
+
+  /* CETAK QR AMPLOP SOAL 6 KELAS */
+  body.qr-amplop-printing-mode * {
+    visibility: hidden !important;
+  }
+
+  body.qr-amplop-printing-mode #qr-amplop-print-sheet,
+  body.qr-amplop-printing-mode #qr-amplop-print-sheet * {
+    visibility: visible !important;
+  }
+
+  body.qr-amplop-printing-mode .fixed.inset-0,
+  body.qr-amplop-printing-mode .fixed.inset-0 > div,
+  body.qr-amplop-printing-mode #root,
+  body.qr-amplop-printing-mode #root > div {
+    position: static !important;
+    transform: none !important;
+    overflow: visible !important;
+    max-height: none !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  body.qr-amplop-printing-mode #qr-amplop-print-sheet {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6mm !important;
+    padding: 6mm !important;
+    background: #ffffff !important;
+  }
+
+  body.qr-amplop-printing-mode .qr-amplop-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    box-shadow: none !important;
+  }
+
+  body.qr-amplop-printing-mode .no-print {
+    display: none !important;
+  }
 }
 
 /* ==========================================================

@@ -354,10 +354,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = (p) => {
                   data-testid="btn-open-public-qr-scanner"
                   onClick={onOpenQrScanner}
                   style={{ touchAction: 'manipulation' }}
-                  className={`w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2.5 whitespace-nowrap ${matte3DBtnCls}`}
+                  className={`w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap ${matte3DBtnCls}`}
                 >
-                  <QrCode className="w-4 h-4 text-emerald-200 shrink-0" />
-                  <span>Scan QR Kelas (Absen Pengajar &amp; Santri)</span>
+                  <span aria-hidden="true">📷</span>
+                  <span>Scan QR Kelas / Ujian &amp; Amplop</span>
                 </button>
               </div>
             )}

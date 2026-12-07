@@ -2274,7 +2274,7 @@ export default function App() {
     );
   }
 
-  // 3B. Public QR Attendance Scanner Flow (Tanpa Login untuk Pengajar)
+  // 3B. Public Smart QR Scanner Flow (Tanpa Login: Kelas, Kartu Ujian & Amplop Soal)
   if (!viewContent && showPublicQrScanner) {
     viewKey = 'public-qr-scanner';
     viewContent = (
@@ -2283,8 +2283,13 @@ export default function App() {
         santriList={santriList}
         jadwalList={jadwalList}
         guruList={guruList}
+        kurikulumList={kurikulumList}
+        nilaiList={nilaiList}
         onSaveAbsensiGuru={handleSaveAbsensiGuru}
         onSaveAbsensiSantri={handleSaveAbsensiSantri}
+        onSaveNilai={handleSaveNilai}
+        onSaveBatchNilai={handleSaveBatchNilai}
+        onUpdateSantriProfile={handleUpdateSantriProfile}
         onClose={() => setShowPublicQrScanner(false)}
       />
     );

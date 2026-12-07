@@ -12,6 +12,7 @@ import { TabUjianKoreksianKitab } from './TabUjianKoreksianKitab';
 import { PengurusNilaiUjianQuickInput } from './PengurusNilaiUjianQuickInput';
 import { PengurusDynamicIslandWarta } from './PengurusDynamicIslandWarta';
 import { PengurusSilabusJadwalCard } from './PengurusSilabusJadwalCard';
+import { ExamQrScannerModal } from './ExamQrScannerModal';
 import { createDefaultUjianConfig, mergeUjianConfigWithDefaults } from '../lib/ujianExamHelpers';
 import { loadMasterDataFromFirestore, subscribeMasterDataFromFirestore } from '../firebase';
 import { 
@@ -21,7 +22,7 @@ import {
   Send, FileText, UserX, ChevronRight, Check, X, Shield, PlusCircle, Plus,
   BookmarkCheck, CheckSquare, RefreshCw, GraduationCap, MapPin, Compass, Crosshair, Navigation, Menu,
   Search, Edit3, ChevronDown, ChevronUp, Bell, Cloud, CloudOff, Settings, Home,
-  Camera, QrCode, Image as ImageIcon, Trash2
+  Camera, QrCode, Image as ImageIcon, Trash2, Lock
 } from 'lucide-react';
 import { BrandLogos } from './BrandLogos';
 import { resolveLogos } from '../brand';
@@ -113,17 +114,18 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
+  const [showExamQrScannerModal, setShowExamQrScannerModal] = useState<boolean>(false);
   const [ujianExamConfig, setUjianExamConfig] = useState<UjianExamGlobalConfig>(() =>
     createDefaultUjianConfig(kurikulumList)
   );
   useEffect(() => {
     let active = true;
-    loadMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_exam_config').then((cfg) => {
+    loadMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_config').then((cfg) => {
       if (active && cfg && typeof cfg === 'object') {
         setUjianExamConfig(mergeUjianConfigWithDefaults(cfg, kurikulumList));
       }
     });
-    const unsub = subscribeMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_exam_config', (cfg) => {
+    const unsub = subscribeMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_config', (cfg) => {
       if (active && cfg && typeof cfg === 'object') {
         setUjianExamConfig(mergeUjianConfigWithDefaults(cfg, kurikulumList));
       }
@@ -2349,7 +2351,27 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowExamQrScannerModal(true)}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-xl border text-[11px] font-extrabold flex items-center gap-1 transition-colors duration-150 ${
+                          ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false
+                            ? 'bg-emerald-700/80 hover:bg-emerald-600 border-emerald-400/50 text-white'
+                            : 'bg-rose-950/75 hover:bg-rose-900 border-rose-500/40 text-rose-200'
+                        }`}
+                      >
+                        {ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false ? (
+                          <QrCode className="w-3.5 h-3.5" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false
+                            ? 'Scan QR Ujian'
+                            : 'QR Ujian Terkunci'}
+                        </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => setShowAjukanPenggantiModal(true)}
@@ -4277,12 +4299,42 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
         )}
 
         {activeTab === 'input-nilai-ujian' && (
-          <PengurusNilaiUjianQuickInput
-            santriList={santriList}
-            nilaiList={nilaiList}
-            kurikulumList={kurikulumList}
-            onSaveBatchNilai={onSaveBatchNilai}
-          />
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#072E21]/80 border border-emerald-400/30 rounded-2xl p-3.5">
+              <div className="text-xs text-emerald-100">
+                <b className="text-white block">Pemindai QR Amplop Soal &amp; Kartu Peserta Ujian</b>
+                <span className="text-[11px] text-emerald-300/80">
+                  Scan QR belakang amplop soal untuk langsung membuka daftar santri &amp; kolom mapel aktif.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExamQrScannerModal(true)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
+                  ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false
+                    ? 'btn-3d-gold text-black'
+                    : 'bg-rose-950 border border-rose-500/40 text-rose-200'
+                }`}
+              >
+                {ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false ? (
+                  <QrCode className="w-4 h-4" />
+                ) : (
+                  <Lock className="w-4 h-4" />
+                )}
+                <span>
+                  {ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false
+                    ? 'Scan QR Amplop / Kartu Ujian'
+                    : 'Scan QR Ujian Terkunci (Mode OFF)'}
+                </span>
+              </button>
+            </div>
+            <PengurusNilaiUjianQuickInput
+              santriList={santriList}
+              nilaiList={nilaiList}
+              kurikulumList={kurikulumList}
+              onSaveBatchNilai={onSaveBatchNilai}
+            />
+          </div>
         )}
 
         {/* ===================== TAB 8: PROFIL PENGURUS ===================== */}
@@ -5121,6 +5173,22 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL SCANNER QR UJIAN (KARTU PESERTA & AMPLOP SOAL) */}
+      {showExamQrScannerModal && (
+        <ExamQrScannerModal
+          isOpen={showExamQrScannerModal}
+          onClose={() => setShowExamQrScannerModal(false)}
+          config={ujianExamConfig}
+          settings={settings}
+          santriList={santriList}
+          kurikulumList={kurikulumList}
+          nilaiList={nilaiList}
+          onSaveBatchNilai={onSaveBatchNilai}
+          onSaveNilai={onSaveNilai}
+          onUpdateSantriProfile={onUpdateSantriProfile}
+        />
       )}
 
       {/* BACKDROP TUTUP RADIAL MENU SAAT TAP DI LUAR */}

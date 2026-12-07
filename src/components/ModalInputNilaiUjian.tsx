@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Award, BookOpen, CheckSquare, Save, User, Calendar, Sliders } from 'lucide-react';
+import { X, Award, BookOpen, CheckSquare, Save, User, Calendar, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Santri } from '../types';
 
 interface ModalInputNilaiUjianProps {
@@ -83,21 +83,6 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
   const [ustadzPenguji, setUstadzPenguji] = useState<string>(santri.ustadzPengujiKitab || 'Ust. Muhammad Ilyas Al-Hafidz');
   const [tanggalUjian, setTanggalUjian] = useState<string>(santri.tanggalUjianKitab || new Date().toISOString().split('T')[0]);
   const [catatanUjian, setCatatanUjian] = useState<string>(santri.catatanUjianKitab || 'Penguasaan materi baik, mutaba\'ah mutqin.');
-
-  // Handle Score Change & Auto Kategori
-  const handleScoreMuhafadzohChange = (val: number) => {
-    setNilaiMuhafadzoh(val);
-    if (val >= 85) {
-      setKategoriMhf('JAYYID');
-      setPredikatMuhafadzoh('Mumtaz (Hafal Mutqin)');
-    } else if (val >= 70) {
-      setKategoriMhf('MUTAWASIT');
-      setPredikatMuhafadzoh('Jayyid (Lancar)');
-    } else {
-      setKategoriMhf('RODI');
-      setPredikatMuhafadzoh('Rodi (Perlu Ditingkatkan / Remedi)');
-    }
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,42 +225,55 @@ export const ModalInputNilaiUjian: React.FC<ModalInputNilaiUjianProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-300 mb-1">Nilai Muhafadzoh (0 - 100):</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={nilaiMuhafadzoh}
-                    onChange={(e) => handleScoreMuhafadzohChange(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#020e08] border border-emerald-500/40 text-emerald-300 font-mono font-black text-sm focus:outline-none focus:border-emerald-400"
-                  />
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1">
+                    Pilih Status Muhafadzoh (Otomatis Sinkron Barometer):
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKategoriMhf('JAYYID');
+                        setNilaiMuhafadzoh(100);
+                        setPredikatMuhafadzoh('Jayyid (Lulus)');
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer transition ${
+                        kategoriMhf !== 'RODI'
+                          ? 'bg-emerald-700 border-emerald-300 text-white shadow'
+                          : 'bg-[#020e08] border-emerald-500/35 text-emerald-200 hover:bg-emerald-950'
+                      }`}
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                      <span>Jayyid (100)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKategoriMhf('RODI');
+                        setNilaiMuhafadzoh(40);
+                        setPredikatMuhafadzoh('Rodi (Perlu Mengulang)');
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 border cursor-pointer transition ${
+                        kategoriMhf === 'RODI'
+                          ? 'bg-rose-800 border-rose-300 text-white shadow'
+                          : 'bg-[#020e08] border-rose-500/35 text-rose-200 hover:bg-rose-950'
+                      }`}
+                    >
+                      <ThumbsDown className="w-3.5 h-3.5" />
+                      <span>Rodi (40)</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-zinc-300 mb-1">Kategori Capaian:</label>
-                  <select
-                    value={kategoriMhf}
-                    onChange={(e) => setKategoriMhf(e.target.value as any)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#020e08] border border-[#d4af37]/40 text-white text-xs font-bold"
-                  >
-                    <option value="JAYYID">JAYYID (Sangat Baik / Lulus Prima)</option>
-                    <option value="MUTAWASIT">MUTAWASIT (Cukup / Menengah)</option>
-                    <option value="RODI">RODI (Kurang / Perlu Bimbingan)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-zinc-300 mb-1">Predikat Keterangan:</label>
-                  <input
-                    type="text"
-                    value={predikatMuhafadzoh}
-                    onChange={(e) => setPredikatMuhafadzoh(e.target.value)}
-                    placeholder="Contoh: Mumtaz (Hafal Mutqin)"
-                    className="w-full px-3 py-2 rounded-xl bg-[#020e08] border border-[#d4af37]/40 text-white text-xs"
-                  />
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-zinc-300 mb-1">Predikat Keterangan:</label>
+                <input
+                  type="text"
+                  value={predikatMuhafadzoh}
+                  onChange={(e) => setPredikatMuhafadzoh(e.target.value)}
+                  placeholder="Contoh: Jayyid (Lulus)"
+                  className="w-full px-3 py-2 rounded-xl bg-[#020e08] border border-[#d4af37]/40 text-white text-xs"
+                />
               </div>
             </div>
           )}

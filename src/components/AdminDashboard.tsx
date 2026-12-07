@@ -25,6 +25,10 @@ import { TabPelanggaranSantri, OptionPanelPelanggaranTakziran } from './TabPelan
 import { OptionPanelPinManager } from './OptionPanelPinManager';
 import { OptionPanelQrGeofencingCard } from './OptionPanelQrGeofencingCard';
 import { TabQrKelasAdmin } from './TabQrKelasAdmin';
+import { TabJadwalUjianAdmin } from './TabJadwalUjianAdmin';
+import { KartuPesertaUjianPrintModal } from './KartuPesertaUjianPrintModal';
+import { QrAmplopSoalModal } from './QrAmplopSoalModal';
+import { ExamQrScannerModal } from './ExamQrScannerModal';
 import { ArabicRaportPrintModal } from './ArabicRaportPrintModal';
 import { OptionPanelRaportArabEditor } from './OptionPanelRaportArabEditor';
 import { NilaiKenaikanBarometerSection } from './NilaiKenaikanBarometerSection';
@@ -72,6 +76,7 @@ import {
 import { INITIAL_KURIKULUM_LIST } from '../data';
 import {
   loadMasterDataFromSupabase,
+  saveMasterDataToSupabase,
   subscribeMasterDataFromSupabase,
   deleteExportedAttendanceFromSupabase,
   getSantriAttendanceMatchKey,
@@ -1745,6 +1750,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editedScores, setEditedScores] = useState<{ [key: string]: number }>({});
   const [isSavingNilai, setIsSavingNilai] = useState<boolean>(false);
   const [nilaiSaveSuccess, setNilaiSaveSuccess] = useState<boolean>(false);
+  const [highlightedNilaiMapel, setHighlightedNilaiMapel] = useState<string>('');
   const [raportModalSantri, setRaportModalSantri] = useState<Santri | null>(null);
   const [newMapelForm, setNewMapelForm] = useState({
     mapel: '',
@@ -2715,6 +2721,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [ujianExamConfig, setUjianExamConfig] = useState<UjianExamGlobalConfig>(() =>
     createDefaultUjianConfig(kurikulumList)
   );
+  const [showKartuUjianModalKelas, setShowKartuUjianModalKelas] = useState<string | null>(null);
+  const [showQrAmplopModal, setShowQrAmplopModal] = useState<boolean>(false);
+  const [showExamQrScannerModal, setShowExamQrScannerModal] = useState<boolean>(false);
+
+  const handleSaveUjianExamConfig = async (next: UjianExamGlobalConfig) => {
+    setUjianExamConfig(next);
+    await saveMasterDataToSupabase('ujian_config', next);
+  };
 
   useEffect(() => {
     let active = true;
@@ -3571,6 +3585,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     { id: 'ujian-muhafadzoh', label: '1. Tab Muhafadzoh', shortLabel: 'Muhafadzoh', icon: Award, badge: 'Ujian' },
     { id: 'ujian-baca-kitab', label: '2. Tab Baca Kitab', shortLabel: 'Baca Kitab', icon: BookOpen, badge: 'Ujian' },
     { id: 'ujian-koreksian-kitab', label: '3. Tab Koreksian Kitab', shortLabel: 'Koreksian', icon: CheckSquare, badge: 'Ujian' },
+    { id: 'jadwal-ujian', label: 'Jadwal & Kartu Ujian', shortLabel: 'Jadwal Ujian', icon: Calendar, badge: 'Ujian' },
     { id: 'absensi-santri', label: settings.text_absensi_santri_title || 'Absensi Santri', shortLabel: 'Abs. Santri', icon: UserCheck },
     { id: 'pelanggaran-santri', label: 'Indikator Kehadiran', shortLabel: 'Takziran', icon: ShieldAlert, badge: 'Takziran & SP' },
     { id: 'absensi-guru', label: settings.text_absensi_guru_title || 'Absensi Ustadz / Guru', shortLabel: 'Absensi Guru', icon: Clock },
@@ -10114,6 +10129,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2">
+                    {/* Scan QR Ujian (Kartu Peserta / Amplop Soal) */}
+                    <button
+                      type="button"
+                      onClick={() => setShowExamQrScannerModal(true)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition shadow cursor-pointer ${
+                        ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false
+                          ? 'bg-emerald-700 hover:bg-emerald-600 border border-emerald-400/50 text-white'
+                          : 'bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200'
+                      }`}
+                      title="Scan QR Kartu Peserta Ujian atau QR Belakang Amplop Soal"
+                    >
+                      {ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false ? (
+                        <QrCode className="w-3.5 h-3.5" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {ujianExamConfig.modeUjianAktif !== false && settings.mode_ujian_aktif !== false
+                          ? 'Scan QR Ujian'
+                          : 'QR Ujian Terkunci'}
+                      </span>
+                    </button>
+
+                    {/* Cetak Kartu & Jadwal Ujian */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('jadwal-ujian')}
+                      className="px-3 py-1.5 rounded-xl bg-[#093520] hover:bg-[#0e482d] border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center gap-1.5 transition shadow cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>Jadwal &amp; Kartu Ujian</span>
+                    </button>
+
                     {/* Setting Mata Pelajaran Kurikulum */}
                     <button
                       onClick={() => setIsKurikulumSettingOpen(true)}
@@ -10269,22 +10317,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </th>
 
                       {/* Kunci Lapisan 2 — Seluruh Header Kolom Nilai di Atas (sticky top-0 z-30) */}
-                      {kurikulumForSelectedKelas.map((mapelItem, idx) => (
-                        <th
-                          key={mapelItem.id || idx}
-                          className="nilai-sticky-top-header py-1.5 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] w-14 min-w-[50px] max-w-[58px] text-center"
-                          title={`${mapelItem.mapel} (${mapelItem.kitab || ''}) - Pengampu: ${mapelItem.ustadzPengampu || 'Asatidz'}`}
-                        >
-                          <div className="text-white font-bold text-[10px] truncate leading-tight">
-                            {mapelItem.mapel}
-                          </div>
-                          {mapelItem.kitab && (
-                            <div className="text-[8px] text-[#d4af37] font-mono truncate mt-0.5 leading-none">
-                              {mapelItem.kitab}
+                      {kurikulumForSelectedKelas.map((mapelItem, idx) => {
+                        const isHighlightedCol =
+                          highlightedNilaiMapel.trim().length > 0 &&
+                          mapelItem.mapel.trim().toLowerCase() === highlightedNilaiMapel.trim().toLowerCase();
+                        return (
+                          <th
+                            key={mapelItem.id || idx}
+                            className={`nilai-sticky-top-header py-1.5 px-1 font-bold sticky top-0 z-30 border-b border-r shadow-[0_4px_10px_rgba(0,0,0,0.7)] w-14 min-w-[50px] max-w-[58px] text-center ${
+                              isHighlightedCol
+                                ? 'bg-amber-900/95 border-[#d4af37] ring-1 ring-inset ring-[#d4af37]'
+                                : 'bg-[#072E21] border-emerald-400/30'
+                            }`}
+                            title={`${mapelItem.mapel} (${mapelItem.kitab || ''}) - Pengampu: ${mapelItem.ustadzPengampu || 'Asatidz'}`}
+                          >
+                            <div className={`font-bold text-[10px] truncate leading-tight ${isHighlightedCol ? 'text-[#fef08a]' : 'text-white'}`}>
+                              {mapelItem.mapel}
                             </div>
-                          )}
-                        </th>
-                      ))}
+                            {mapelItem.kitab && (
+                              <div className="text-[8px] text-[#d4af37] font-mono truncate mt-0.5 leading-none">
+                                {mapelItem.kitab}
+                              </div>
+                            )}
+                          </th>
+                        );
+                      })}
 
                       <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center w-12 min-w-[44px] text-[10px]">
                         TOTAL
@@ -10359,11 +10416,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               const isJayyidJiddan = currentScore >= 80 && currentScore < 90;
                               const isJayyid = currentScore >= 70 && currentScore < 80;
                               const isRasib = currentScore < 60;
+                              const isHighlightedCol =
+                                highlightedNilaiMapel.trim().length > 0 &&
+                                mapelItem.mapel.trim().toLowerCase() === highlightedNilaiMapel.trim().toLowerCase();
 
                               return (
                                 <td
                                   key={mapelItem.id || colIdx}
-                                  className="p-1 text-center border-r border-[#d4af37]/15 border-b border-emerald-500/15 w-14 min-w-[50px] max-w-[58px]"
+                                  className={`p-1 text-center border-r border-b w-14 min-w-[50px] max-w-[58px] ${
+                                    isHighlightedCol
+                                      ? 'bg-amber-900/30 border-[#d4af37]/50'
+                                      : 'border-[#d4af37]/15 border-b-emerald-500/15'
+                                  }`}
                                 >
                                   <input
                                     type="number"
@@ -10754,6 +10818,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               setActiveTab('pengaturan');
               setActiveControlSection('geofencing_absensi' as any);
             }}
+          />
+        )}
+
+        {/* TAB JADWAL UJIAN, KARTU PESERTA 2 SISI & QR BELAKANG AMPLOP SOAL */}
+        {activeTab === 'jadwal-ujian' && (
+          <TabJadwalUjianAdmin
+            config={ujianExamConfig}
+            settings={settings}
+            kurikulumList={kurikulumList}
+            onSaveExamConfig={handleSaveUjianExamConfig}
+            onSaveSettings={onSaveSettings}
+            onOpenPrintKartuModal={(kelas) => setShowKartuUjianModalKelas(kelas)}
+            onOpenQrAmplopModal={() => setShowQrAmplopModal(true)}
+            onOpenExamScannerModal={() => setShowExamQrScannerModal(true)}
           />
         )}
 
@@ -12950,8 +13028,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     kurikulumList={kurikulumList}
                     santriList={santriList}
                     settings={settings}
+                    onSaveSettings={onSaveSettings}
                     onUpdateSantriProfile={onUpdateSantriProfile}
                     onSaveUjianSantri={onSaveUjianSantri}
+                    onOpenJadwalUjianTab={() => setActiveTab('jadwal-ujian')}
+                    onOpenKartuUjianModal={(kelas) => setShowKartuUjianModalKelas(kelas || selectedNilaiKelas || '1 TSANAWIYAH')}
+                    onOpenQrAmplopModal={() => setShowQrAmplopModal(true)}
+                    onOpenExamQrScanner={() => setShowExamQrScannerModal(true)}
                   />
                 )}
 
@@ -16074,6 +16157,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               detail: msg,
               time: new Date().toLocaleTimeString('id-ID')
             });
+          }}
+        />
+      )}
+
+      {/* MODAL CETAK KARTU PESERTA UJIAN 2 SISI */}
+      {showKartuUjianModalKelas !== null && (
+        <KartuPesertaUjianPrintModal
+          isOpen={showKartuUjianModalKelas !== null}
+          onClose={() => setShowKartuUjianModalKelas(null)}
+          initialKelas={showKartuUjianModalKelas}
+          santriList={santriList}
+          config={ujianExamConfig}
+          kurikulumList={kurikulumList}
+          settings={settings}
+          onUpdateConfig={(nextCfg) => {
+            void handleSaveUjianExamConfig(nextCfg);
+          }}
+        />
+      )}
+
+      {/* MODAL QR BELAKANG AMPLOP SOAL 6 KELAS */}
+      {showQrAmplopModal && (
+        <QrAmplopSoalModal
+          isOpen={showQrAmplopModal}
+          onClose={() => setShowQrAmplopModal(false)}
+          config={ujianExamConfig}
+          settings={settings}
+          kurikulumList={kurikulumList}
+        />
+      )}
+
+      {/* MODAL SCANNER QR UJIAN (KARTU PESERTA & AMPLOP SOAL) */}
+      {showExamQrScannerModal && (
+        <ExamQrScannerModal
+          isOpen={showExamQrScannerModal}
+          onClose={() => setShowExamQrScannerModal(false)}
+          config={ujianExamConfig}
+          settings={settings}
+          santriList={santriList}
+          kurikulumList={kurikulumList}
+          nilaiList={nilaiList}
+          onSaveBatchNilai={onSaveBatchNilai}
+          onSaveNilai={onSaveNilai}
+          onUpdateSantriProfile={onUpdateSantriProfile}
+          onOpenAdminNilaiMatrix={(kelas, highlightMapel) => {
+            setSelectedNilaiKelas(kelas);
+            setHighlightedNilaiMapel(highlightMapel);
+            setActiveTab('nilai');
+            setShowExamQrScannerModal(false);
+          }}
+          onOpenOptionPanelExamMode={() => {
+            setShowExamQrScannerModal(false);
+            setActiveTab('pengaturan');
+            setActiveControlSection('kelola_ujian_kitab');
           }}
         />
       )}

@@ -6,7 +6,8 @@ import {
   Search,
   CheckCircle2,
   Sliders,
-  AlertTriangle
+  AlertTriangle,
+  Calendar
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -31,7 +32,9 @@ import {
 } from '../firebase';
 import {
   KELAS_MADRASAH_LIST,
-  getBacaKitabRuleForKelas
+  formatTanggalIndoSingkat,
+  getBacaKitabRuleForKelas,
+  getJadwalUjianForKelas
 } from '../lib/ujianExamHelpers';
 import {
   resolveSantriGender,
@@ -289,6 +292,30 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
               <Sliders className="w-3.5 h-3.5 text-blue-300" />
               <span>Atur Nilai Rata-Rata & Kitab (Option Panel)</span>
             </button>
+          </div>
+
+          {/* JADWAL PELAKSANAAN UJIAN BACA KITAB DARI JADWAL UJIAN */}
+          <div className="card-3d rounded-2xl p-4 border border-blue-400/25 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-black text-blue-200">
+              <Calendar className="w-4 h-4 text-blue-400" />
+              <span>Jadwal Pelaksanaan Ujian Baca Kitab (Tersinkron Jadwal Ujian)</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              {KELAS_MADRASAH_LIST.map((kelas) => {
+                const jdw = getJadwalUjianForKelas(config, kelas);
+                return (
+                  <div
+                    key={`bk-tgl-${kelas}`}
+                    className="p-2.5 rounded-xl bg-[#02110C] border border-blue-400/20"
+                  >
+                    <div className="text-[10px] font-black text-blue-300 uppercase truncate">{kelas}</div>
+                    <div className="text-xs font-bold text-white mt-0.5 tabular-nums">
+                      {formatTanggalIndoSingkat(jdw.tanggalBacaKitab)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* RINGKASAN METRIK */}
