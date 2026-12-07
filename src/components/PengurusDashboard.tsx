@@ -3,13 +3,21 @@ import {
   Pengurus, KalenderAkademikEvent, AppSettings, Santri, GuruPengajar, JadwalPelajaran, 
   NadzhomRecord, NilaiUjianRecord, AbsensiSantriRecord, AbsensiGuruRecord, 
   SyahriyahRecord, UangSakuRecord, KurikulumKitabRecord, UjianSantriRecord, DashboardStats,
-  IzinMengajarRequest, SilabusMemaknaiRecord, MasterWaliKelasRecord
+  IzinMengajarRequest, SilabusMemaknaiRecord, MasterWaliKelasRecord, UjianExamGlobalConfig
 } from '../types';
 import { WaliKelasClassHeaderBadge } from './WaliKelasClassHeaderBadge';
+import { TabUjianMuhafadzoh } from './TabUjianMuhafadzoh';
+import { TabUjianBacaKitab } from './TabUjianBacaKitab';
+import { TabUjianKoreksianKitab } from './TabUjianKoreksianKitab';
+import { PengurusNilaiUjianQuickInput } from './PengurusNilaiUjianQuickInput';
+import { PengurusDynamicIslandWarta } from './PengurusDynamicIslandWarta';
+import { PengurusSilabusJadwalCard } from './PengurusSilabusJadwalCard';
+import { createDefaultUjianConfig, mergeUjianConfigWithDefaults } from '../lib/ujianExamHelpers';
+import { loadMasterDataFromFirestore, subscribeMasterDataFromFirestore } from '../firebase';
 import { 
   UserCheck, Calendar, BookOpen, Award, LogOut, Clock, 
   CheckCircle2, AlertTriangle, Phone, MessageCircle, 
-  Users, Newspaper, ShieldAlert, Sparkles, Sliders, CheckCheck,
+  Users, ShieldAlert, Sparkles, Sliders, CheckCheck,
   Send, FileText, UserX, ChevronRight, Check, X, Shield, PlusCircle, Plus,
   BookmarkCheck, CheckSquare, RefreshCw, GraduationCap, MapPin, Compass, Crosshair, Navigation, Menu,
   Search, Edit3, ChevronDown, ChevronUp, Bell, Cloud, CloudOff, Settings, Home,
@@ -65,6 +73,9 @@ interface PengurusDashboardProps {
   onDeleteKalenderEvent?: (id: string) => void;
   onSaveNadzhom?: (rec: NadzhomRecord) => void;
   onDeleteNadzhom?: (rec: NadzhomRecord) => void;
+  onSaveNilai?: (rec: NilaiUjianRecord) => void;
+  onSaveBatchNilai?: (records: NilaiUjianRecord[]) => void;
+  onUpdateSantriProfile?: (updated: Santri) => void;
 }
 
 export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
@@ -95,10 +106,33 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   onSubmitIzinMengajar,
   onDeleteKalenderEvent,
   onSaveNadzhom,
-  onDeleteNadzhom
+  onDeleteNadzhom,
+  onSaveNilai,
+  onSaveBatchNilai,
+  onUpdateSantriProfile
 }) => {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
+  const [ujianExamConfig, setUjianExamConfig] = useState<UjianExamGlobalConfig>(() =>
+    createDefaultUjianConfig(kurikulumList)
+  );
+  useEffect(() => {
+    let active = true;
+    loadMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_exam_config').then((cfg) => {
+      if (active && cfg && typeof cfg === 'object') {
+        setUjianExamConfig(mergeUjianConfigWithDefaults(cfg, kurikulumList));
+      }
+    });
+    const unsub = subscribeMasterDataFromFirestore<UjianExamGlobalConfig>('ujian_exam_config', (cfg) => {
+      if (active && cfg && typeof cfg === 'object') {
+        setUjianExamConfig(mergeUjianConfigWithDefaults(cfg, kurikulumList));
+      }
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [kurikulumList]);
   const [showIzinModal, setShowIzinModal] = useState<boolean>(false);
   const [showMobileMenu, setShowMobileMenu] = useState<boolean>(false);
   const [showRadialMenu, setShowRadialMenu] = useState<boolean>(false);
@@ -1582,18 +1616,20 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   const pengurusNavTabs = [
     { id: 'dashboard', label: 'Dasbor Utama', shortLabel: 'Dasbor', icon: Sparkles },
     { id: 'izin-mengajar', label: 'Izin Mengajar', shortLabel: 'Izin', icon: FileText, badge: myIzinList.filter(i => i.status === 'Menunggu').length || undefined, badgeTone: 'gold' },
-    { id: 'wali-kelas', label: 'Wali Kelas', shortLabel: 'Wali Kelas', icon: GraduationCap, badge: waliKelasKelas, badgeTone: 'emerald' },
     { id: 'kalender', label: 'Kalender & Agenda', shortLabel: 'Kalender', icon: Calendar, badge: urgentEvents.length || undefined, badgeTone: 'red' },
     { id: 'absensi-santri', label: 'Presensi Santri', shortLabel: 'Presensi', icon: UserCheck },
     { id: 'jadwal', label: 'Jadwal & Kitab', shortLabel: 'Jadwal', icon: BookOpen, badge: unreadSilabusUpdates.length ? `${unreadSilabusUpdates.length} Update` : undefined, badgeTone: 'amber' },
     { id: 'nadzhom', label: 'Setoran Nadzhom', shortLabel: 'Nadzhom', icon: BookOpen, badge: liveNadzhomList.length || undefined, badgeTone: 'emerald' },
-    { id: 'ujian-kitab', label: 'Nilai Ujian', shortLabel: 'Nilai', icon: Award },
+    { id: 'input-muhafadzoh', label: 'Muhafadzoh', shortLabel: 'Muhafadzoh', icon: Award },
+    { id: 'input-baca-kitab', label: 'Ujian Baca Kitab', shortLabel: 'Baca Kitab', icon: BookOpen },
+    { id: 'input-koreksian-kitab', label: 'Koreksian Kitab', shortLabel: 'Koreksian', icon: CheckSquare },
+    { id: 'input-nilai-ujian', label: 'Nilai Ujian', shortLabel: 'Nilai Ujian', icon: GraduationCap },
     { id: 'profil-saya', label: 'Biodata & Profil', shortLabel: 'Profil', icon: Users },
   ];
 
   const pengurusMainNavTabs = pengurusNavTabs.filter(t => t.id !== 'profil-saya');
   const leftPengurusMobileIds = ['dashboard', 'absensi-santri'];
-  const rightPengurusMobileIds = ['jadwal', 'wali-kelas'];
+  const rightPengurusMobileIds = ['jadwal'];
   const primaryPengurusMobileIds = [...leftPengurusMobileIds, ...rightPengurusMobileIds];
   const leftPengurusMobileTabs = leftPengurusMobileIds
     .map(id => pengurusNavTabs.find(t => t.id === id)!)
@@ -1750,6 +1786,9 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           </button>
         </div>
       )}
+      {/* DYNAMIC ISLAND KAPSUL WARTA BARU (BERTAHAN SAMPAI DIKLIK & DIBACA) */}
+      <PengurusDynamicIslandWarta pengurusId={pengurus.id} settings={settings} />
+
       {/* LAYER LATAR BELAKANG STATIS RINGAN 60 FPS (Senada Dashboard Login) */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#042218]" aria-hidden="true">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(16,185,129,0.14),transparent_65%)]" />
@@ -1989,7 +2028,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
       {/* MAIN CONTENT AREA (rapat tanpa ruang kosong berlebih di latar belakang) */}
       <main
         ref={mainContentRef}
-        className={`${building ? 'build-sequence' : ''} relative z-10 flex-1 min-w-0 w-full max-w-full box-border pt-2.5 sm:pt-3 pb-16 md:pb-3 space-y-3.5 sm:space-y-4 touch-pan-y md:touch-auto`}
+        className={`${building ? 'build-sequence' : ''} relative z-10 flex-1 min-w-0 w-full max-w-full box-border pt-2.5 sm:pt-3 pb-28 md:pb-4 space-y-3.5 sm:space-y-4 touch-pan-y md:touch-auto`}
       >
 
         {/* ===================== NOTIFIKASI REAL-TIME UPDATE MATERI SILABUS GURU (RINGKAS & JELAS) ===================== */}
@@ -2150,8 +2189,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-3.5">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#02110C] border-2 border-emerald-300/60 shadow-[0_8px_20px_rgba(0,0,0,0.6)] shrink-0">
+                <div className="flex items-center gap-4">
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-[#02110C] border-2 border-emerald-300/60 shadow-[0_8px_20px_rgba(0,0,0,0.6)] shrink-0">
                     <img
                       src={displayPengurusAvatar}
                       alt={pengurus.nama}
@@ -2172,7 +2211,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                       {pengurus.jabatan}
                     </span>
                     <p className="text-[11px] text-emerald-300/90 font-mono truncate">
-                      ID: {pengurus.id} • {waliKelasKelas}
+                      ID: {pengurus.id} • {pengurus.divisi || pengurus.mapel || 'Dewan Pengurus'}
                     </p>
                   </div>
                 </div>
@@ -2775,57 +2814,16 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </div>
             </section>
 
-            {/* 4. BERITA DAN PENGUMUMAN MADRASAH */}
-            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-5 lg:p-6 bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 space-y-4">
-              <div className="flex items-center space-x-3 pb-3 border-b border-[#d4af37]/20">
-                <div className="w-8 h-8 rounded-lg bg-[#0b3824] border border-[#d4af37]/40 flex items-center justify-center text-[#d4af37] shrink-0">
-                  <Newspaper className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white text-gold-3d">
-                    Warta & Berita Resmi Kepengurusan Pondok
-                  </h3>
-                  <p className="text-[11px] text-emerald-300">
-                    Informasi terpusat untuk kelancaran ta'lim, pembinaan, dan disiplin santri diniyah.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-                <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-4 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-2">
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">
-                    Kedisiplinan
-                  </span>
-                  <h4 className="font-bold text-white text-xs sm:text-sm">Pemeriksaan Makna Kitab & Nadzhom Santri</h4>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Seluruh pengurus dan ustadz pembina kamar dimohon memeriksa kelengkapan makna gandul pegon santri setiap malam Kamis ba'da Isya'.
-                  </p>
-                  <span className="text-[10px] text-[#d4af37] font-mono block pt-1">Oleh: Dewan Asatidz</span>
-                </div>
-
-                <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-4 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-2">
-                  <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-bold uppercase">
-                    Akademik
-                  </span>
-                  <h4 className="font-bold text-white text-xs sm:text-sm">Jadwal Ujian Muhafadzoh Semester Ganjil</h4>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Ujian setoran matan Imrithi, Alfiyah, dan Tuhfatul Athfal dimulai pekan depan. Mohon input nilai melalui tab Ujian Kitab.
-                  </p>
-                  <span className="text-[10px] text-[#d4af37] font-mono block pt-1">Oleh: Bagian Ta'lim</span>
-                </div>
-
-                <div data-pengurus-reveal className="card-3d-glass rounded-2xl p-4 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-2">
-                  <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase">
-                    Perizinan
-                  </span>
-                  <h4 className="font-bold text-white text-xs sm:text-sm">Prosedur Izin Tidak Mengajar</h4>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Asatidz yang berhalangan hadir wajib mengirim form izin sebelum jam ta'lim dimulai agar Ustadz Pengganti dapat langsung diverifikasi Admin.
-                  </p>
-                  <span className="text-[10px] text-[#d4af37] font-mono block pt-1">Oleh: Kepala Madrasah</span>
-                </div>
-              </div>
-            </div>
+            {/* 4. TABEL SILABUS PELAJARAN (TERKONEKSI JADWAL REAL-TIME SUPABASE) */}
+            <PengurusSilabusJadwalCard
+              pengurus={pengurus}
+              settings={settings}
+              jadwalList={jadwalList}
+              silabusList={silabusList}
+              kurikulumList={kurikulumList}
+              guruList={guruList}
+              onSaveSilabus={onSaveSilabus}
+            />
           </div>
         )}
 
@@ -2923,220 +2921,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           </div>
         )}
 
-        {/* ===================== TAB 3: KELAS BIMBINGAN (WALI KELAS) ===================== */}
-        {activeTab === 'wali-kelas' && (
-          <div className="space-y-4 sm:space-y-6">
-            {/* Banner Info Wali Kelas */}
-            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 bg-gradient-to-r from-[#052216] via-[#083321] to-[#052216] shadow-xl">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#0b3824] border-2 border-[#d4af37] flex items-center justify-center text-[#d4af37] shadow shrink-0">
-                    <GraduationCap className="w-6 h-6 sm:w-7 sm:h-7" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base sm:text-lg font-black text-white text-gold-3d">
-                        Portal Wali Kelas: {waliKelasKelas}
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
-                        Wali Kelas Aktif
-                      </span>
-                    </div>
-                    <p className="text-xs text-emerald-200 mt-0.5">
-                      Data absensi dan jadwal pelajaran anak didik terkoneksi secara real time dengan Database Pusat di Dashboard Admin.
-                    </p>
-                  </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-                  <WaliKelasClassHeaderBadge
-                    kelas={waliKelasKelas}
-                    waliKelasList={waliKelasList}
-                    settings={settings}
-                    guruList={guruList}
-                    compact
-                  />
-                  <button
-                    onClick={handleSaveClassAttendance}
-                    className="btn-3d-gold w-full md:w-auto px-4 py-2.5 rounded-xl text-black font-extrabold text-xs flex items-center justify-center gap-2 shadow"
-                  >
-                    <CheckCheck className="w-4 h-4 text-black shrink-0" />
-                    <span>Simpan Presensi Kelas ke Admin</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Statistik Kehadiran Anak Didik Hari Ini */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 w-full max-w-full">
-              <div data-pengurus-reveal className="card-3d-glass rounded-xl sm:rounded-2xl p-3 sm:p-4 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 text-center hover:scale-102 hover:border-[#d4af37]/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(212,175,55,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                <span className="text-[11px] text-slate-300 font-bold block">Total Anak Didik</span>
-                <span className="text-2xl font-black text-[#d4af37] font-mono mt-1 block">{myStudents.length}</span>
-                <span className="text-[10px] text-emerald-300 font-mono">Santri Aktif</span>
-              </div>
-              <div data-pengurus-reveal className="card-3d-glass rounded-xl sm:rounded-2xl p-3 sm:p-4 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 text-center hover:scale-102 hover:border-emerald-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(16,185,129,0.26)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                <span className="text-[11px] text-emerald-300 font-bold block">Hadir Hari Ini</span>
-                <span className="text-2xl font-black text-emerald-400 font-mono mt-1 block">
-                  {myStudents.filter(s => (localSantriAbsensi[s.id] || 'Hadir') === 'Hadir').length}
-                </span>
-                <span className="text-[10px] text-emerald-200/70 font-mono">Di Kelas</span>
-              </div>
-              <div data-pengurus-reveal className="card-3d-glass rounded-xl sm:rounded-2xl p-3 sm:p-4 border-t border-l border-amber-400/30 border-b-2 border-r border-black/60 text-center hover:scale-102 hover:border-amber-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(245,158,11,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                <span className="text-[11px] text-amber-300 font-bold block">Izin / Sakit</span>
-                <span className="text-2xl font-black text-amber-400 font-mono mt-1 block">
-                  {myStudents.filter(s => ['Izin', 'Sakit'].includes(localSantriAbsensi[s.id])).length}
-                </span>
-                <span className="text-[10px] text-amber-200/70 font-mono">Udzur</span>
-              </div>
-              <div data-pengurus-reveal className="card-3d-glass rounded-xl sm:rounded-2xl p-3 sm:p-4 border-t border-l border-red-400/30 border-b-2 border-r border-black/60 text-center hover:scale-102 hover:border-red-400/60 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.68),0_0_20px_rgba(248,113,113,0.24)] transition-[transform,translate,scale,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-                <span className="text-[11px] text-red-300 font-bold block">Alpha</span>
-                <span className="text-2xl font-black text-red-400 font-mono mt-1 block">
-                  {myStudents.filter(s => localSantriAbsensi[s.id] === 'Alpha').length}
-                </span>
-                <span className="text-[10px] text-red-200/70 font-mono">Tanpa Kabar</span>
-              </div>
-            </div>
-
-            {/* TABEL REKAPAN ABSENSI ANAK DIDIK */}
-            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-4">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-[#d4af37]/20">
-                <div>
-                  <h3 className="text-sm font-bold text-white text-gold-3d">
-                    Tabel Presensi Santri Anak Didik ({waliKelasKelas})
-                  </h3>
-                  <p className="text-xs text-emerald-300">
-                    Ubah status presensi santri di bawah ini lalu klik tombol Simpan Presensi untuk memperbarui data pusat.
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      const updated: { [id: string]: 'Hadir' } = {};
-                      myStudents.forEach(s => { updated[s.id] = 'Hadir'; });
-                      setLocalSantriAbsensi(updated);
-                    }}
-                    className="px-3 py-1 bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-bold"
-                  >
-                    Set Semua Hadir
-                  </button>
-                </div>
-              </div>
-
-              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
-                <table className="w-full min-w-[700px] text-sm text-left">
-                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
-                    <tr>
-                      <th className="px-4 py-3">Santri &amp; NIS</th>
-                      <th className="px-4 py-3">Kamar</th>
-                      <th className="px-4 py-3">Wali Santri &amp; Kontak</th>
-                      <th className="px-4 py-3 whitespace-nowrap">Saldo Saku</th>
-                      <th className="px-4 py-3 text-center">Status Hari Ini</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-400/15">
-                    {myStudents.map((s, idx) => {
-                      const currentStatus = localSantriAbsensi[s.id] || 'Hadir';
-                      return (
-                        <tr key={`mystudent-${s.id}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center space-x-2.5">
-                              <img
-                                src={s.foto || DEFAULT_SANTRI_AVATAR}
-                                alt={s.nama}
-                                referrerPolicy="no-referrer"
-                                onError={(e) => {
-                                  if (e.currentTarget.src !== DEFAULT_SANTRI_AVATAR) {
-                                    e.currentTarget.src = DEFAULT_SANTRI_AVATAR;
-                                  }
-                                }}
-                                className="w-9 h-9 rounded-full object-cover border border-emerald-400/35 shrink-0"
-                              />
-                              <div>
-                                <span className="font-bold text-white block">{s.nama}</span>
-                                <span className="text-[11px] text-emerald-300 font-mono">NIS: {s.id}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-emerald-200">{s.kamar}</td>
-                          <td className="px-4 py-3">
-                            <span className="text-white block font-medium">{s.namaOrangTua || '-'}</span>
-                            <span className="text-[11px] text-emerald-300 font-mono">{s.noWaWaliKelas || 'Kontak Diniyah'}</span>
-                          </td>
-                          <td className="px-4 py-3 font-mono text-emerald-200 font-bold whitespace-nowrap">
-                            Rp {(s.saldoUangSaku || 0).toLocaleString('id-ID')}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap items-center justify-center gap-1 min-w-[170px]">
-                              {(['Hadir', 'Izin', 'Sakit', 'Alpha'] as const).map(st => (
-                                <button
-                                  key={st}
-                                  type="button"
-                                  onClick={() => setLocalSantriAbsensi({ ...localSantriAbsensi, [s.id]: st })}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors duration-150 ${
-                                    currentStatus === st
-                                      ? st === 'Hadir' ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/40' :
-                                        st === 'Izin' ? 'bg-gradient-to-b from-teal-700 to-teal-900 text-teal-50 border border-teal-300/40' :
-                                        st === 'Sakit' ? 'bg-gradient-to-b from-sky-800 to-sky-950 text-sky-100 border border-sky-400/35' : 'bg-gradient-to-b from-rose-900/90 to-rose-950 text-rose-100 border border-rose-400/35'
-                                      : 'bg-[#02110C] text-emerald-200/80 hover:text-white border border-emerald-400/20'
-                                  }`}
-                                >
-                                  {st}
-                                </button>
-                              ))}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* JADWAL PELAJARAN KELAS BIMBINGAN */}
-            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60 space-y-4">
-              <h3 className="text-sm font-bold text-white text-gold-3d flex items-center justify-between gap-2">
-                <span>Jadwal Pelajaran Anak Didik ({waliKelasKelas})</span>
-                <span className="text-xs text-emerald-300 font-mono">Terkoneksi Database Admin</span>
-              </h3>
-
-              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
-                <table className="w-full min-w-[680px] text-sm text-left">
-                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
-                    <tr>
-                      <th className="px-4 py-3">Hari</th>
-                      <th className="px-4 py-3 whitespace-nowrap">Waktu</th>
-                      <th className="px-4 py-3 text-center whitespace-nowrap">Jam Ke</th>
-                      <th className="px-4 py-3">Kitab Kuning / Pelajaran</th>
-                      <th className="px-4 py-3">Ustadz Pengampu</th>
-                      <th className="px-4 py-3">Ruang / Aula</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-400/15">
-                    {myClassSchedules.length > 0 ? (
-                      myClassSchedules.map((j, idx) => (
-                        <tr key={idx} className="hover:bg-emerald-950/35 transition-colors duration-150">
-                          <td className="px-4 py-3 font-bold text-emerald-200">{j.hari}</td>
-                          <td className="px-4 py-3 font-mono text-emerald-300 whitespace-nowrap">{j.waktu}</td>
-                          <td className="px-4 py-3 text-center font-mono text-emerald-100/80">{j.jamKe}</td>
-                          <td className="px-4 py-3 font-bold text-white font-serif">{j.mapel}</td>
-                          <td className="px-4 py-3 text-emerald-100/90">{j.nama}</td>
-                          <td className="px-4 py-3 text-emerald-200/70">{j.keterangan || 'Gedung Madrasah'}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-emerald-200/60">
-                          Tidak ada jadwal tersimpan untuk kelas ini di database.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* ===================== TAB 4: KALENDER & AGENDA ===================== */}
         {activeTab === 'kalender' && (
@@ -4453,65 +4238,51 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           </div>
         )}
 
-        {/* ===================== TAB 7: UJIAN KITAB & MUHAFADZOH ===================== */}
-        {activeTab === 'ujian-kitab' && (
-          <div className="space-y-6">
-            <div data-pengurus-reveal className="card-3d rounded-3xl p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60">
-              <h2 className="text-base font-bold text-white text-gold-3d">
-                Nilai Koreksian Kitab, Muhafadzoh, & Baca Kitab
-              </h2>
-              <p className="text-xs text-emerald-300">
-                Nilai ini terkoneksi langsung dengan dashboard wali santri di bawah profil anak.
-              </p>
-            </div>
+        {/* ===================== TAB 7: 4 TAB INPUT PENILAIAN RINGKAS (SINKRON REAL-TIME SUPABASE) ===================== */}
+        {activeTab === 'input-muhafadzoh' && (
+          <TabUjianMuhafadzoh
+            santriList={santriList}
+            config={ujianExamConfig}
+            settings={settings}
+            onOpenInputModal={() => {}}
+            onOpenOptionPanel={() => {}}
+            onUpdateSantriProfile={onUpdateSantriProfile}
+            compactManualOnly
+          />
+        )}
 
-            <div data-pengurus-reveal className="card-3d rounded-2xl sm:rounded-3xl p-4 sm:p-6 border-t border-l border-emerald-400/25 border-b-2 border-r border-black/60">
-              <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-emerald-400/25 bg-[#02110C]/85 shadow-inner">
-                <table className="w-full min-w-[850px] text-sm text-left">
-                  <thead className="bg-[#031811] text-emerald-300 border-b border-emerald-400/25 uppercase text-[11px] font-bold tracking-wider">
-                    <tr>
-                      <th className="px-4 py-3">Santri &amp; NIS</th>
-                      <th className="px-4 py-3">Kelas</th>
-                      <th className="px-4 py-3">Nilai Koreksian Kitab</th>
-                      <th className="px-4 py-3">Nilai Muhafadzoh</th>
-                      <th className="px-4 py-3">Nilai Baca Kitab</th>
-                      <th className="px-4 py-3">Penguji</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-400/15">
-                    {santriList.map((s, idx) => (
-                      <tr key={`peng-santri-uj-${s.id}-${idx}`} className="hover:bg-emerald-950/35 transition-colors duration-150">
-                        <td className="px-4 py-3">
-                          <span className="font-bold text-white block">{s.nama}</span>
-                          <span className="text-[11px] text-emerald-300 font-mono">NIS: {s.id}</span>
-                        </td>
-                        <td className="px-4 py-3 text-emerald-200 whitespace-nowrap">{s.kelas}</td>
-                        <td className="px-4 py-3">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-mono font-bold">
-                            {s.nilaiKoreksianKitab ?? 90}
-                          </span>
-                          <span className="text-xs text-emerald-200/75 ml-2">({s.predikatKoreksianKitab || 'Mumtaz'})</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-teal-500/20 border border-teal-400/40 text-teal-200 font-mono font-bold">
-                            {s.nilaiMuhafadzoh ?? 92}
-                          </span>
-                          <span className="text-xs text-emerald-200/75 ml-2">({s.predikatMuhafadzoh || 'Mumtaz'})</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-300 font-mono font-bold">
-                            {s.nilaiBacaKitab ?? 88}
-                          </span>
-                          <span className="text-xs text-emerald-200/75 ml-2">({s.predikatBacaKitab || 'Jayyid Jiddan'})</span>
-                        </td>
-                        <td className="px-4 py-3 text-emerald-200/80">{s.ustadzPengujiKitab || 'Ust. Ilyas'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+        {activeTab === 'input-baca-kitab' && (
+          <TabUjianBacaKitab
+            santriList={santriList}
+            config={ujianExamConfig}
+            settings={settings}
+            onOpenInputModal={() => {}}
+            onOpenOptionPanel={() => {}}
+            onUpdateSantriProfile={onUpdateSantriProfile}
+            compactManualOnly
+          />
+        )}
+
+        {activeTab === 'input-koreksian-kitab' && (
+          <TabUjianKoreksianKitab
+            santriList={santriList}
+            kurikulumList={kurikulumList}
+            config={ujianExamConfig}
+            settings={settings}
+            onOpenInputModal={() => {}}
+            onOpenOptionPanel={() => {}}
+            onUpdateSantriProfile={onUpdateSantriProfile}
+            compactManualOnly
+          />
+        )}
+
+        {activeTab === 'input-nilai-ujian' && (
+          <PengurusNilaiUjianQuickInput
+            santriList={santriList}
+            nilaiList={nilaiList}
+            kurikulumList={kurikulumList}
+            onSaveBatchNilai={onSaveBatchNilai}
+          />
         )}
 
         {/* ===================== TAB 8: PROFIL PENGURUS ===================== */}
@@ -4653,8 +4424,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 <span className="text-emerald-300 font-mono text-right">{pengurus.noWa || pengurus.noHp || '-'}</span>
               </div>
               <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
-                <span className="text-emerald-200/70 shrink-0">Kelas Bimbingan (Wali Kelas)</span>
-                <span className="text-emerald-200 font-bold text-right">{waliKelasKelas}</span>
+                <span className="text-emerald-200/70 shrink-0">Mata Pelajaran / Bidang</span>
+                <span className="text-emerald-200 font-bold text-right">{pengurus.mapel || pengurus.divisi || '-'}</span>
               </div>
               <div className="flex justify-between gap-2 py-1.5 border-b border-emerald-400/15">
                 <span className="text-emerald-200/70 shrink-0">Alamat Domisili</span>
@@ -5429,7 +5200,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             if (e.pointerType === 'mouse') setShowRadialMenu(false);
           }}
         >
-          {/* RADIAL MENU SETENGAH LINGKARAN DI ATAS TOMBOL SETTING */}
+          {/* RADIAL MENU 2-TIER SETENGAH LINGKARAN DI ATAS TOMBOL SETTING (4 PENILAIAN + SHORTCUT UTAMA) */}
           <div
             className={`absolute bottom-16 left-1/2 -translate-x-1/2 w-0 h-0 ${
               showRadialMenu ? 'pointer-events-auto' : 'pointer-events-none'
@@ -5438,11 +5209,63 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
           >
             {[
               {
+                key: 'input-muhafadzoh',
+                label: 'Muhafadzoh',
+                icon: Award,
+                x: -116,
+                y: -132,
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
+                onClick: () => {
+                  setActiveTab('input-muhafadzoh');
+                  setShowRadialMenu(false);
+                  setShowMobileMenu(false);
+                },
+              },
+              {
+                key: 'input-baca-kitab',
+                label: 'Baca Kitab',
+                icon: BookOpen,
+                x: -40,
+                y: -162,
+                circleClass: 'bg-gradient-to-b from-[#0E5E4B] to-[#06382D] border-t border-teal-200/40 border-x border-teal-400/20 border-b-[3px] border-[#02120D] text-teal-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
+                onClick: () => {
+                  setActiveTab('input-baca-kitab');
+                  setShowRadialMenu(false);
+                  setShowMobileMenu(false);
+                },
+              },
+              {
+                key: 'input-koreksian-kitab',
+                label: 'Koreksian',
+                icon: CheckSquare,
+                x: 40,
+                y: -162,
+                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
+                onClick: () => {
+                  setActiveTab('input-koreksian-kitab');
+                  setShowRadialMenu(false);
+                  setShowMobileMenu(false);
+                },
+              },
+              {
+                key: 'input-nilai-ujian',
+                label: 'Nilai Ujian',
+                icon: GraduationCap,
+                x: 116,
+                y: -132,
+                circleClass: 'bg-gradient-to-b from-[#0E5E4B] to-[#06382D] border-t border-teal-200/40 border-x border-teal-400/20 border-b-[3px] border-[#02120D] text-teal-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
+                onClick: () => {
+                  setActiveTab('input-nilai-ujian');
+                  setShowRadialMenu(false);
+                  setShowMobileMenu(false);
+                },
+              },
+              {
                 key: 'izin',
                 label: 'Izin',
                 icon: FileText,
-                x: -112,
-                y: -16,
+                x: -122,
+                y: -44,
                 circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setActiveTab('izin-mengajar');
@@ -5454,8 +5277,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 key: 'kalender',
                 label: 'Kalender',
                 icon: Calendar,
-                x: -64,
-                y: -72,
+                x: -52,
+                y: -80,
                 circleClass: 'bg-gradient-to-b from-[#0E5E4B] to-[#06382D] border-t border-teal-200/40 border-x border-teal-400/20 border-b-[3px] border-[#02120D] text-teal-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setActiveTab('kalender');
@@ -5464,24 +5287,11 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 },
               },
               {
-                key: 'profil',
-                label: 'Profil',
-                icon: Users,
-                x: 0,
-                y: -98,
-                circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
-                onClick: () => {
-                  setActiveTab('profil-saya');
-                  setShowRadialMenu(false);
-                  setShowMobileMenu(false);
-                },
-              },
-              {
                 key: 'semua-menu',
                 label: 'Semua Menu',
                 icon: Menu,
-                x: 64,
-                y: -72,
+                x: 52,
+                y: -80,
                 circleClass: 'bg-gradient-to-b from-[#106B4E] to-[#084230] border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] text-emerald-50 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setShowRadialMenu(false);
@@ -5492,8 +5302,8 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                 key: 'keluar',
                 label: 'Keluar',
                 icon: LogOut,
-                x: 112,
-                y: -16,
+                x: 122,
+                y: -44,
                 circleClass: 'bg-gradient-to-b from-rose-900/90 to-rose-950 border-t border-rose-400/30 border-x border-rose-500/20 border-b-[3px] border-[#1a0208] text-rose-100 shadow-[0_6px_15px_rgba(0,0,0,0.5)]',
                 onClick: () => {
                   setShowRadialMenu(false);
@@ -5510,7 +5320,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   style={{
                     touchAction: 'manipulation',
                     WebkitTapHighlightColor: 'transparent',
-                    transitionDelay: showRadialMenu ? `${idx * 45}ms` : `${(4 - idx) * 20}ms`,
+                    transitionDelay: showRadialMenu ? `${idx * 35}ms` : `${(7 - idx) * 15}ms`,
                     transform: showRadialMenu
                       ? `translate(calc(-50% + ${item.x}px), calc(-50% + ${item.y}px)) scale(1)`
                       : 'translate(-50%, -50%) scale(0)',
@@ -5524,7 +5334,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                     className={`w-11 h-11 rounded-full flex items-center justify-center ${
                       showRadialMenu ? 'radial-float-bubble' : ''
                     } ${item.circleClass}`}
-                    style={showRadialMenu ? { animationDelay: `${idx * 180}ms` } : undefined}
+                    style={showRadialMenu ? { animationDelay: `${idx * 140}ms` } : undefined}
                   >
                     <RIcon className="w-5 h-5" />
                   </span>
@@ -5603,6 +5413,38 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
             </button>
           );
         })}
+
+        {/* POSISI 5 (SLOT 4 BUTTON): EDIT PROFIL LANGSUNG */}
+        <button
+          type="button"
+          onClick={() => {
+            setShowRadialMenu(false);
+            setShowMobileMenu(false);
+            openEditProfileModal();
+          }}
+          style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+          className="group relative h-14 flex flex-col items-center justify-end pb-1 px-1 rounded-full select-none"
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute top-1 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 ${
+              showEditModal
+                ? '-translate-y-7 w-12 h-12 bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border-t border-emerald-200/45 border-x border-emerald-400/20 border-b-[3px] border-[#02120D] shadow-[0_6px_15px_rgba(0,0,0,0.5)]'
+                : 'translate-y-0 w-8 h-8 text-emerald-300/90'
+            }`}
+          >
+            <Edit3 className={showEditModal ? 'w-5 h-5 stroke-[2.4]' : 'w-4 h-4'} />
+          </span>
+          <span className={`text-[10px] leading-tight truncate max-w-full ${showEditModal ? 'font-extrabold text-white' : 'font-semibold text-[#D1FAE5]/80'}`}>
+            Edit Profil
+          </span>
+          <span
+            aria-hidden="true"
+            className={`w-1.5 h-1.5 rounded-full bg-emerald-300 mt-0.5 shrink-0 transition-opacity duration-200 ${
+              showEditModal ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </button>
       </nav>
 
       {/* BOTTOM SHEET LACI MENU LAINNYA (HP Android & iOS) */}

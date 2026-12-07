@@ -49,6 +49,7 @@ interface TabUjianMuhafadzohProps {
   onOpenInputModal: (santri: Santri) => void;
   onOpenOptionPanel: () => void;
   onUpdateSantriProfile?: (updated: Santri) => void;
+  compactManualOnly?: boolean;
 }
 
 export function resolveSantriGender(s: Santri): 'Putra' | 'Putri' {
@@ -123,7 +124,8 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
   settings,
   onOpenInputModal,
   onOpenOptionPanel,
-  onUpdateSantriProfile
+  onUpdateSantriProfile,
+  compactManualOnly = false
 }) => {
   const [filterTahun, setFilterTahun] = useState<string>('SEMUA');
   const [filterKelas, setFilterKelas] = useState<string>('SEMUA');
@@ -131,6 +133,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
   const [semesterView, setSemesterView] = useState<'ALL' | 'GANJIL' | 'GENAP'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [muhafadzohRecords, setMuhafadzohRecords] = useState<MuhafadzohSemesterRecord[]>([]);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Muat & subscribe data hafalan Ganjil/Genap dari Firestore
   useEffect(() => {
@@ -344,6 +347,8 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
     const nextList = [newRec, ...others];
     setMuhafadzohRecords(nextList);
     await saveMasterDataToFirestore('ujian_muhafadzoh_records', nextList);
+    setSavedNotice(`Tersimpan real-time: ${santri.nama}`);
+    window.setTimeout(() => setSavedNotice(null), 2200);
 
     // Sinkronkan juga ke profil santri agar terbaca di Wali Santri
     if (onUpdateSantriProfile) {
@@ -374,47 +379,73 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* HEADER TAB STANDALONE: MUHAFADZOH */}
-      <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-[#d4af37]/40 bg-gradient-to-r from-[#062417] via-[#041a10] to-[#072c1c]">
-        <div className="flex items-center space-x-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#f5e298] via-[#d4af37] to-[#7a5410] flex items-center justify-center text-black shadow">
-            <Award className="w-5 h-5 stroke-[2.4]" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-white text-gold-3d">
-              TAB UJIAN MUHAFADZOH NADZHOM
-            </h2>
-            <p className="text-xs text-emerald-200/85 mt-0.5">
-              Penilaian hafalan Semester Ganjil & Genap per kelas, Tabel Her Rodi, Surat Takziran otomatis, Rekap sederhana, dan Peringkat Angkatan.
-            </p>
-          </div>
+    <div className="space-y-5">
+      {savedNotice && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{savedNotice}</span>
         </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-mono tabular-nums text-emerald-300 mr-2">
-            {filteredList.length} Santri · {filteredList.filter((s) => s.isRodi).length} Wajib Her (Rodi)
+      {/* HEADER TAB STANDALONE: MUHAFADZOH */}
+      {compactManualOnly ? (
+        <div className="card-3d rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shrink-0">
+              <Award className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-white">Input Nilai Muhafadzoh</h2>
+              <p className="text-xs text-emerald-200/80">
+                Pilih kelas lalu ketik jumlah bait hafalan santri — tersimpan real-time.
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-emerald-300 font-bold">
+            {filteredList.length} Santri
           </span>
-          <button
-            type="button"
-            onClick={onOpenOptionPanel}
-            className="px-3.5 py-2 rounded-xl bg-[#0b3824] hover:bg-[#104d32] border border-[#d4af37]/50 text-[#f5e298] text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Sliders className="w-3.5 h-3.5 text-[#d4af37]" />
-            <span>Edit Target & Data (Option Panel)</span>
-          </button>
         </div>
-      </div>
+      ) : (
+        <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-[#d4af37]/40 bg-gradient-to-r from-[#062417] via-[#041a10] to-[#072c1c]">
+          <div className="flex items-center space-x-3.5">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#f5e298] via-[#d4af37] to-[#7a5410] flex items-center justify-center text-black shadow">
+              <Award className="w-5 h-5 stroke-[2.4]" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-white text-gold-3d">
+                TAB UJIAN MUHAFADZOH NADZHOM
+              </h2>
+              <p className="text-xs text-emerald-200/85 mt-0.5">
+                Penilaian hafalan Semester Ganjil & Genap per kelas, Tabel Her Rodi, Surat Takziran otomatis, Rekap sederhana, dan Peringkat Angkatan.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-mono tabular-nums text-emerald-300 mr-2">
+              {filteredList.length} Santri · {filteredList.filter((s) => s.isRodi).length} Wajib Her (Rodi)
+            </span>
+            <button
+              type="button"
+              onClick={onOpenOptionPanel}
+              className="px-3.5 py-2 rounded-xl bg-[#0b3824] hover:bg-[#104d32] border border-[#d4af37]/50 text-[#f5e298] text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-[#d4af37]" />
+              <span>Edit Target & Data (Option Panel)</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* FILTER CONTROLS */}
-      <div className="card-3d-glass p-4 rounded-2xl border border-[#d4af37]/30 space-y-3">
+      <div className="card-3d-glass p-4 rounded-2xl border border-emerald-400/25 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#f5e298]">
-            <Filter className="w-4 h-4 text-[#d4af37]" />
-            <span>Filter Penilaian Muhafadzoh Per Kelas & Semester</span>
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+            <Filter className="w-4 h-4 text-emerald-400" />
+            <span>Filter Kelas & Semester</span>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#03150c] border border-[#d4af37]/30">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#03150c] border border-emerald-400/30">
             {(
               [
                 ['ALL', 'Ganjil & Genap'],
@@ -438,27 +469,29 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[10px] font-bold text-zinc-300 mb-1">Tahun Ajaran:</label>
-            <select
-              value={filterTahun}
-              onChange={(e) => setFilterTahun(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-[#d4af37]/40 text-white text-xs font-semibold"
-            >
-              <option value="SEMUA">Semua Tahun</option>
-              {tahunOptions.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-          </div>
+        <div className={`grid grid-cols-1 ${compactManualOnly ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3`}>
+          {!compactManualOnly && (
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Tahun Ajaran:</label>
+              <select
+                value={filterTahun}
+                onChange={(e) => setFilterTahun(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-[#d4af37]/40 text-white text-xs font-semibold"
+              >
+                <option value="SEMUA">Semua Tahun</option>
+                {tahunOptions.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-zinc-300 mb-1">Kelas:</label>
             <select
               value={filterKelas}
               onChange={(e) => setFilterKelas(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-[#d4af37]/40 text-white text-xs font-semibold"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs font-semibold"
             >
               <option value="SEMUA">Semua Kelas (Per Kelas)</option>
               {KELAS_MADRASAH_LIST.map((k) => (
@@ -467,18 +500,20 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
             </select>
           </div>
 
-          <div>
-            <label className="block text-[10px] font-bold text-zinc-300 mb-1">Putra / Putri:</label>
-            <select
-              value={filterGender}
-              onChange={(e) => setFilterGender(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-[#d4af37]/40 text-white text-xs font-semibold"
-            >
-              <option value="SEMUA">Semua Santri</option>
-              <option value="Putra">Putra</option>
-              <option value="Putri">Putri</option>
-            </select>
-          </div>
+          {!compactManualOnly && (
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Putra / Putri:</label>
+              <select
+                value={filterGender}
+                onChange={(e) => setFilterGender(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-[#d4af37]/40 text-white text-xs font-semibold"
+              >
+                <option value="SEMUA">Semua Santri</option>
+                <option value="Putra">Putra</option>
+                <option value="Putri">Putri</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-zinc-300 mb-1">Cari Santri:</label>
@@ -489,7 +524,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Nama / NIS..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#03150c] border border-[#d4af37]/40 text-white text-xs placeholder:text-zinc-500"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs placeholder:text-zinc-500"
               />
             </div>
           </div>
@@ -498,17 +533,19 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
 
       {/* SECTION 1: TABEL PENILAIAN MUHAFADZOH SEMESTER GANJIL & GENAP (PER KELAS) */}
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-          <div>
-            <h3 className="text-base font-black text-white flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#d4af37]" />
-              <span>Tabel Penilaian Muhafadzoh Semester Ganjil & Genap (Per Kelas)</span>
-            </h3>
-            <p className="text-xs text-zinc-400">
-              Nama Nadzhom & Target Jumlah Hafalan diatur di Option Panel. Santri dengan jumlah hafalan di bawah target otomatis bernilai RODI.
-            </p>
+        {!compactManualOnly && (
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div>
+              <h3 className="text-base font-black text-white flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-[#d4af37]" />
+                <span>Tabel Penilaian Muhafadzoh Semester Ganjil & Genap (Per Kelas)</span>
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Nama Nadzhom & Target Jumlah Hafalan diatur di Option Panel. Santri dengan jumlah hafalan di bawah target otomatis bernilai RODI.
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {groupedSantriByClass.map(([kelasName, santris]) => {
           const targetCfg = getTargetForKelas(config, kelasName);
@@ -543,18 +580,20 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onOpenOptionPanel}
-                  className="text-xs font-bold text-[#d4af37] hover:text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span>Ubah Nadzhom & Target</span>
-                </button>
+                {!compactManualOnly && (
+                  <button
+                    type="button"
+                    onClick={onOpenOptionPanel}
+                    className="text-xs font-bold text-[#d4af37] hover:text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Ubah Nadzhom & Target</span>
+                  </button>
+                )}
               </div>
 
               <div className="w-full max-w-full overflow-x-auto">
-                <table className="w-full text-xs text-left min-w-[920px]">
+                <table className="w-full text-xs text-left min-w-[720px]">
                   <thead className="bg-[#03140c] text-[#d4af37] border-b border-[#d4af37]/20">
                     <tr>
                       <th className="p-3 w-12 text-center">No</th>
@@ -572,7 +611,7 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                         </>
                       )}
                       <th className="p-3 text-center">Status Akhir</th>
-                      <th className="p-3 text-center">Aksi Detail</th>
+                      {!compactManualOnly && <th className="p-3 text-center">Aksi Detail</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -658,15 +697,17 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
                           )}
                         </td>
 
-                        <td className="p-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => onOpenInputModal(s)}
-                            className="px-3 py-1.5 rounded-lg bg-[#0b3824] hover:bg-[#104d32] border border-[#d4af37]/40 text-[#f5e298] text-xs font-bold whitespace-nowrap cursor-pointer"
-                          >
-                            Edit Profil Nilai
-                          </button>
-                        </td>
+                        {!compactManualOnly && (
+                          <td className="p-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => onOpenInputModal(s)}
+                              className="px-3 py-1.5 rounded-lg bg-[#0b3824] hover:bg-[#104d32] border border-[#d4af37]/40 text-[#f5e298] text-xs font-bold whitespace-nowrap cursor-pointer"
+                            >
+                              Edit Profil Nilai
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -677,6 +718,8 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
         })}
       </div>
 
+      {!compactManualOnly && (
+      <>
       {/* SECTION 2: TABEL HER MUHAFADZOH (FORMAT PER KELAS — OTOMATIS DARI NILAI RODI) */}
       <div className="card-3d rounded-2xl p-5 border border-amber-500/40 bg-[#170e03]/90 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-amber-500/20 pb-3">
@@ -1035,6 +1078,8 @@ export const TabUjianMuhafadzoh: React.FC<TabUjianMuhafadzohProps> = ({
           </table>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

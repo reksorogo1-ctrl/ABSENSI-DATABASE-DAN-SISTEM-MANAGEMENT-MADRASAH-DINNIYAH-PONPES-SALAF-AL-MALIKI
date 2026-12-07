@@ -71,11 +71,18 @@ export const DEFAULT_MAPEL_ARAB_MAP: Record<string, { fanArab: string; kitabArab
   muhafadzoh: { fanArab: 'المحافظة', kitabArab: 'النظم المقرر' },
 };
 
+export const OFFICIAL_LOGO_MADRASAH_RAPORT =
+  'https://cdn.phototourl.com/anon/2026-12-07-9d2f972f-1c93-457e-b670-69b8f7e8b82a.jpg';
+export const OFFICIAL_LOGO_PONDOK_RAPORT =
+  'https://cdn.phototourl.com/anon/2026-12-07-8f80b749-2bbe-4f62-898c-122465887f1a.jpg';
+
 export const DEFAULT_RAPORT_ARAB_CONFIG: RaportArabConfig = {
   namaLembagaArab: 'المعهد الاسلامي السلفي المالكي',
   namaLembagaLatin: 'PONDOK PESANTREN SALAF AL MALIKI',
   alamatKop: 'Jl. Pelita 3 Gg. KH. Amirin No. 53, Jenggot, Kec. Pekalongan Selatan, Kota Pekalongan, 51133',
   websiteEmailKop: 'Pekalongan • Jawa Tengah',
+  logoMadrasahUrl: OFFICIAL_LOGO_MADRASAH_RAPORT,
+  logoPondokUrl: OFFICIAL_LOGO_PONDOK_RAPORT,
   judulRaportArab: 'كشف الدرجات الدراسية',
   subjudulSemester1Arab: 'فصل الدراسية الاولية — المدرسة المعهد السلفى المالكي',
   subjudulSemester2Arab: 'فصل الدراسية الثانية — المدرسة المعهد السلفى المالكي',
@@ -136,6 +143,10 @@ export function mergeRaportArabConfig(settings: AppSettings): RaportArabConfig {
     namaLembagaLatin: custom?.namaLembagaLatin || DEFAULT_RAPORT_ARAB_CONFIG.namaLembagaLatin,
     alamatKop: custom?.alamatKop || DEFAULT_RAPORT_ARAB_CONFIG.alamatKop,
     websiteEmailKop: custom?.websiteEmailKop ?? DEFAULT_RAPORT_ARAB_CONFIG.websiteEmailKop,
+    logoMadrasahUrl:
+      custom?.logoMadrasahUrl?.trim() || DEFAULT_RAPORT_ARAB_CONFIG.logoMadrasahUrl,
+    logoPondokUrl:
+      custom?.logoPondokUrl?.trim() || DEFAULT_RAPORT_ARAB_CONFIG.logoPondokUrl,
     judulRaportArab: custom?.judulRaportArab || DEFAULT_RAPORT_ARAB_CONFIG.judulRaportArab,
     subjudulSemester1Arab: custom?.subjudulSemester1Arab || DEFAULT_RAPORT_ARAB_CONFIG.subjudulSemester1Arab,
     subjudulSemester2Arab: custom?.subjudulSemester2Arab || DEFAULT_RAPORT_ARAB_CONFIG.subjudulSemester2Arab,

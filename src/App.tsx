@@ -1440,7 +1440,16 @@ export default function App() {
   };
 
   const handleSaveSilabus = (rec: SilabusMemaknaiRecord) => {
-    const existingIdx = silabusList.findIndex(s => s.id === rec.id || (s.namaKitab.toLowerCase() === rec.namaKitab.toLowerCase() && s.kelas === rec.kelas && s.semester === rec.semester));
+    const existingIdx = silabusList.findIndex(
+      (s) =>
+        s.id === rec.id ||
+        (rec.jadwalId && s.jadwalId === rec.jadwalId) ||
+        (!rec.jadwalId &&
+          !s.jadwalId &&
+          s.namaKitab.toLowerCase() === rec.namaKitab.toLowerCase() &&
+          s.kelas === rec.kelas &&
+          s.semester === rec.semester)
+    );
     let updated: SilabusMemaknaiRecord[];
     if (existingIdx >= 0) {
       updated = [...silabusList];
@@ -2132,6 +2141,7 @@ export default function App() {
           syahriyahList={syahriyahList}
           uangSakuList={uangSakuList}
           ujianList={ujianList}
+          kurikulumList={kurikulumList}
           onLogout={handleLogout}
           spreadsheetId=""
           settings={settings}
@@ -2181,6 +2191,9 @@ export default function App() {
           onSaveSilabus={handleSaveSilabus}
           onSaveNadzhom={handleSaveNadzhom}
           onDeleteNadzhom={handleDeleteNadzhom}
+          onSaveNilai={handleSaveNilai}
+          onSaveBatchNilai={handleSaveBatchNilai}
+          onUpdateSantriProfile={handleUpdateSantriProfile}
         />
       );
     }

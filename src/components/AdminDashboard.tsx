@@ -3447,7 +3447,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Submit Simpan Pengaturan Visual & Password
   const handleSaveVisualAndSecurity = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveSettings(visualForm);
+    const beritaChanged =
+      (visualForm.berita_title || '') !== (settings.berita_title || '') ||
+      (visualForm.berita_deskripsi || '') !== (settings.berita_deskripsi || '') ||
+      (visualForm.berita_image_url || '') !== (settings.berita_image_url || '');
+    const payload: AppSettings = beritaChanged
+      ? {
+          ...visualForm,
+          berita_id: `WARTA-${Date.now()}`,
+          berita_updated_at: new Date().toISOString()
+        }
+      : visualForm;
+    if (beritaChanged) {
+      setVisualForm(payload);
+    }
+    onSaveSettings(payload);
     alert('Pusat Kontrol Visual, Background, Logo, dan Kata Sandi berhasil diperbarui dan disimpan!');
   };
 
@@ -10139,15 +10153,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       )}
                     </button>
 
-                    {/* Cetak Leger */}
-                    <button
-                      onClick={() => window.print()}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#03150d] hover:bg-[#072a1a] border border-[#d4af37]/30 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition"
-                      title="Cetak transkrip nilai akademik kelas ini"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                    </button>
-
                     {/* Unduh CSV */}
                     <button
                       onClick={handleExportNilaiCSV}
@@ -10251,12 +10256,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Editable Matrix Table - 2D Sticky Lock (Atas & Kiri Solid Anti-Tembus) */}
-              <div className="w-full max-w-full max-h-[65vh] overflow-auto rounded-2xl border border-emerald-400/25 relative shadow-inner">
+              <div className="w-full max-w-full max-h-[62vh] overflow-auto rounded-xl border border-emerald-400/25 relative isolate shadow-inner">
                 <table className="nilai-2d-sticky-table w-full text-left text-xs border-separate border-spacing-0">
                   <thead>
                     <tr>
                       {/* Kunci Lapisan 1 — Sudut Kiri Atas (2D Lock: sticky top-0 left-0 z-40) */}
-                      <th className="nilai-sticky-col-header py-2.5 px-2.5 font-bold min-w-[190px] sm:min-w-[230px] max-w-[240px] sticky top-0 left-0 z-40 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[6px_4px_12px_rgba(0,0,0,0.7)] text-left">
+                      <th className="nilai-sticky-col-header py-2.5 px-2.5 font-bold min-w-[190px] sm:min-w-[230px] max-w-[240px] sticky top-0 left-0 z-40 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[6px_4px_12px_rgba(0,0,0,0.8)] text-left">
                         <div className="flex items-center gap-2">
                           <span className="w-5 text-center text-emerald-300/80 font-mono text-[10px]">NO</span>
                           <span className="text-[10px] uppercase tracking-wide text-emerald-200">FOTO &amp; NAMA SANTRI</span>
@@ -10267,7 +10272,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {kurikulumForSelectedKelas.map((mapelItem, idx) => (
                         <th
                           key={mapelItem.id || idx}
-                          className="nilai-sticky-top-header py-1.5 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] w-14 min-w-[50px] max-w-[58px] text-center"
+                          className="nilai-sticky-top-header py-1.5 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] w-14 min-w-[50px] max-w-[58px] text-center"
                           title={`${mapelItem.mapel} (${mapelItem.kitab || ''}) - Pengampu: ${mapelItem.ustadzPengampu || 'Asatidz'}`}
                         >
                           <div className="text-white font-bold text-[10px] truncate leading-tight">
@@ -10281,20 +10286,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </th>
                       ))}
 
-                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-12 min-w-[44px] text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center w-12 min-w-[44px] text-[10px]">
                         TOTAL
                       </th>
-                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-14 min-w-[48px] text-amber-300 text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center w-14 min-w-[48px] text-amber-300 text-[10px]">
                         RATA²
                       </th>
-                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-16 min-w-[56px] text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center w-16 min-w-[56px] text-[10px]">
                         PREDIKAT
                       </th>
-                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-12 min-w-[40px] text-amber-300 text-[10px]">
+                      <th className="nilai-sticky-top-header py-2 px-1 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center w-12 min-w-[40px] text-amber-300 text-[10px]">
                         RANK
-                      </th>
-                      <th className="nilai-sticky-top-header py-2 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center w-44 min-w-[175px] text-emerald-200 text-[10px]">
-                        RAPORT ARAB (PDF)
                       </th>
                     </tr>
                   </thead>
@@ -10303,7 +10305,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     {santriForSelectedKelas.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={kurikulumForSelectedKelas.length + 6}
+                          colSpan={kurikulumForSelectedKelas.length + 5}
                           className="p-8 text-center text-stone-400 border-b border-emerald-500/15"
                         >
                           Tidak ada santri yang ditemukan di kelas <b>{selectedNilaiKelas}</b>.
@@ -10320,7 +10322,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             className="hover:bg-[#072f1a]/80 transition group"
                           >
                             {/* Kunci Lapisan 3 — Kolom Foto & Nama Santri Solid Pekat (sticky left-0 z-20 bg-[#041D15]) */}
-                            <td className="nilai-sticky-col-cell py-2 px-2.5 sticky left-0 z-20 min-w-[190px] sm:min-w-[230px] max-w-[240px] bg-[#041D15] border-r border-emerald-400/30 border-b border-emerald-500/15 shadow-[6px_0_15px_rgba(0,0,0,0.75)]">
+                            <td className="nilai-sticky-col-cell py-2 px-2.5 sticky left-0 z-20 min-w-[190px] sm:min-w-[230px] max-w-[240px] bg-[#041D15] border-r border-emerald-400/30 border-b border-emerald-500/15 shadow-[6px_0_15px_rgba(0,0,0,0.85)]">
                               <div className="flex items-center gap-2">
                                 <span className="text-[11px] font-mono font-bold text-stone-300 w-5 text-center shrink-0 tabular-nums">
                                   {rowIdx + 1}
@@ -10412,7 +10414,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </td>
 
                             {/* Peringkat / Rank */}
-                            <td className="p-1 text-center font-mono font-bold border-r border-[#d4af37]/15 border-b border-emerald-500/15 w-12 min-w-[40px]">
+                            <td className="p-1 text-center font-mono font-bold border-b border-emerald-500/15 w-12 min-w-[40px]">
                               <span className={`px-1.5 py-0.2 rounded-full text-[10px] inline-flex items-center gap-0.5 ${
                                 rank === 1 ? 'bg-gradient-to-b from-[#106B4E] to-[#084230] text-emerald-50 border border-emerald-300/35 font-bold shadow' :
                                 rank === 2 ? 'bg-slate-300 text-black font-extrabold shadow' :
@@ -10421,18 +10423,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               }`}>
                                 #{rank}
                               </span>
-                            </td>
-
-                            {/* Tombol 3D Cetak Raport Bahasa Arab Resmi (PDF) */}
-                            <td className="p-1.5 text-center border-b border-emerald-500/15 w-44 min-w-[175px]">
-                              <button
-                                type="button"
-                                data-testid={`btn-cetak-raport-arab-${santri.id}`}
-                                onClick={() => setRaportModalSantri(santri)}
-                                className="btn-pill-gold-3d min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-                              >
-                                <span>🖨️ Cetak Raport Arab (PDF)</span>
-                              </button>
                             </td>
                           </tr>
                         );
@@ -12362,7 +12352,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        onSaveSettings(visualForm);
+                        const stamped: AppSettings = {
+                          ...visualForm,
+                          berita_id: `WARTA-${Date.now()}`,
+                          berita_updated_at: new Date().toISOString()
+                        };
+                        setVisualForm(stamped);
+                        onSaveSettings(stamped);
                         alert('Berita Terkini, Caption, dan Teks Berjalan berhasil disimpan dan langsung tayang di Dashboard Utama!');
                       }}
                       className="space-y-4"

@@ -40,6 +40,7 @@ interface TabUjianKoreksianKitabProps {
   onOpenInputModal: (santri: Santri) => void;
   onOpenOptionPanel: () => void;
   onUpdateSantriProfile?: (updated: Santri) => void;
+  compactManualOnly?: boolean;
 }
 
 export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
@@ -49,7 +50,8 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
   settings,
   onOpenInputModal,
   onOpenOptionPanel,
-  onUpdateSantriProfile
+  onUpdateSantriProfile,
+  compactManualOnly = false
 }) => {
   const [filterTahun, setFilterTahun] = useState<string>('SEMUA');
   const [filterKelas, setFilterKelas] = useState<string>('SEMUA');
@@ -57,6 +59,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
   const [filterStatus, setFilterStatus] = useState<'SEMUA' | KoreksianStatus>('SEMUA');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [koreksianRecords, setKoreksianRecords] = useState<KoreksianKitabRecord[]>([]);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Muat & subscribe records Koreksian Kitab dari Firestore
   useEffect(() => {
@@ -222,6 +225,8 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
     const nextList = [newRec, ...others];
     setKoreksianRecords(nextList);
     await saveMasterDataToFirestore('ujian_koreksian_records', nextList);
+    setSavedNotice(`Tersimpan real-time: ${santri.nama} (${nextStatus})`);
+    window.setTimeout(() => setSavedNotice(null), 2200);
 
     if (onUpdateSantriProfile) {
       onUpdateSantriProfile({
@@ -240,88 +245,118 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
   const countNaqish = filteredList.filter((s) => s.statusKoreksian === 'Naqish').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {savedNotice && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{savedNotice}</span>
+        </div>
+      )}
+
       {/* HEADER STANDALONE: TAB KOREKSIAN KITAB */}
-      <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811]">
-        <div className="flex items-center space-x-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shadow">
-            <CheckSquare className="w-5 h-5 stroke-[2.4]" />
+      {compactManualOnly ? (
+        <div className="card-3d rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shrink-0">
+              <CheckSquare className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-white">Input Penilaian Koreksian Kitab</h2>
+              <p className="text-xs text-emerald-200/80">
+                Pilih Tam atau Naqish untuk masing-masing santri per kelas — tersimpan real-time.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg font-black text-white">
-              TAB KOREKSIAN KITAB (TAM / NAQISH & BATAS MATERI KURIKULUM)
-            </h2>
-            <p className="text-xs text-emerald-200/85 mt-0.5">
-              Pemeriksaan makna kitab per kelas (Tam / Naqish), tabel batas materi terkoneksi Kurikulum, Her Koreksian, dan Surat Takziran otomatis.
-            </p>
-          </div>
+          <span className="text-xs font-mono tabular-nums text-emerald-300 font-bold">
+            {filteredList.length} Santri
+          </span>
         </div>
+      ) : (
+        <>
+          <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811]">
+            <div className="flex items-center space-x-3.5">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shadow">
+                <CheckSquare className="w-5 h-5 stroke-[2.4]" />
+              </div>
+              <div>
+                <h2 className="text-lg font-black text-white">
+                  TAB KOREKSIAN KITAB (TAM / NAQISH & BATAS MATERI KURIKULUM)
+                </h2>
+                <p className="text-xs text-emerald-200/85 mt-0.5">
+                  Pemeriksaan makna kitab per kelas (Tam / Naqish), tabel batas materi terkoneksi Kurikulum, Her Koreksian, dan Surat Takziran otomatis.
+                </p>
+              </div>
+            </div>
 
-        <button
-          type="button"
-          onClick={onOpenOptionPanel}
-          className="px-3.5 py-2 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Sliders className="w-3.5 h-3.5 text-amber-300" />
-          <span>Edit Batas Materi & Aturan (Option Panel)</span>
-        </button>
-      </div>
-
-      {/* RINGKASAN METRIK */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="card-3d-glass p-4 rounded-2xl border border-emerald-500/30 space-y-1">
-          <span className="text-xs text-emerald-300 font-bold block">Status Tam (Makna Komplit)</span>
-          <div className="text-2xl font-black text-emerald-300 font-mono tabular-nums">
-            {countTam} <span className="text-xs text-zinc-400 font-sans">Santri</span>
+            <button
+              type="button"
+              onClick={onOpenOptionPanel}
+              className="px-3.5 py-2 rounded-xl bg-amber-950/90 hover:bg-amber-900 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-amber-300" />
+              <span>Edit Batas Materi & Aturan (Option Panel)</span>
+            </button>
           </div>
-          <span className="text-[11px] text-zinc-400">Makna gandul lengkap & sah</span>
-        </div>
 
-        <div className="card-3d-glass p-4 rounded-2xl border border-red-500/35 space-y-1">
-          <span className="text-xs text-red-300 font-bold block">Status Naqish (Makna Kurang)</span>
-          <div className="text-2xl font-black text-red-400 font-mono tabular-nums">
-            {countNaqish} <span className="text-xs text-zinc-400 font-sans">Santri</span>
-          </div>
-          <span className="text-[11px] text-zinc-400">Otomatis masuk Her Koreksian & Takziran</span>
-        </div>
+          {/* RINGKASAN METRIK */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="card-3d-glass p-4 rounded-2xl border border-emerald-500/30 space-y-1">
+              <span className="text-xs text-emerald-300 font-bold block">Status Tam (Makna Komplit)</span>
+              <div className="text-2xl font-black text-emerald-300 font-mono tabular-nums">
+                {countTam} <span className="text-xs text-zinc-400 font-sans">Santri</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">Makna gandul lengkap & sah</span>
+            </div>
 
-        <div className="card-3d-glass p-4 rounded-2xl border border-amber-500/30 space-y-1">
-          <span className="text-xs text-amber-300 font-bold block">Integrasi Tabel Kurikulum</span>
-          <div className="text-2xl font-black text-[#f5e298] font-mono tabular-nums">
-            {kurikulumList.length} <span className="text-xs text-zinc-400 font-sans">Kitab / Mapel</span>
+            <div className="card-3d-glass p-4 rounded-2xl border border-red-500/35 space-y-1">
+              <span className="text-xs text-red-300 font-bold block">Status Naqish (Makna Kurang)</span>
+              <div className="text-2xl font-black text-red-400 font-mono tabular-nums">
+                {countNaqish} <span className="text-xs text-zinc-400 font-sans">Santri</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">Otomatis masuk Her Koreksian & Takziran</span>
+            </div>
+
+            <div className="card-3d-glass p-4 rounded-2xl border border-amber-500/30 space-y-1">
+              <span className="text-xs text-amber-300 font-bold block">Integrasi Tabel Kurikulum</span>
+              <div className="text-2xl font-black text-[#f5e298] font-mono tabular-nums">
+                {kurikulumList.length} <span className="text-xs text-zinc-400 font-sans">Kitab / Mapel</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">Terhubung langsung ke batas materi</span>
+            </div>
           </div>
-          <span className="text-[11px] text-zinc-400">Terhubung langsung ke batas materi</span>
-        </div>
-      </div>
+        </>
+      )}
 
       {/* FILTER BAR */}
-      <div className="card-3d-glass p-4 rounded-2xl border border-amber-500/25 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-amber-200 border-b border-white/10 pb-2">
-          <Filter className="w-4 h-4 text-amber-400" />
-          <span>Filter Pemeriksaan Koreksian Kitab Per Kelas</span>
+      <div className="card-3d-glass p-4 rounded-2xl border border-emerald-400/25 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-emerald-200 border-b border-white/10 pb-2">
+          <Filter className="w-4 h-4 text-emerald-400" />
+          <span>Filter Kelas & Status Koreksian</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div>
-            <label className="block text-[10px] font-bold text-zinc-300 mb-1">Tahun Ajaran:</label>
-            <select
-              value={filterTahun}
-              onChange={(e) => setFilterTahun(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs font-semibold"
-            >
-              <option value="SEMUA">Semua Tahun</option>
-              {tahunOptions.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-          </div>
+        <div className={`grid grid-cols-1 ${compactManualOnly ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-5'} gap-3`}>
+          {!compactManualOnly && (
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Tahun Ajaran:</label>
+              <select
+                value={filterTahun}
+                onChange={(e) => setFilterTahun(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs font-semibold"
+              >
+                <option value="SEMUA">Semua Tahun</option>
+                {tahunOptions.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-zinc-300 mb-1">Kelas:</label>
             <select
               value={filterKelas}
               onChange={(e) => setFilterKelas(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs font-semibold"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs font-semibold"
             >
               <option value="SEMUA">Semua Kelas (Per Kelas)</option>
               {KELAS_MADRASAH_LIST.map((k) => (
@@ -335,7 +370,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value as 'SEMUA' | KoreksianStatus)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs font-semibold"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs font-semibold"
             >
               <option value="SEMUA">Semua (Tam & Naqish)</option>
               <option value="Tam">Tam (Makna Komplit)</option>
@@ -343,18 +378,20 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
             </select>
           </div>
 
-          <div>
-            <label className="block text-[10px] font-bold text-zinc-300 mb-1">Putra / Putri:</label>
-            <select
-              value={filterGender}
-              onChange={(e) => setFilterGender(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs font-semibold"
-            >
-              <option value="SEMUA">Semua</option>
-              <option value="Putra">Putra</option>
-              <option value="Putri">Putri</option>
-            </select>
-          </div>
+          {!compactManualOnly && (
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Putra / Putri:</label>
+              <select
+                value={filterGender}
+                onChange={(e) => setFilterGender(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs font-semibold"
+              >
+                <option value="SEMUA">Semua</option>
+                <option value="Putra">Putra</option>
+                <option value="Putri">Putri</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-zinc-300 mb-1">Cari Santri:</label>
@@ -365,7 +402,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Nama / NIS..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#03150c] border border-amber-500/40 text-white text-xs"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs"
               />
             </div>
           </div>
@@ -373,80 +410,84 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
       </div>
 
       {/* SECTION 1: TABEL BATAS MATERI KOREKSIAN PER KELAS (TERKONEKSI KURIKULUM) */}
-      <div className="card-3d rounded-2xl p-5 border border-amber-500/35 bg-[#120b02]/95 space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-amber-500/20 pb-3">
-          <div>
-            <h3 className="text-base font-black text-amber-200 flex items-center gap-2">
-              <BookMarked className="w-4 h-4 text-amber-400" />
-              <span>Tabel Batas Materi Koreksian Per Kelas (Terhubung Kurikulum)</span>
-            </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Daftar pelajaran dan jenis kitab per kelas terhubung langsung dari Tabel Kurikulum dan dapat diedit melalui Option Panel.
-            </p>
+      {!compactManualOnly && (
+        <div className="card-3d rounded-2xl p-5 border border-amber-500/35 bg-[#120b02]/95 space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-amber-500/20 pb-3">
+            <div>
+              <h3 className="text-base font-black text-amber-200 flex items-center gap-2">
+                <BookMarked className="w-4 h-4 text-amber-400" />
+                <span>Tabel Batas Materi Koreksian Per Kelas (Terhubung Kurikulum)</span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Daftar pelajaran dan jenis kitab per kelas terhubung langsung dari Tabel Kurikulum dan dapat diedit melalui Option Panel.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenOptionPanel}
+              className="px-3 py-1.5 rounded-lg bg-amber-900/60 hover:bg-amber-800 border border-amber-500/40 text-amber-100 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Edit Batas Materi (Option Panel)</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenOptionPanel}
-            className="px-3 py-1.5 rounded-lg bg-amber-900/60 hover:bg-amber-800 border border-amber-500/40 text-amber-100 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Edit Batas Materi (Option Panel)</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {batasMateriByClass.map(([kelasName, rows]) => (
-            <div
-              key={`materi-${kelasName}`}
-              className="rounded-xl border border-amber-500/25 overflow-hidden bg-black/40"
-            >
-              <div className="px-4 py-2 bg-[#1e1303] border-b border-amber-500/20 flex items-center justify-between">
-                <span className="text-xs font-bold text-[#f5e298]">Kelas {kelasName}</span>
-                <span className="text-[11px] font-mono tabular-nums text-amber-300">
-                  {rows.length} Pelajaran / Kitab
-                </span>
-              </div>
-              <div className="w-full max-w-full overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-[#140d02] text-amber-200 border-b border-amber-500/20">
-                    <tr>
-                      <th className="p-2.5 w-12 text-center">No</th>
-                      <th className="p-2.5">Pelajaran</th>
-                      <th className="p-2.5">Mulai Materi</th>
-                      <th className="p-2.5">Batas Akhir</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {rows.map((r, i) => (
-                      <tr key={r.id} className="hover:bg-white/[0.02]">
-                        <td className="p-2.5 text-center font-mono tabular-nums text-amber-300 font-bold">
-                          {r.no || i + 1}
-                        </td>
-                        <td className="p-2.5 font-semibold text-white">{r.pelajaran}</td>
-                        <td className="p-2.5 text-zinc-300">{r.mulaiMateri}</td>
-                        <td className="p-2.5 text-emerald-300 font-medium">{r.batasAkhir}</td>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {batasMateriByClass.map(([kelasName, rows]) => (
+              <div
+                key={`materi-${kelasName}`}
+                className="rounded-xl border border-amber-500/25 overflow-hidden bg-black/40"
+              >
+                <div className="px-4 py-2 bg-[#1e1303] border-b border-amber-500/20 flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#f5e298]">Kelas {kelasName}</span>
+                  <span className="text-[11px] font-mono tabular-nums text-amber-300">
+                    {rows.length} Pelajaran / Kitab
+                  </span>
+                </div>
+                <div className="w-full max-w-full overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#140d02] text-amber-200 border-b border-amber-500/20">
+                      <tr>
+                        <th className="p-2.5 w-12 text-center">No</th>
+                        <th className="p-2.5">Pelajaran</th>
+                        <th className="p-2.5">Mulai Materi</th>
+                        <th className="p-2.5">Batas Akhir</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {rows.map((r, i) => (
+                        <tr key={r.id} className="hover:bg-white/[0.02]">
+                          <td className="p-2.5 text-center font-mono tabular-nums text-amber-300 font-bold">
+                            {r.no || i + 1}
+                          </td>
+                          <td className="p-2.5 font-semibold text-white">{r.pelajaran}</td>
+                          <td className="p-2.5 text-zinc-300">{r.mulaiMateri}</td>
+                          <td className="p-2.5 text-emerald-300 font-medium">{r.batasAkhir}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* SECTION 2: TABEL PENILAIAN KOREKSIAN KITAB PER KELAS (TAM vs NAQISH) */}
       <div className="space-y-4">
-        <div>
-          <h3 className="text-base font-black text-white flex items-center gap-2">
-            <CheckSquare className="w-4 h-4 text-amber-400" />
-            <span>Penilaian Koreksian Kitab Santri Per Kelas (Tam / Naqish)</span>
-          </h3>
-          <p className="text-xs text-zinc-400">
-            Pilih status Tam (Makna Komplit) atau Naqish (Makna Kurang). Santri berstatus Naqish otomatis masuk Her Koreksian & Surat Takziran.
-          </p>
-        </div>
+        {!compactManualOnly && (
+          <div>
+            <h3 className="text-base font-black text-white flex items-center gap-2">
+              <CheckSquare className="w-4 h-4 text-amber-400" />
+              <span>Penilaian Koreksian Kitab Santri Per Kelas (Tam / Naqish)</span>
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Pilih status Tam (Makna Komplit) atau Naqish (Makna Kurang). Santri berstatus Naqish otomatis masuk Her Koreksian & Surat Takziran.
+            </p>
+          </div>
+        )}
 
         {groupedSantriByClass.map(([kelasName, santris]) => (
           <div
@@ -464,7 +505,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
             </div>
 
             <div className="w-full max-w-full overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[920px]">
+              <table className="w-full text-xs text-left min-w-[700px]">
                 <thead className="bg-[#140d02] text-amber-200 border-b border-amber-500/20">
                   <tr>
                     <th className="p-3 w-12 text-center">No</th>
@@ -472,7 +513,7 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
                     <th className="p-3">Kitab Kurikulum</th>
                     <th className="p-3 text-center">Penilaian (Tam / Naqish)</th>
                     <th className="p-3">Catatan Kekurangan</th>
-                    <th className="p-3 text-center">Detail</th>
+                    {!compactManualOnly && <th className="p-3 text-center">Detail</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -529,15 +570,17 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
                           className="w-full min-w-[200px] px-2.5 py-1 rounded-lg bg-[#03150c] border border-amber-500/30 text-white text-xs"
                         />
                       </td>
-                      <td className="p-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => onOpenInputModal(s)}
-                          className="px-3 py-1.5 rounded-lg bg-amber-900/60 hover:bg-amber-800 border border-amber-500/40 text-amber-100 text-xs font-bold whitespace-nowrap cursor-pointer"
-                        >
-                          Edit Profil
-                        </button>
-                      </td>
+                      {!compactManualOnly && (
+                        <td className="p-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => onOpenInputModal(s)}
+                            className="px-3 py-1.5 rounded-lg bg-amber-900/60 hover:bg-amber-800 border border-amber-500/40 text-amber-100 text-xs font-bold whitespace-nowrap cursor-pointer"
+                          >
+                            Edit Profil
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -547,6 +590,8 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
         ))}
       </div>
 
+      {!compactManualOnly && (
+      <>
       {/* SECTION 3: TABEL HER KOREKSIAN KITAB (PER KELAS — OTOMATIS DARI NAQISH) */}
       <div className="card-3d rounded-2xl p-5 border border-red-500/35 bg-[#170904]/95 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-red-500/20 pb-3">
@@ -649,6 +694,8 @@ export const TabUjianKoreksianKitab: React.FC<TabUjianKoreksianKitabProps> = ({
         onOpenOptionPanel={onOpenOptionPanel}
         accentColor="amber"
       />
+      </>
+      )}
     </div>
   );
 };

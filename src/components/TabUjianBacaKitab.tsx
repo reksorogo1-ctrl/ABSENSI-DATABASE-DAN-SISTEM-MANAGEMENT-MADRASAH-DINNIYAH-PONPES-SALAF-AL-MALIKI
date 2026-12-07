@@ -47,6 +47,7 @@ interface TabUjianBacaKitabProps {
   onOpenInputModal: (santri: Santri) => void;
   onOpenOptionPanel: () => void;
   onUpdateSantriProfile?: (updated: Santri) => void;
+  compactManualOnly?: boolean;
 }
 
 export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
@@ -55,13 +56,15 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
   settings,
   onOpenInputModal,
   onOpenOptionPanel,
-  onUpdateSantriProfile
+  onUpdateSantriProfile,
+  compactManualOnly = false
 }) => {
   const [filterTahun, setFilterTahun] = useState<string>('SEMUA');
   const [filterKelas, setFilterKelas] = useState<string>('SEMUA');
   const [filterGender, setFilterGender] = useState<string>('SEMUA');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [bacaRecords, setBacaRecords] = useState<BacaKitabRecord[]>([]);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Muat & subscribe catatan Baca Kitab dari Firestore
   useEffect(() => {
@@ -219,6 +222,8 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
     const nextList = [rec, ...others];
     setBacaRecords(nextList);
     await saveMasterDataToFirestore('ujian_baca_kitab_records', nextList);
+    setSavedNotice(`Tersimpan real-time: ${santri.nama} (${nilai})`);
+    window.setTimeout(() => setSavedNotice(null), 2200);
 
     if (onUpdateSantriProfile) {
       onUpdateSantriProfile({
@@ -233,96 +238,126 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
   const countBelowAvg = filteredList.filter((s) => s.diBawahRataRata).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {savedNotice && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-950/90 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{savedNotice}</span>
+        </div>
+      )}
+
       {/* HEADER STANDALONE: TAB BACA KITAB */}
-      <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-blue-500/40 bg-gradient-to-r from-[#041624] via-[#02131d] to-[#052338]">
-        <div className="flex items-center space-x-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-300 via-blue-500 to-blue-800 flex items-center justify-center text-white shadow">
-            <BookOpen className="w-5 h-5 stroke-[2.4]" />
+      {compactManualOnly ? (
+        <div className="card-3d rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 bg-gradient-to-b from-[#072E21] to-[#031811]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#106B4E] to-[#084230] border border-emerald-300/40 flex items-center justify-center text-emerald-50 shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-white">Input Nilai Ujian Baca Kitab</h2>
+              <p className="text-xs text-emerald-200/80">
+                Pilih kelas lalu isi nilai baca kitab santri — tersimpan real-time ke Supabase.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg font-black text-white">
-              TAB UJIAN BACA KITAB (QIRA'ATUL KUTUB)
-            </h2>
-            <p className="text-xs text-blue-200/85 mt-0.5">
-              Daftar nilai baca kitab per kelas. Santri dengan nilai di bawah standar rata-rata Option Panel otomatis menerima Surat Takziran.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenOptionPanel}
-          className="px-3.5 py-2 rounded-xl bg-blue-950/90 hover:bg-blue-900 border border-blue-400/50 text-blue-200 text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Sliders className="w-3.5 h-3.5 text-blue-300" />
-          <span>Atur Nilai Rata-Rata & Kitab (Option Panel)</span>
-        </button>
-      </div>
-
-      {/* RINGKASAN METRIK */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="card-3d-glass p-4 rounded-2xl border border-blue-500/30 space-y-1">
-          <span className="text-xs text-blue-300 font-bold block">Rata-Rata Aktual Baca Kitab</span>
-          <div className="text-2xl font-black text-white font-mono tabular-nums">
-            {avgScore} <span className="text-xs text-zinc-400 font-sans">/ 100</span>
-          </div>
-          <span className="text-[11px] text-zinc-400">
-            Dari {filteredList.length} santri terfilter
+          <span className="text-xs font-mono tabular-nums text-emerald-300 font-bold">
+            {filteredList.length} Santri
           </span>
         </div>
+      ) : (
+        <>
+          <div className="card-3d rounded-2xl p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-blue-500/40 bg-gradient-to-r from-[#041624] via-[#02131d] to-[#052338]">
+            <div className="flex items-center space-x-3.5">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-300 via-blue-500 to-blue-800 flex items-center justify-center text-white shadow">
+                <BookOpen className="w-5 h-5 stroke-[2.4]" />
+              </div>
+              <div>
+                <h2 className="text-lg font-black text-white">
+                  TAB UJIAN BACA KITAB (QIRA'ATUL KUTUB)
+                </h2>
+                <p className="text-xs text-blue-200/85 mt-0.5">
+                  Daftar nilai baca kitab per kelas. Santri dengan nilai di bawah standar rata-rata Option Panel otomatis menerima Surat Takziran.
+                </p>
+              </div>
+            </div>
 
-        <div className="card-3d-glass p-4 rounded-2xl border border-[#d4af37]/30 space-y-1">
-          <span className="text-xs text-[#d4af37] font-bold block">Standar Minimal (Option Panel)</span>
-          <div className="text-2xl font-black text-[#f5e298] font-mono tabular-nums">
-            {config.bacaKitabRataRataGlobal} <span className="text-xs text-zinc-400 font-sans">(Global / Per Kelas)</span>
+            <button
+              type="button"
+              onClick={onOpenOptionPanel}
+              className="px-3.5 py-2 rounded-xl bg-blue-950/90 hover:bg-blue-900 border border-blue-400/50 text-blue-200 text-xs font-bold inline-flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5 text-blue-300" />
+              <span>Atur Nilai Rata-Rata & Kitab (Option Panel)</span>
+            </button>
           </div>
-          <span className="text-[11px] text-zinc-400">
-            Dapat diubah per jenjang di Option Panel
-          </span>
-        </div>
 
-        <div className="card-3d-glass p-4 rounded-2xl border border-red-500/30 space-y-1">
-          <span className="text-xs text-red-300 font-bold block">Di Bawah Rata-Rata (Wajib Takziran)</span>
-          <div className="text-2xl font-black text-red-400 font-mono tabular-nums">
-            {countBelowAvg} <span className="text-xs text-zinc-400 font-sans">Santri</span>
+          {/* RINGKASAN METRIK */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="card-3d-glass p-4 rounded-2xl border border-blue-500/30 space-y-1">
+              <span className="text-xs text-blue-300 font-bold block">Rata-Rata Aktual Baca Kitab</span>
+              <div className="text-2xl font-black text-white font-mono tabular-nums">
+                {avgScore} <span className="text-xs text-zinc-400 font-sans">/ 100</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">
+                Dari {filteredList.length} santri terfilter
+              </span>
+            </div>
+
+            <div className="card-3d-glass p-4 rounded-2xl border border-[#d4af37]/30 space-y-1">
+              <span className="text-xs text-[#d4af37] font-bold block">Standar Minimal (Option Panel)</span>
+              <div className="text-2xl font-black text-[#f5e298] font-mono tabular-nums">
+                {config.bacaKitabRataRataGlobal} <span className="text-xs text-zinc-400 font-sans">(Global / Per Kelas)</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">
+                Dapat diubah per jenjang di Option Panel
+              </span>
+            </div>
+
+            <div className="card-3d-glass p-4 rounded-2xl border border-red-500/30 space-y-1">
+              <span className="text-xs text-red-300 font-bold block">Di Bawah Rata-Rata (Wajib Takziran)</span>
+              <div className="text-2xl font-black text-red-400 font-mono tabular-nums">
+                {countBelowAvg} <span className="text-xs text-zinc-400 font-sans">Santri</span>
+              </div>
+              <span className="text-[11px] text-zinc-400">
+                Otomatis masuk daftar Surat Takziran Baca Kitab
+              </span>
+            </div>
           </div>
-          <span className="text-[11px] text-zinc-400">
-            Otomatis masuk daftar Surat Takziran Baca Kitab
-          </span>
-        </div>
-      </div>
+        </>
+      )}
 
       {/* FILTER BAR */}
-      <div className="card-3d-glass p-4 rounded-2xl border border-blue-500/25 space-y-3">
+      <div className="card-3d-glass p-4 rounded-2xl border border-emerald-400/25 space-y-3">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-blue-200">
-            <Filter className="w-4 h-4 text-blue-400" />
-            <span>Filter Daftar Nilai Baca Kitab Per Kelas</span>
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+            <Filter className="w-4 h-4 text-emerald-400" />
+            <span>Filter Kelas & Cari Santri</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[10px] font-bold text-zinc-300 mb-1">Tahun Ajaran:</label>
-            <select
-              value={filterTahun}
-              onChange={(e) => setFilterTahun(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-blue-500/40 text-white text-xs font-semibold"
-            >
-              <option value="SEMUA">Semua Tahun</option>
-              {tahunOptions.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-          </div>
+        <div className={`grid grid-cols-1 ${compactManualOnly ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3`}>
+          {!compactManualOnly && (
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Tahun Ajaran:</label>
+              <select
+                value={filterTahun}
+                onChange={(e) => setFilterTahun(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-blue-500/40 text-white text-xs font-semibold"
+              >
+                <option value="SEMUA">Semua Tahun</option>
+                {tahunOptions.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-zinc-300 mb-1">Kelas:</label>
             <select
               value={filterKelas}
               onChange={(e) => setFilterKelas(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-blue-500/40 text-white text-xs font-semibold"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs font-semibold"
             >
               <option value="SEMUA">Semua Kelas (Per Kelas)</option>
               {KELAS_MADRASAH_LIST.map((k) => (
@@ -331,18 +366,20 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
             </select>
           </div>
 
-          <div>
-            <label className="block text-[10px] font-bold text-zinc-300 mb-1">Putra / Putri:</label>
-            <select
-              value={filterGender}
-              onChange={(e) => setFilterGender(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-blue-500/40 text-white text-xs font-semibold"
-            >
-              <option value="SEMUA">Semua</option>
-              <option value="Putra">Putra</option>
-              <option value="Putri">Putri</option>
-            </select>
-          </div>
+          {!compactManualOnly && (
+            <div>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Putra / Putri:</label>
+              <select
+                value={filterGender}
+                onChange={(e) => setFilterGender(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-[#03150c] border border-blue-500/40 text-white text-xs font-semibold"
+              >
+                <option value="SEMUA">Semua</option>
+                <option value="Putra">Putra</option>
+                <option value="Putri">Putri</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[10px] font-bold text-zinc-300 mb-1">Cari Santri:</label>
@@ -353,7 +390,7 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Nama / NIS..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#03150c] border border-blue-500/40 text-white text-xs"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-[#03150c] border border-emerald-400/35 text-white text-xs"
               />
             </div>
           </div>
@@ -361,36 +398,38 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
       </div>
 
       {/* GRAFIK PERBANDINGAN PER KELAS VS STANDAR RATA-RATA */}
-      <div className="card-3d rounded-2xl p-5 border border-blue-500/30 space-y-3 bg-[#020e17]">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-blue-300 flex items-center gap-1.5 uppercase">
-            <TrendingUp className="w-4 h-4 text-blue-400" />
-            <span>Rata-Rata Nilai Baca Kitab Per Kelas vs Standar Kelulusan</span>
-          </span>
-          <span className="text-[11px] font-mono tabular-nums text-zinc-400">
-            Garis Batas Global: {config.bacaKitabRataRataGlobal}
-          </span>
+      {!compactManualOnly && (
+        <div className="card-3d rounded-2xl p-5 border border-blue-500/30 space-y-3 bg-[#020e17]">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-blue-300 flex items-center gap-1.5 uppercase">
+              <TrendingUp className="w-4 h-4 text-blue-400" />
+              <span>Rata-Rata Nilai Baca Kitab Per Kelas vs Standar Kelulusan</span>
+            </span>
+            <span className="text-[11px] font-mono tabular-nums text-zinc-400">
+              Garis Batas Global: {config.bacaKitabRataRataGlobal}
+            </span>
+          </div>
+          <div className="h-48 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={classStats}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#3b82f6" strokeOpacity={0.15} />
+                <XAxis dataKey="kelas" stroke="#93c5fd" fontSize={11} />
+                <YAxis domain={[0, 100]} stroke="#93c5fd" fontSize={11} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#020e17',
+                    border: '1px solid #3b82f6',
+                    borderRadius: '10px',
+                    fontSize: '11px'
+                  }}
+                />
+                <ReferenceLine y={config.bacaKitabRataRataGlobal} stroke="#f59e0b" strokeDasharray="4 4" />
+                <Bar dataKey="RataRata" fill="#3b82f6" radius={[5, 5, 0, 0]} name="Rata-rata Kelas" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-        <div className="h-48 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={classStats}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#3b82f6" strokeOpacity={0.15} />
-              <XAxis dataKey="kelas" stroke="#93c5fd" fontSize={11} />
-              <YAxis domain={[0, 100]} stroke="#93c5fd" fontSize={11} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#020e17',
-                  border: '1px solid #3b82f6',
-                  borderRadius: '10px',
-                  fontSize: '11px'
-                }}
-              />
-              <ReferenceLine y={config.bacaKitabRataRataGlobal} stroke="#f59e0b" strokeDasharray="4 4" />
-              <Bar dataKey="RataRata" fill="#3b82f6" radius={[5, 5, 0, 0]} name="Rata-rata Kelas" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+      )}
 
       {/* TABEL DAFTAR NILAI BACA KITAB PER KELAS */}
       <div className="space-y-4">
@@ -412,18 +451,20 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onOpenOptionPanel}
-                  className="text-xs font-bold text-blue-300 hover:text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span>Edit Standar Rata-Rata</span>
-                </button>
+                {!compactManualOnly && (
+                  <button
+                    type="button"
+                    onClick={onOpenOptionPanel}
+                    className="text-xs font-bold text-blue-300 hover:text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Edit Standar Rata-Rata</span>
+                  </button>
+                )}
               </div>
 
               <div className="w-full max-w-full overflow-x-auto">
-                <table className="w-full text-xs text-left min-w-[880px]">
+                <table className="w-full text-xs text-left min-w-[700px]">
                   <thead className="bg-[#031520] text-blue-200 border-b border-blue-500/25">
                     <tr>
                       <th className="p-3 w-12 text-center">No</th>
@@ -432,7 +473,7 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
                       <th className="p-3 text-center">Nilai Baca Kitab</th>
                       <th className="p-3 text-center">Standar Kelas</th>
                       <th className="p-3">Status & Predikat</th>
-                      <th className="p-3 text-center">Aksi</th>
+                      {!compactManualOnly && <th className="p-3 text-center">Aksi</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -485,15 +526,17 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
                             </span>
                           )}
                         </td>
-                        <td className="p-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => onOpenInputModal(s)}
-                            className="px-3 py-1.5 rounded-lg bg-blue-900/60 hover:bg-blue-800 border border-blue-500/40 text-blue-100 text-xs font-bold whitespace-nowrap cursor-pointer"
-                          >
-                            Edit Profil Nilai
-                          </button>
-                        </td>
+                        {!compactManualOnly && (
+                          <td className="p-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => onOpenInputModal(s)}
+                              className="px-3 py-1.5 rounded-lg bg-blue-900/60 hover:bg-blue-800 border border-blue-500/40 text-blue-100 text-xs font-bold whitespace-nowrap cursor-pointer"
+                            >
+                              Edit Profil Nilai
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -505,17 +548,19 @@ export const TabUjianBacaKitab: React.FC<TabUjianBacaKitabProps> = ({
       </div>
 
       {/* MODUL TAKZIRAN OTOMATIS BAGI SANTRI NILAI < RATA-RATA */}
-      <UjianTakziranModule
-        kategori="baca_kitab"
-        title="Surat Takziran Ujian Baca Kitab (Per Kelas)"
-        subtitle="Santri dengan nilai Baca Kitab di bawah standar rata-rata Option Panel otomatis memperoleh Surat Takziran. Dicetak -> Sedang Dikerjakan; dikumpulkan -> Selesai; melewati batas akhir -> naik ke tingkat Sedang."
-        eligibleItems={eligibleTakziranItems}
-        config={config}
-        settings={settings}
-        selectedKelasFilter={filterKelas}
-        onOpenOptionPanel={onOpenOptionPanel}
-        accentColor="blue"
-      />
+      {!compactManualOnly && (
+        <UjianTakziranModule
+          kategori="baca_kitab"
+          title="Surat Takziran Ujian Baca Kitab (Per Kelas)"
+          subtitle="Santri dengan nilai Baca Kitab di bawah standar rata-rata Option Panel otomatis memperoleh Surat Takziran. Dicetak -> Sedang Dikerjakan; dikumpulkan -> Selesai; melewati batas akhir -> naik ke tingkat Sedang."
+          eligibleItems={eligibleTakziranItems}
+          config={config}
+          settings={settings}
+          selectedKelasFilter={filterKelas}
+          onOpenOptionPanel={onOpenOptionPanel}
+          accentColor="blue"
+        />
+      )}
     </div>
   );
 };

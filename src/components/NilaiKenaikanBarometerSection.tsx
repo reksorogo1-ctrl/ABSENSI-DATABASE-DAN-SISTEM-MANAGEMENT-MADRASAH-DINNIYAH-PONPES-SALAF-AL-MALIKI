@@ -81,11 +81,11 @@ export const NilaiKenaikanBarometerSection: React.FC<NilaiKenaikanBarometerSecti
       </div>
 
       {/* Tabel 5 Barometer (2D Sticky Lock: Atas & Kiri Solid Anti-Tembus) */}
-      <div className="w-full max-w-full max-h-[65vh] overflow-auto rounded-2xl border border-emerald-400/25 relative">
+      <div className="w-full max-w-full max-h-[62vh] overflow-auto rounded-xl border border-emerald-400/25 relative isolate">
         <table className="nilai-2d-sticky-table w-full text-left text-xs border-separate border-spacing-0 min-w-[1060px]">
           <thead>
             <tr>
-              <th className="nilai-sticky-col-header py-2.5 px-2.5 font-bold min-w-[190px] sm:min-w-[230px] max-w-[240px] sticky top-0 left-0 z-40 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[6px_4px_12px_rgba(0,0,0,0.7)] text-left">
+              <th className="nilai-sticky-col-header py-2.5 px-2.5 font-bold min-w-[190px] sm:min-w-[230px] max-w-[240px] sticky top-0 left-0 z-40 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[6px_4px_12px_rgba(0,0,0,0.8)] text-left">
                 <div className="flex items-center gap-2">
                   <span className="w-5 text-center text-emerald-300/80 font-mono text-[10px]">NO</span>
                   <span className="text-[10px] uppercase tracking-wide text-emerald-200">
@@ -93,29 +93,29 @@ export const NilaiKenaikanBarometerSection: React.FC<NilaiKenaikanBarometerSecti
                   </span>
                 </div>
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 1. ABSENSI 6 BLN (H/I/S/A) &amp; KEAKTIFAN
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 2. MUHAFADZOH
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 3. BACA KITAB
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 4. KOREKSIAN KITAB
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 5. RATA² UJIAN (%)
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 SKOR GABUNGAN
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
+              <th className="nilai-sticky-top-header py-2.5 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-r border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
                 KEPUTUSAN AKHIR
               </th>
-              <th className="nilai-sticky-top-header py-2.5 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.6)] text-center text-[10px]">
-                RAPORT ARAB
+              <th className="nilai-sticky-top-header py-2.5 px-2.5 font-bold sticky top-0 z-30 bg-[#072E21] border-b border-emerald-400/30 shadow-[0_4px_10px_rgba(0,0,0,0.7)] text-center text-[10px]">
+                RAPORT ARAB (PDF)
               </th>
             </tr>
           </thead>
@@ -139,7 +139,7 @@ export const NilaiKenaikanBarometerSection: React.FC<NilaiKenaikanBarometerSecti
                     className="hover:bg-[#06281c] transition-colors"
                   >
                     {/* Sticky Left Column (Solid Opaque bg-[#041D15]) */}
-                    <td className="nilai-sticky-col-cell py-2 px-2.5 sticky left-0 z-20 min-w-[190px] sm:min-w-[230px] max-w-[240px] bg-[#041D15] border-r border-emerald-400/30 border-b border-emerald-500/15 shadow-[6px_0_15px_rgba(0,0,0,0.75)]">
+                    <td className="nilai-sticky-col-cell py-2 px-2.5 sticky left-0 z-20 min-w-[190px] sm:min-w-[230px] max-w-[240px] bg-[#041D15] border-r border-emerald-400/30 border-b border-emerald-500/15 shadow-[6px_0_15px_rgba(0,0,0,0.85)]">
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-mono font-bold text-emerald-200/80 w-5 text-center shrink-0 tabular-nums">
                           {idx + 1}
@@ -264,14 +264,15 @@ export const NilaiKenaikanBarometerSection: React.FC<NilaiKenaikanBarometerSecti
                       )}
                     </td>
 
-                    {/* Tombol Cetak Raport Arab */}
+                    {/* Tombol Cetak Raport Arab (PDF) */}
                     <td className="p-2 text-center border-b border-emerald-500/15">
                       <button
                         type="button"
+                        data-testid={`btn-cetak-raport-arab-${santri.id}`}
                         onClick={() => onPrintArabicRaport(santri)}
-                        className="btn-pill-gold-3d min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                        className="btn-pill-gold-3d min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                       >
-                        <span>🖨️ Cetak Raport Arab</span>
+                        <span>🖨️ Cetak Raport Arab (PDF)</span>
                       </button>
                     </td>
                   </tr>

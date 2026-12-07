@@ -420,6 +420,8 @@ export interface AppSettings {
   text_guru_title?: string;
 
   // Slot Berita Terkini & Running Text Caption Bergerak Sendiri
+  berita_id?: string;
+  berita_updated_at?: string;
   berita_image_url?: string;
   berita_title?: string;
   berita_deskripsi?: string;
@@ -518,6 +520,8 @@ export interface RaportArabConfig {
   namaLembagaLatin: string;
   alamatKop: string;
   websiteEmailKop?: string;
+  logoMadrasahUrl?: string;
+  logoPondokUrl?: string;
   judulRaportArab: string;
   subjudulSemester1Arab: string;
   subjudulSemester2Arab: string;

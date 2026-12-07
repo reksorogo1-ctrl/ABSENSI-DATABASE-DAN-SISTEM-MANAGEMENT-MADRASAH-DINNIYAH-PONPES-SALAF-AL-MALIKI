@@ -7,10 +7,11 @@ import {
   MasterWaliKelasRecord,
   Santri,
 } from '../types';
-import { resolveLogos } from '../brand';
 import {
   computeSantriAbsenceCounts,
   mergeRaportArabConfig,
+  OFFICIAL_LOGO_MADRASAH_RAPORT,
+  OFFICIAL_LOGO_PONDOK_RAPORT,
   resolveArabicMapel,
   toArabicIndicDigits,
   translateKelasToArabic,
@@ -56,8 +57,8 @@ export const ArabicRaportPrintModal: React.FC<ArabicRaportPrintModalProps> = ({
   const [useArabicNumerals, setUseArabicNumerals] = useState<boolean>(true);
 
   const config = useMemo(() => mergeRaportArabConfig(settings), [settings]);
-  const logos = resolveLogos(settings);
-  const logoSrc = logos.madrasah || logos.pondok;
+  const logoMadrasahSrc = config.logoMadrasahUrl || OFFICIAL_LOGO_MADRASAH_RAPORT;
+  const logoPondokSrc = config.logoPondokUrl || OFFICIAL_LOGO_PONDOK_RAPORT;
 
   const absenceCounts = useMemo(() => {
     if (!santri) return { izin: 0, alpha: 0, sakit: 0, hadir: 0 };
@@ -234,20 +235,20 @@ export const ArabicRaportPrintModal: React.FC<ArabicRaportPrintModalProps> = ({
               fontFamily: "'Amiri', 'Traditional Arabic', 'Times New Roman', serif",
             }}
           >
-            {/* 1. KOP SURAT RESMI + GARIS GANDA */}
+            {/* 1. KOP SURAT RESMI + 2 LOGO SIMETRIS + GARIS GANDA */}
             <div className="pb-2 mb-2.5 border-b-[3px] border-black relative">
-              <div className="flex items-center justify-between gap-4 pb-1.5 border-b border-black">
-                {/* Logo Madrasah di sisi kanan (RTL) */}
-                <div className="w-18 h-18 shrink-0 flex items-center justify-center">
+              <div className="flex items-center justify-between gap-3 sm:gap-4 pb-2 border-b border-black">
+                {/* Logo 1 di sisi kanan (RTL child 1): Logo Madrasah Diniyah Almaliki */}
+                <div className="w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] shrink-0 flex items-center justify-center bg-white">
                   <img
-                    src={logoSrc}
+                    src={logoMadrasahSrc}
                     alt="Logo Madrasah Diniyah Al-Maliki"
-                    className="w-16 h-16 max-h-18 object-contain"
+                    className="w-full h-full object-contain block"
                   />
                 </div>
 
                 {/* Teks Kop Tengah */}
-                <div className="flex-1 text-center space-y-0.5 px-2">
+                <div className="flex-1 text-center space-y-0.5 px-1 sm:px-2">
                   <div
                     className="text-xl sm:text-2xl font-bold leading-snug text-black"
                     style={{ fontFamily: "'Amiri', 'Traditional Arabic', serif" }}
@@ -279,15 +280,13 @@ export const ArabicRaportPrintModal: React.FC<ArabicRaportPrintModalProps> = ({
                   )}
                 </div>
 
-                {/* Penyeimbang visual kiri agar teks kop benar-benar center */}
-                <div className="w-18 h-18 shrink-0 flex items-center justify-center">
-                  {logos.pondok && logos.pondok !== logoSrc ? (
-                    <img
-                      src={logos.pondok}
-                      alt="Logo Pondok"
-                      className="w-14 h-14 object-contain"
-                    />
-                  ) : null}
+                {/* Logo 2 di sisi kiri (RTL child 3): Logo Pondok Pesantren Almaliki Pekalongan */}
+                <div className="w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] shrink-0 flex items-center justify-center bg-white">
+                  <img
+                    src={logoPondokSrc}
+                    alt="Logo Pondok Pesantren Al-Maliki Pekalongan"
+                    className="w-full h-full object-contain block"
+                  />
                 </div>
               </div>
             </div>

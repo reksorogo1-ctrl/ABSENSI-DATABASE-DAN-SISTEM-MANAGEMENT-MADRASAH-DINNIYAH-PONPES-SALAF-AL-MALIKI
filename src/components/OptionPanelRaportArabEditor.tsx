@@ -20,6 +20,8 @@ import {
   mergeRaportArabConfig,
   normalizeKelasKey,
   normalizeMapelKey,
+  OFFICIAL_LOGO_MADRASAH_RAPORT,
+  OFFICIAL_LOGO_PONDOK_RAPORT,
   resolveArabicMapel,
 } from '../lib/arabicRaportService';
 
@@ -385,6 +387,75 @@ export const OptionPanelRaportArabEditor: React.FC<OptionPanelRaportArabEditorPr
               className="w-full min-h-[42px] bg-[#041D15] border border-emerald-400/35 rounded-xl px-3 py-2 text-sm text-white"
               style={{ fontFamily: "'Amiri', serif" }}
             />
+          </div>
+
+          {/* Pengaturan 2 Logo Resmi Kop Surat (Kanan & Kiri) */}
+          <div className="md:col-span-2 pt-3 border-t border-emerald-400/15 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-emerald-200">
+                2 Logo Resmi Kop Surat Raport Arab (Kanan &amp; Kiri Simetris)
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    logoMadrasahUrl: OFFICIAL_LOGO_MADRASAH_RAPORT,
+                    logoPondokUrl: OFFICIAL_LOGO_PONDOK_RAPORT,
+                  })
+                }
+                className="btn-pill-dark-3d min-h-[32px] px-3 rounded-lg text-[11px] flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3 h-3 text-emerald-300" />
+                <span>Reset 2 Logo Resmi</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl bg-[#041D15] border border-emerald-400/25 flex items-center gap-3">
+                <div className="w-14 h-14 rounded-lg bg-white p-1 border border-stone-300 shrink-0 flex items-center justify-center">
+                  <img
+                    src={draft.logoMadrasahUrl || OFFICIAL_LOGO_MADRASAH_RAPORT}
+                    alt="Logo 1 Madrasah Diniyah Almaliki"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <label className="text-[11px] font-bold text-emerald-200 block">
+                    Logo 1 (Madrasah Diniyah Almaliki — Sisi Kanan)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.logoMadrasahUrl || ''}
+                    onChange={(e) => setDraft({ ...draft, logoMadrasahUrl: e.target.value })}
+                    placeholder={OFFICIAL_LOGO_MADRASAH_RAPORT}
+                    className="w-full min-h-[36px] bg-[#02110C] border border-emerald-400/35 rounded-lg px-2.5 text-[11px] text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#041D15] border border-emerald-400/25 flex items-center gap-3">
+                <div className="w-14 h-14 rounded-lg bg-white p-1 border border-stone-300 shrink-0 flex items-center justify-center">
+                  <img
+                    src={draft.logoPondokUrl || OFFICIAL_LOGO_PONDOK_RAPORT}
+                    alt="Logo 2 Pondok Pesantren Almaliki Pekalongan"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <label className="text-[11px] font-bold text-emerald-200 block">
+                    Logo 2 (Pondok Pesantren Almaliki — Sisi Kiri)
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.logoPondokUrl || ''}
+                    onChange={(e) => setDraft({ ...draft, logoPondokUrl: e.target.value })}
+                    placeholder={OFFICIAL_LOGO_PONDOK_RAPORT}
+                    className="w-full min-h-[36px] bg-[#02110C] border border-emerald-400/35 rounded-lg px-2.5 text-[11px] text-white"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
