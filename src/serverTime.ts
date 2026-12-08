@@ -36,8 +36,8 @@ export const OFFICIAL_SCHEDULES: ScheduleWindow[] = [
     sesi: 'Jam Ke-1 (Pagi)',
     jamKe: 1,
     mulai: '08:00',
-    batasAwal: '08:30',
-    selesai: '12:30'
+    batasAwal: '08:15',
+    selesai: '09:45'
   },
   {
     tingkat: 'TSANAWIYAH',
@@ -45,15 +45,15 @@ export const OFFICIAL_SCHEDULES: ScheduleWindow[] = [
     jamKe: 2,
     mulai: '09:45',
     batasAwal: '10:15',
-    selesai: '12:30'
+    selesai: '11:30'
   },
   {
     tingkat: 'ALIYAH',
     sesi: 'Jam Ke-1 (Malam)',
     jamKe: 1,
     mulai: '19:00',
-    batasAwal: '19:30',
-    selesai: '23:00'
+    batasAwal: '19:15',
+    selesai: '21:00'
   },
   {
     tingkat: 'ALIYAH',
@@ -337,6 +337,7 @@ export function checkPresensiSchedule(
     customSchedules?: ScheduleWindow[];
     toleransiMenit?: number; // Toleransi keterlambatan tambahan jika diatur
     settings?: any; // AppSettings dinamis dari Option Panel
+    tingkat?: 'TSANAWIYAH' | 'ALIYAH'; // Opsional filter jenjang tertentu
   }
 ): PresensiCheckResult {
   const serverTime = customDate || getServerTime();
@@ -361,6 +362,7 @@ export function checkPresensiSchedule(
 
   // Mode Pengujian Bebas (Bypass)
   if (options?.bypassActive) {
+    const bypassTingkat = options?.tingkat || (isNightSession ? 'ALIYAH' : 'TSANAWIYAH');
     return {
       serverTime,
       wibTimeStr,
@@ -372,7 +374,7 @@ export function checkPresensiSchedule(
       malamDescription,
       isNightSession,
       isActive: true,
-      tingkat: isNightSession ? 'ALIYAH' : 'TSANAWIYAH',
+      tingkat: bypassTingkat,
       sesi: 'Uji Coba Bebas',
       jamKe: 1,
       status: 'Hadir',
@@ -385,47 +387,56 @@ export function checkPresensiSchedule(
     };
   }
 
-  // Ambil konfigurasi jam dari settings Option Panel atau default resmi
+  // Ambil konfigurasi jam dari settings Option Panel atau default resmi Tsanawiyah vs Aliyah
   const cfg = options?.settings || {};
-  const ts1Mulai = cfg.jam_tsanawiyah_1_mulai || '08:00';
-  const ts1Batas = cfg.jam_tsanawiyah_1_batas_hadir || '08:30';
-  const ts2Mulai = cfg.jam_tsanawiyah_2_mulai || '09:45';
-  const ts2Batas = cfg.jam_tsanawiyah_2_batas_hadir || '10:15';
-  const tsSelesai = cfg.jam_tsanawiyah_selesai || cfg.jam_tsanawiyah_2_selesai || cfg.jam_tsanawiyah_1_selesai || '12:30';
+  const ts1Mulai = cfg.qr_tsanawiyah_1_scan_mulai || cfg.jam_tsanawiyah_1_mulai || '08:00';
+  const ts1Batas = cfg.qr_tsanawiyah_1_tepat_akhir || cfg.jam_tsanawiyah_1_batas_hadir || '08:15';
+  const ts1Selesai = cfg.qr_tsanawiyah_1_kbm_selesai || cfg.jam_tsanawiyah_1_selesai || '09:45';
+  const ts2Mulai = cfg.qr_tsanawiyah_2_scan_mulai || cfg.jam_tsanawiyah_2_mulai || '09:45';
+  const ts2Batas = cfg.qr_tsanawiyah_2_tepat_akhir || cfg.jam_tsanawiyah_2_batas_hadir || '10:15';
+  const ts2Selesai = cfg.qr_tsanawiyah_2_kbm_selesai || cfg.jam_tsanawiyah_2_selesai || '11:30';
 
-  const al1Mulai = cfg.jam_aliyah_1_mulai || '19:00';
-  const al1Batas = cfg.jam_aliyah_1_batas_hadir || '19:30';
-  const al2Mulai = cfg.jam_aliyah_2_mulai || '21:00';
-  const al2Batas = cfg.jam_aliyah_2_batas_hadir || '21:30';
-  const alSelesai = cfg.jam_aliyah_selesai || cfg.jam_aliyah_2_selesai || cfg.jam_aliyah_1_selesai || '23:00';
+  const al1Mulai = cfg.qr_aliyah_1_scan_mulai || cfg.jam_aliyah_1_mulai || '19:00';
+  const al1Batas = cfg.qr_aliyah_1_tepat_akhir || cfg.jam_aliyah_1_batas_hadir || '19:15';
+  const al1Selesai = cfg.qr_aliyah_1_kbm_selesai || cfg.jam_aliyah_1_selesai || '21:00';
+  const al2Mulai = cfg.qr_aliyah_2_scan_mulai || cfg.jam_aliyah_2_mulai || '21:00';
+  const al2Batas = cfg.qr_aliyah_2_tepat_akhir || cfg.jam_aliyah_2_batas_hadir || '21:30';
+  const al2Selesai = cfg.qr_aliyah_2_kbm_selesai || cfg.jam_aliyah_2_selesai || '23:00';
 
   const ts1StartSec = timeStringToSeconds(ts1Mulai);
   const ts1BatasSec = timeStringToSeconds(ts1Batas, true);
+  const ts1EndSec = timeStringToSeconds(ts1Selesai, true);
   const ts2StartSec = timeStringToSeconds(ts2Mulai);
   const ts2BatasSec = timeStringToSeconds(ts2Batas, true);
-  const tsEndSec = timeStringToSeconds(tsSelesai, true);
+  const ts2EndSec = timeStringToSeconds(ts2Selesai, true);
 
   const al1StartSec = timeStringToSeconds(al1Mulai);
   const al1BatasSec = timeStringToSeconds(al1Batas, true);
+  const al1EndSec = timeStringToSeconds(al1Selesai, true);
   const al2StartSec = timeStringToSeconds(al2Mulai);
   const al2BatasSec = timeStringToSeconds(al2Batas, true);
-  const alEndSec = timeStringToSeconds(alSelesai, true);
+  const al2EndSec = timeStringToSeconds(al2Selesai, true);
 
-  // 1. EVALUASI JADWAL TSANAWIYAH (RENTANG KESELURUHAN: 08.00 - 12.30)
-  if (currentSeconds >= ts1StartSec && currentSeconds <= tsEndSec) {
-    const isJam2 = currentSeconds >= ts2StartSec;
+  const allowTsanawiyah = !options?.tingkat || options.tingkat === 'TSANAWIYAH';
+  const allowAliyah = !options?.tingkat || options.tingkat === 'ALIYAH';
+
+  // 1. EVALUASI JADWAL TSANAWIYAH (Jam 1: 08.00-09.45 | Jam 2: 09.45-11.30)
+  const inTs2 = allowTsanawiyah && currentSeconds >= ts2StartSec && currentSeconds <= ts2EndSec;
+  const inTs1 = allowTsanawiyah && currentSeconds >= ts1StartSec && currentSeconds <= ts1EndSec;
+  if (inTs2 || inTs1) {
+    const isJam2 = inTs2;
     const jamKe = isJam2 ? 2 : 1;
     const sesi = isJam2 ? 'Jam Ke-2 (Siang)' : 'Jam Ke-1 (Pagi)';
     const batasSec = isJam2 ? ts2BatasSec : ts1BatasSec;
     const batasStr = isJam2 ? ts2Batas : ts1Batas;
+    const selesaiStr = isJam2 ? ts2Selesai : ts1Selesai;
 
-    // Lewat batas waktu -> dihitung TERLAMBAT, tapi TETAP BISA ABSEN sampai jam selesai (12.30)
     const isLate = currentSeconds > batasSec;
     const status: 'Hadir' | 'Terlambat' = isLate ? 'Terlambat' : 'Hadir';
 
     const keterangan = isLate
       ? `Terlambat (Presensi pukul ${wibClockShort} WIB, batas tepat waktu: ${batasStr} WIB)`
-      : `Hadir Tepat Waktu (Presensi pukul ${wibClockShort} WIB, sebelum batas ${batasStr} WIB)`;
+      : `Hadir Tepat Waktu (Presensi pukul ${wibClockShort} WIB, batas ${batasStr} WIB)`;
 
     const scheduleObj: ScheduleWindow = {
       tingkat: 'TSANAWIYAH',
@@ -433,7 +444,7 @@ export function checkPresensiSchedule(
       jamKe,
       mulai: isJam2 ? ts2Mulai : ts1Mulai,
       batasAwal: batasStr,
-      selesai: tsSelesai
+      selesai: selesaiStr
     };
 
     return {
@@ -465,21 +476,23 @@ export function checkPresensiSchedule(
     };
   }
 
-  // 2. EVALUASI JADWAL ALIYAH (RENTANG KESELURUHAN: 19.00 - 23.00)
-  if (currentSeconds >= al1StartSec && currentSeconds <= alEndSec) {
-    const isJam2 = currentSeconds >= al2StartSec;
+  // 2. EVALUASI JADWAL ALIYAH (Jam 1: 19.00-21.00 | Jam 2: 21.00-23.00)
+  const inAl2 = allowAliyah && currentSeconds >= al2StartSec && currentSeconds <= al2EndSec;
+  const inAl1 = allowAliyah && currentSeconds >= al1StartSec && currentSeconds <= al1EndSec;
+  if (inAl2 || inAl1) {
+    const isJam2 = inAl2;
     const jamKe = isJam2 ? 2 : 1;
     const sesi = isJam2 ? 'Jam Ke-2 (Malam)' : 'Jam Ke-1 (Malam)';
     const batasSec = isJam2 ? al2BatasSec : al1BatasSec;
     const batasStr = isJam2 ? al2Batas : al1Batas;
+    const selesaiStr = isJam2 ? al2Selesai : al1Selesai;
 
-    // Lewat batas waktu -> dihitung TERLAMBAT, tapi TETAP BISA ABSEN sampai jam selesai (23.00)
     const isLate = currentSeconds > batasSec;
     const status: 'Hadir' | 'Terlambat' = isLate ? 'Terlambat' : 'Hadir';
 
     const keterangan = isLate
       ? `Terlambat (Presensi pukul ${wibClockShort} WIB, batas tepat waktu: ${batasStr} WIB)`
-      : `Hadir Tepat Waktu (Presensi pukul ${wibClockShort} WIB, sebelum batas ${batasStr} WIB)`;
+      : `Hadir Tepat Waktu (Presensi pukul ${wibClockShort} WIB, batas ${batasStr} WIB)`;
 
     const scheduleObj: ScheduleWindow = {
       tingkat: 'ALIYAH',
@@ -487,7 +500,7 @@ export function checkPresensiSchedule(
       jamKe,
       mulai: isJam2 ? al2Mulai : al1Mulai,
       batasAwal: batasStr,
-      selesai: alSelesai
+      selesai: selesaiStr
     };
 
     return {
@@ -519,17 +532,16 @@ export function checkPresensiSchedule(
     };
   }
 
-  // 3. DI LUAR JADWAL (DI LUAR 08.00-12.30 & DI LUAR 19.00-23.00):
-  // Tombol hadir tidak berfungsi
+  // 3. DI LUAR JADWAL: Tombol & barcode NONAKTIF
   let jadwalBerikutnya: PresensiCheckResult['jadwalBerikutnya'] = undefined;
-  if (currentSeconds < ts1StartSec) {
+  if (allowTsanawiyah && currentSeconds < ts1StartSec) {
     const diffMin = Math.round((ts1StartSec - currentSeconds) / 60);
     jadwalBerikutnya = {
       label: 'TSANAWIYAH (Jam Ke-1 Pagi)',
       jamMulai: `${ts1Mulai} WIB`,
       sisaWaktuText: diffMin > 60 ? `${Math.floor(diffMin / 60)} jam ${diffMin % 60} menit lagi` : `${diffMin} menit lagi`
     };
-  } else if (currentSeconds < al1StartSec) {
+  } else if (allowAliyah && currentSeconds < al1StartSec) {
     const diffMin = Math.round((al1StartSec - currentSeconds) / 60);
     jadwalBerikutnya = {
       label: `ALIYAH (Jam Ke-1 ${malamDayName})`,
@@ -538,9 +550,9 @@ export function checkPresensiSchedule(
     };
   } else {
     jadwalBerikutnya = {
-      label: 'TSANAWIYAH (Pagi Besok)',
-      jamMulai: `${ts1Mulai} WIB`,
-      sisaWaktuText: 'Besok Pagi'
+      label: allowTsanawiyah ? 'TSANAWIYAH (Pagi Besok)' : `ALIYAH (Malam Besok)`,
+      jamMulai: allowTsanawiyah ? `${ts1Mulai} WIB` : `${al1Mulai} WIB`,
+      sisaWaktuText: 'Besok'
     };
   }
 
@@ -560,7 +572,7 @@ export function checkPresensiSchedule(
     jamKe: 0,
     status: 'Hadir',
     isLate: false,
-    keterangan: `Di luar jam absensi resmi (Tsanawiyah: ${ts1Mulai} - ${tsSelesai} | Aliyah: ${al1Mulai} - ${alSelesai})`,
+    keterangan: `Di luar jam scan resmi (Tsanawiyah: ${ts1Mulai}-${ts1Selesai} & ${ts2Mulai}-${ts2Selesai} | Aliyah: ${al1Mulai}-${al1Selesai} & ${al2Mulai}-${al2Selesai} WIB)`,
     jadwalBerikutnya,
     buttonDisabled: true,
     buttonLabel: 'PRESENSI NONAKTIF (DI LUAR JADWAL)',

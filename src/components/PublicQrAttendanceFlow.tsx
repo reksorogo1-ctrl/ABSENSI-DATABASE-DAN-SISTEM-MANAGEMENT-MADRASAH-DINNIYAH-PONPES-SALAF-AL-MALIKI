@@ -31,6 +31,7 @@ import {
   AppSettings,
   BacaKitabRecord,
   GuruPengajar,
+  IzinMengajarRequest,
   JadwalPelajaran,
   KelasMadrasah,
   KoreksianKitabRecord,
@@ -52,8 +53,10 @@ import {
   buildQrTeacherAttendanceRecord,
   createDefaultHadirsForClass,
   decodeClassQrPayload,
+  isAliyahClass,
   QrScheduleResolution,
   resolveActiveQrSchedule,
+  resolveApprovedIzinForSchedule,
   resolveQrLessonSlot,
 } from '../lib/qrAttendanceService';
 import {
@@ -75,6 +78,8 @@ interface PublicQrAttendanceFlowProps {
   guruList: GuruPengajar[];
   kurikulumList?: KurikulumKitabRecord[];
   nilaiList?: NilaiUjianRecord[];
+  izinList?: IzinMengajarRequest[];
+  defaultPengurusNama?: string;
   onSaveAbsensiGuru: (records: AbsensiGuruRecord[]) => Promise<void> | void;
   onSaveAbsensiSantri: (records: AbsensiSantriRecord[]) => Promise<void> | void;
   onSaveNilai?: (record: NilaiUjianRecord) => void;
@@ -87,6 +92,7 @@ type FlowStage =
   | 'scan'
   | 'verifying'
   | 'geo_rejected'
+  | 'qr_outside_hours'
   | 'qr_invalid'
   | 'exam_locked'
   | 'select_schedule'
@@ -143,6 +149,8 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   guruList,
   kurikulumList = [],
   nilaiList = [],
+  izinList = [],
+  defaultPengurusNama = '',
   onSaveAbsensiGuru,
   onSaveAbsensiSantri,
   onSaveNilai,
@@ -175,6 +183,9 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   const [manualJamKe, setManualJamKe] = useState<1 | 2>(1);
   const [manualTeacherName, setManualTeacherName] = useState<string>('');
   const [manualMapel, setManualMapel] = useState<string>('');
+  const [attendanceRoleMode, setAttendanceRoleMode] = useState<'Asli' | 'Badal'>('Asli');
+  const [badalTeacherName, setBadalTeacherName] = useState<string>(defaultPengurusNama || '');
+  const [badalFormError, setBadalFormError] = useState<string>('');
 
   // Santri class attendance state
   const [santriRecords, setSantriRecords] = useState<AbsensiSantriRecord[]>([]);
@@ -338,7 +349,7 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
         return;
       }
 
-      // Validasi Jam Pelajaran 1 / 2 + Pencocokan Jadwal Kelas di Supabase
+      // Validasi Jam Pelajaran 1 / 2 Tsanawiyah vs Aliyah + Pencocokan Jadwal Kelas di Supabase
       const res = resolveActiveQrSchedule({
         kelas,
         jadwalList,
@@ -348,36 +359,13 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
       });
       setResolution(res);
 
-      // Happy path otomatis: Jam 1 atau Jam 2 sedang aktif DAN ditemukan 1 jadwal persis untuk kelas ini
-      if (res.slot.isActive && res.exactMatches.length === 1) {
-        const matched = res.exactMatches[0];
-        const teacherRec = buildQrTeacherAttendanceRecord({
-          kelas,
-          slot: res.slot,
-          schedule: matched,
-          geoCheck: check,
-          userLat: lat,
-          userLng: lng,
-        });
-
-        await Promise.resolve(onSaveAbsensiGuru([teacherRec]));
-        setRecordedTeacher(teacherRec);
-        setSantriRecords(
-          createDefaultHadirsForClass({
-            santriInClass: res.santriInClass,
-            kelas,
-            tanggal: res.slot.todayIso,
-            wibClockShort: res.slot.wibClockShort,
-            mapel: teacherRec.mapel,
-            ustadzNama: teacherRec.nama,
-            jamKe: teacherRec.jamKe,
-          })
-        );
-        setStage('santri_attendance');
+      // Di luar batas jam scan resmi untuk jenjang kelas tersebut -> Kunci / Nonaktif (kecuali Mode Testing)
+      if (!res.slot.isActive && !settings.bypass_jam_presensi_testing) {
+        setStage('qr_outside_hours');
         return;
       }
 
-      // Jika di luar rentang jam atau ada >1 / 0 jadwal: tampilkan konfirmasi jadwal singkat
+      // Selalu arahkan ke konfirmasi jadwal agar pengajar memilih Pengampu Asli vs Badal (Pengganti)
       const candidatePool =
         res.exactMatches.length > 0
           ? res.exactMatches
@@ -389,9 +377,12 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
       setManualJamKe(res.slot.activeJamKe || (Number(candidatePool[0]?.jamKe) === 2 ? 2 : 1));
       setManualTeacherName(candidatePool[0]?.nama || guruList[0]?.nama || '');
       setManualMapel(candidatePool[0]?.mapel || '');
+      setAttendanceRoleMode('Asli');
+      setBadalTeacherName(defaultPengurusNama || '');
+      setBadalFormError('');
       setStage('select_schedule');
     },
-    [gpsCoords, geoEnabled, readCurrentGps, settings, jadwalList, santriList, guruList, onSaveAbsensiGuru]
+    [gpsCoords, geoEnabled, readCurrentGps, settings, jadwalList, santriList, guruList, defaultPengurusNama]
   );
 
   const envelopeSubjects = useMemo(() => {
@@ -768,6 +759,12 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
   const handleConfirmScheduleAndOpenSantri = async () => {
     if (!scannedKelas || !resolution) return;
 
+    if (attendanceRoleMode === 'Badal' && !badalTeacherName.trim()) {
+      setBadalFormError('Masukkan Nama Guru Badal (Pengganti) terlebih dahulu.');
+      return;
+    }
+    setBadalFormError('');
+
     const candidatePool =
       resolution.exactMatches.length > 0
         ? resolution.exactMatches
@@ -783,12 +780,58 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
       manualNama: manualTeacherName || picked?.nama,
       manualMapel: manualMapel || picked?.mapel,
       jamKeOverride: manualJamKe,
+      roleMode: attendanceRoleMode,
+      badalNama: badalTeacherName,
       geoCheck,
       userLat: gpsCoords?.lat ?? null,
       userLng: gpsCoords?.lng ?? null,
     });
 
-    await Promise.resolve(onSaveAbsensiGuru([teacherRec]));
+    const recordsToSave: AbsensiGuruRecord[] = [teacherRec];
+
+    // Jika Badal, JANGAN otomatis menandai pengampu asli sebagai Alpha!
+    // Cek hanya jika pengampu asli memiliki pengajuan Izin/Sakit yang disetujui Admin pada jadwal ini.
+    if (attendanceRoleMode === 'Badal' && teacherRec.ustadzTerjadwalNama) {
+      const approvedIzin = resolveApprovedIzinForSchedule({
+        izinList,
+        tanggal: resolution.slot.todayIso,
+        teacherName: teacherRec.ustadzTerjadwalNama,
+        kelas: scannedKelas,
+        jamKe: teacherRec.jamKe,
+      });
+
+      if (approvedIzin) {
+        const asliRecId = `QR-IZIN-${resolution.slot.todayIso}-${scannedKelas.replace(/\s+/g, '')}-J${teacherRec.jamKe}-${Date.now()}`;
+        recordsToSave.push({
+          id: asliRecId,
+          recordId: asliRecId,
+          absensiId: asliRecId,
+          jadwalId: teacherRec.jadwalId,
+          ustadzTerjadwalId: teacherRec.ustadzTerjadwalId,
+          ustadzTerjadwalNama: teacherRec.ustadzTerjadwalNama,
+          ustadzAktualNama: teacherRec.nama,
+          ustadzPengganti: teacherRec.nama,
+          tipeAbsensi: 'Izin',
+          tanggal: resolution.slot.todayIso,
+          nama: teacherRec.ustadzTerjadwalNama,
+          mapel: teacherRec.mapel,
+          kelas: scannedKelas,
+          status: approvedIzin.status,
+          alasanIzin: approvedIzin.matched.alasan,
+          catatan: `${approvedIzin.status} disetujui Admin (${approvedIzin.matched.alasan}) • Dibadalkan oleh ${teacherRec.nama}`,
+          hari: teacherRec.hari,
+          jamKe: teacherRec.jamKe,
+          jamJadwal: teacherRec.jamJadwal,
+          waktu: teacherRec.waktu,
+          statusPersetujuan: 'Disetujui',
+          timestampServer: new Date().toISOString(),
+          waktuPencatatan: `${resolution.slot.wibClockShort} WIB`,
+          sumber: 'QR_KELAS_IZIN_SYNC',
+        });
+      }
+    }
+
+    await Promise.resolve(onSaveAbsensiGuru(recordsToSave));
     setRecordedTeacher(teacherRec);
     setSantriRecords(
       createDefaultHadirsForClass({
@@ -971,48 +1014,76 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
               </span>
             </div>
 
-            {/* Info Rentang Jam Pelajaran 1 & 2 */}
+            {/* Info Rentang Jam KBM & Aturan Scan Barcode Tsanawiyah vs Aliyah */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Jenjang Tsanawiyah */}
               <div
-                className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-                  liveSlot.activeJamKe === 1
+                className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                  liveSlot.tsanawiyahSlot?.isActive
                     ? 'bg-emerald-950/75 border-emerald-400/60'
                     : 'bg-[#02110C] border-emerald-400/20'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="text-xs font-extrabold text-white">Tsanawiyah (1–3)</span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+                      liveSlot.tsanawiyahSlot?.isActive
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+                        : 'bg-slate-900 text-slate-400 border border-slate-700'
+                    }`}
+                  >
+                    {liveSlot.tsanawiyahSlot?.isActive
+                      ? `Jam ${liveSlot.tsanawiyahSlot.activeJamKe} Aktif`
+                      : 'Tutup'}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-emerald-300/90 tabular-nums space-y-0.5">
                   <div>
-                    <div className="text-xs font-bold text-white">Jam Pelajaran 1</div>
-                    <div className="text-xs font-mono text-emerald-300 tabular-nums">
-                      {liveSlot.jam1Label} WIB
-                    </div>
+                    J1: {liveSlot.tsanawiyahSlot?.kbm1Label} (Scan {liveSlot.tsanawiyahSlot?.jam1ScanStart}–{liveSlot.tsanawiyahSlot?.jam1TepatAkhir})
+                  </div>
+                  <div>
+                    J2: {liveSlot.tsanawiyahSlot?.kbm2Label} (Scan {liveSlot.tsanawiyahSlot?.jam2ScanStart}–{liveSlot.tsanawiyahSlot?.jam2TepatAkhir})
                   </div>
                 </div>
-                {liveSlot.activeJamKe === 1 && (
-                  <span className="text-[11px] font-extrabold text-emerald-300 uppercase">Aktif</span>
-                )}
               </div>
 
+              {/* Jenjang Aliyah */}
               <div
-                className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-                  liveSlot.activeJamKe === 2
-                    ? 'bg-emerald-950/75 border-emerald-400/60'
-                    : 'bg-[#02110C] border-emerald-400/20'
+                className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                  liveSlot.aliyahSlot?.isActive
+                    ? 'bg-emerald-950/75 border-amber-400/60'
+                    : 'bg-[#02110C] border-[#d4af37]/25'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#d4af37] shrink-0" />
+                    <span className="text-xs font-extrabold text-[#faebaa]">Aliyah (1–3)</span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+                      liveSlot.aliyahSlot?.isActive
+                        ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                        : 'bg-slate-900 text-slate-400 border border-slate-700'
+                    }`}
+                  >
+                    {liveSlot.aliyahSlot?.isActive
+                      ? `Jam ${liveSlot.aliyahSlot.activeJamKe} Aktif`
+                      : 'Tutup'}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-amber-200/90 tabular-nums space-y-0.5">
                   <div>
-                    <div className="text-xs font-bold text-white">Jam Pelajaran 2</div>
-                    <div className="text-xs font-mono text-emerald-300 tabular-nums">
-                      {liveSlot.jam2Label} WIB
-                    </div>
+                    J1: {liveSlot.aliyahSlot?.kbm1Label} (Scan {liveSlot.aliyahSlot?.jam1ScanStart}–{liveSlot.aliyahSlot?.jam1TepatAkhir})
+                  </div>
+                  <div>
+                    J2: {liveSlot.aliyahSlot?.kbm2Label} (Scan {liveSlot.aliyahSlot?.jam2ScanStart}–{liveSlot.aliyahSlot?.jam2TepatAkhir})
                   </div>
                 </div>
-                {liveSlot.activeJamKe === 2 && (
-                  <span className="text-[11px] font-extrabold text-emerald-300 uppercase">Aktif</span>
-                )}
               </div>
             </div>
 
@@ -1264,21 +1335,91 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
           </div>
         )}
 
-        {/* STAGE 2C: PILIH / KONFIRMASI JADWAL PENGAJAR (JIKA DI LUAR JAM ATAU >1 JADWAL) */}
+        {/* STAGE 2B-2: DI LUAR JAM SCAN RESMI TSANAWIYAH / ALIYAH */}
+        {stage === 'qr_outside_hours' && resolution && scannedKelas && (
+          <div
+            data-testid="qr-outside-hours"
+            className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-amber-400/45 border-b-2 border-r border-black/80 rounded-3xl p-6 sm:p-8 text-center space-y-5 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)]"
+          >
+            <div className="w-16 h-16 rounded-2xl bg-amber-950/85 border border-amber-400/50 mx-auto flex items-center justify-center text-amber-300">
+              <Clock className="w-8 h-8" />
+            </div>
+            <div className="space-y-2 max-w-lg mx-auto">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+                Barcode Kelas Terkunci di Luar Jam Mengajar
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-white">
+                QR Kelas {scannedKelas} Tidak Aktif Saat Ini ({resolution.slot.wibClockShort} WIB)
+              </h2>
+              <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+                {resolution.slot.reasonText}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-left">
+              <div className="bg-[#02110C] border border-emerald-400/25 rounded-2xl p-3.5">
+                <div className="text-[11px] font-bold text-emerald-300">
+                  Jam Ke-1 ({isAliyahClass(scannedKelas) ? 'Aliyah' : 'Tsanawiyah'})
+                </div>
+                <div className="text-xs font-mono font-bold text-white mt-1">
+                  KBM: {resolution.slot.kbm1Label} WIB
+                </div>
+                <div className="text-[11px] text-emerald-200/80 mt-0.5">
+                  Tepat Waktu: {resolution.slot.jam1ScanStart}–{resolution.slot.jam1TepatAkhir} WIB (Terlambat s/d {resolution.slot.jam1End})
+                </div>
+              </div>
+              <div className="bg-[#02110C] border border-emerald-400/25 rounded-2xl p-3.5">
+                <div className="text-[11px] font-bold text-emerald-300">
+                  Jam Ke-2 ({isAliyahClass(scannedKelas) ? 'Aliyah' : 'Tsanawiyah'})
+                </div>
+                <div className="text-xs font-mono font-bold text-white mt-1">
+                  KBM: {resolution.slot.kbm2Label} WIB
+                </div>
+                <div className="text-[11px] text-emerald-200/80 mt-0.5">
+                  Tepat Waktu: {resolution.slot.jam2ScanStart}–{resolution.slot.jam2TepatAkhir} WIB (Terlambat s/d {resolution.slot.jam2End})
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setStage('scan')}
+                className="btn-pill-gold-3d min-h-[44px] px-5 py-2.5 rounded-xl text-xs flex items-center gap-2"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>Scan QR Lain</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleBackToLogin}
+                className="btn-pill-dark-3d min-h-[44px] px-5 py-2.5 rounded-xl text-xs flex items-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STAGE 2C: KONFIRMASI JADWAL + PILIHAN PENGAMPU ASLI VS BADAL (PENGGANTI) */}
         {stage === 'select_schedule' && resolution && scannedKelas && (
-          <div className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-3xl p-5 sm:p-6 space-y-5 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)]">
+          <div
+            data-testid="qr-select-schedule-stage"
+            className="bg-gradient-to-b from-[#072E21] to-[#031811] border-t border-l border-emerald-300/30 border-b-2 border-r border-black/80 rounded-3xl p-5 sm:p-6 space-y-5 shadow-[0_24px_55px_-12px_rgba(0,0,0,0.85)]"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-emerald-400/20">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  GPS Valid • Kelas {scannedKelas}
+                  GPS Valid • Kelas {scannedKelas} • {resolution.slot.isLate ? 'Status: Terlambat' : 'Status: Tepat Waktu'}
                 </div>
                 <h2 className="text-base sm:text-lg font-extrabold text-white">
-                  Konfirmasi Sesi Mengajar Ustadz / Ustadzah
+                  Konfirmasi Pengajar: Pengampu Asli atau Badal (Pengganti)
                 </h2>
                 <p className="text-xs text-emerald-200/80 mt-0.5">{resolution.slot.reasonText}</p>
               </div>
               <span className="text-xs font-mono text-emerald-200 bg-[#02110C] px-3 py-1.5 rounded-xl border border-emerald-400/25 self-start sm:self-center">
-                {resolution.slot.todayIso}
+                {isAliyahClass(scannedKelas) ? resolution.slot.malamDayName : resolution.slot.calendarDayName} • {resolution.slot.todayIso}
               </span>
             </div>
 
@@ -1290,12 +1431,120 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                   ? resolution.todayClassSchedules
                   : resolution.allClassSchedules;
 
+              const pickedJadwal = pool[selectedScheduleIdx] || null;
+              const scheduledAsliName = (manualTeacherName || pickedJadwal?.nama || 'Belum Terjadwal').trim();
+
               return (
                 <div className="space-y-4">
+                  {/* Ringkasan Jadwal Terbaca Otomatis */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#02110C] p-3.5 rounded-2xl border border-emerald-400/25 text-xs">
+                    <div>
+                      <span className="text-[10px] text-emerald-300/75 uppercase block">Hari &amp; Tanggal</span>
+                      <span className="font-bold text-white block mt-0.5">
+                        {pickedJadwal?.hari || (isAliyahClass(scannedKelas) ? resolution.slot.malamDayName : resolution.slot.calendarDayName)} • {resolution.slot.todayIso}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-emerald-300/75 uppercase block">Kelas &amp; Sesi</span>
+                      <span className="font-bold text-white block mt-0.5">
+                        {scannedKelas} • Jam Ke-{manualJamKe}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-emerald-300/75 uppercase block">Mata Pelajaran</span>
+                      <span className="font-bold text-amber-200 block mt-0.5">
+                        {manualMapel || pickedJadwal?.mapel || '-'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-emerald-300/75 uppercase block">Pengampu Asli</span>
+                      <span className="font-bold text-emerald-300 block mt-0.5">
+                        {scheduledAsliName}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Pilihan Asli vs Badal */}
+                  <div className="bg-[#02110C] p-4 rounded-2xl border border-[#d4af37]/30 space-y-3">
+                    <label className="text-xs font-extrabold text-[#faebaa] block">
+                      Apakah Anda Mengajar Sebagai Pengampu Asli atau Badal (Pengganti)?
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        data-testid="btn-role-pengampu-asli"
+                        onClick={() => {
+                          setAttendanceRoleMode('Asli');
+                          setBadalFormError('');
+                        }}
+                        className={`min-h-[52px] px-4 py-3 rounded-xl border text-left transition cursor-pointer ${
+                          attendanceRoleMode === 'Asli'
+                            ? 'bg-emerald-800/80 border-emerald-300 text-white shadow-lg'
+                            : 'bg-[#041D15] border-emerald-400/20 text-emerald-200/80 hover:border-emerald-300/50'
+                        }`}
+                      >
+                        <div className="text-xs font-black">Pengampu Asli</div>
+                        <div className="text-[11px] opacity-85 mt-0.5 truncate">
+                          Mengajar sesuai jadwal: {scheduledAsliName}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="btn-role-badal-pengganti"
+                        onClick={() => {
+                          setAttendanceRoleMode('Badal');
+                          setBadalFormError('');
+                        }}
+                        className={`min-h-[52px] px-4 py-3 rounded-xl border text-left transition cursor-pointer ${
+                          attendanceRoleMode === 'Badal'
+                            ? 'bg-amber-800/75 border-amber-300 text-white shadow-lg'
+                            : 'bg-[#041D15] border-amber-400/25 text-amber-100/80 hover:border-amber-300/60'
+                        }`}
+                      >
+                        <div className="text-xs font-black">Badal (Pengganti)</div>
+                        <div className="text-[11px] opacity-85 mt-0.5">
+                          Menggantikan {scheduledAsliName} sementara
+                        </div>
+                      </button>
+                    </div>
+
+                    {attendanceRoleMode === 'Badal' && (
+                      <div className="pt-2 border-t border-amber-400/20 space-y-2">
+                        <label className="text-xs font-bold text-amber-200 block">
+                          Nama Guru Badal (Pengganti) *
+                        </label>
+                        <input
+                          type="text"
+                          list="qr-badal-guru-list"
+                          data-testid="input-nama-guru-badal"
+                          value={badalTeacherName}
+                          onChange={(e) => {
+                            setBadalTeacherName(e.target.value);
+                            if (badalFormError) setBadalFormError('');
+                          }}
+                          placeholder="Ketik atau pilih Nama Ustadz / Ustadzah Badal..."
+                          className="w-full min-h-[44px] bg-[#041D15] border border-amber-400/45 rounded-xl px-3.5 text-xs font-bold text-white focus:outline-none focus:border-amber-300"
+                        />
+                        <datalist id="qr-badal-guru-list">
+                          {guruList.map((g, idx) => (
+                            <option key={`${g.nama}-${idx}`} value={g.nama} />
+                          ))}
+                        </datalist>
+                        {badalFormError && (
+                          <p className="text-[11px] font-bold text-rose-300">{badalFormError}</p>
+                        )}
+                        <p className="text-[11px] text-emerald-200/80 leading-relaxed">
+                          Tercatat sebagai <b>Badal (Pengganti dari {scheduledAsliName})</b>. Status pengampu asli tidak ditandai Alpha (tetap kosong untuk dicek Admin, atau otomatis Izin/Sakit jika pengajuan izinnya sudah disetujui Admin).
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   {pool.length > 0 ? (
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-emerald-200 block">
-                        Pilih Jadwal Pelajaran Kelas {scannedKelas} ({resolution.exactMatches.length > 0 ? 'Cocok Hari & Jam Ini' : resolution.todayClassSchedules.length > 0 ? 'Jadwal Hari Ini' : 'Semua Jadwal Kelas'}):
+                        Daftar Slot Jadwal Kelas {scannedKelas} ({resolution.exactMatches.length > 0 ? 'Cocok Hari & Jam Ini' : resolution.todayClassSchedules.length > 0 ? 'Jadwal Hari Ini' : 'Semua Jadwal Kelas'}):
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {pool.map((j, idx) => {
@@ -1331,11 +1580,11 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                     </div>
                   ) : (
                     <div className="p-3.5 rounded-xl bg-[#02110C] border border-emerald-400/20 text-xs text-emerald-200">
-                      Belum ada slot jadwal terdaftar untuk kelas {scannedKelas}. Silakan pilih Jam &amp; Nama Pengajar di bawah.
+                      Belum ada slot jadwal terdaftar untuk kelas {scannedKelas}. Lengkapi jam &amp; nama pengajar di bawah.
                     </div>
                   )}
 
-                  {/* Override / Verifikasi Manual Nama Pengajar, Mapel & Jam Ke */}
+                  {/* Override / Verifikasi Manual Nama Pengajar Asli, Mapel & Jam Ke */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#02110C] p-4 rounded-2xl border border-emerald-400/20">
                     <div>
                       <label className="text-[11px] font-semibold text-emerald-200 block mb-1">
@@ -1346,19 +1595,19 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                         onChange={(e) => setManualJamKe(Number(e.target.value) === 2 ? 2 : 1)}
                         className="w-full min-h-[42px] bg-[#041D15] border border-emerald-400/35 rounded-xl px-3 text-xs text-white"
                       >
-                        <option value={1}>Jam Ke-1 ({resolution.slot.jam1Label} WIB)</option>
-                        <option value={2}>Jam Ke-2 ({resolution.slot.jam2Label} WIB)</option>
+                        <option value={1}>Jam Ke-1 ({resolution.slot.kbm1Label} WIB)</option>
+                        <option value={2}>Jam Ke-2 ({resolution.slot.kbm2Label} WIB)</option>
                       </select>
                     </div>
                     <div>
                       <label className="text-[11px] font-semibold text-emerald-200 block mb-1">
-                        Nama Ustadz / Pengajar
+                        Nama Pengampu Asli
                       </label>
                       <input
                         type="text"
                         value={manualTeacherName}
                         onChange={(e) => setManualTeacherName(e.target.value)}
-                        placeholder="Nama Pengajar..."
+                        placeholder="Nama Pengampu Asli..."
                         className="w-full min-h-[42px] bg-[#041D15] border border-emerald-400/35 rounded-xl px-3 text-xs text-white"
                       />
                     </div>
@@ -1396,7 +1645,11 @@ export const PublicQrAttendanceFlow: React.FC<PublicQrAttendanceFlowProps> = ({
                 className="btn-pill-gold-3d min-h-[46px] px-5 py-2.5 rounded-xl text-xs flex items-center gap-2"
               >
                 <UserCheck className="w-4 h-4" />
-                <span>Catat Hadir Mengajar &amp; Buka Absensi Santri</span>
+                <span>
+                  {attendanceRoleMode === 'Badal'
+                    ? 'Simpan Badal & Buka Absensi Santri'
+                    : 'Catat Hadir Mengajar & Buka Absensi Santri'}
+                </span>
               </button>
             </div>
           </div>

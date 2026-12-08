@@ -13,6 +13,7 @@ import { PengurusNilaiUjianQuickInput } from './PengurusNilaiUjianQuickInput';
 import { PengurusDynamicIslandWarta } from './PengurusDynamicIslandWarta';
 import { PengurusSilabusJadwalCard } from './PengurusSilabusJadwalCard';
 import { ExamQrScannerModal } from './ExamQrScannerModal';
+import { PublicQrAttendanceFlow } from './PublicQrAttendanceFlow';
 import { KalenderAkademikPanel } from './KalenderAkademikPanel';
 import { createDefaultUjianConfig, mergeUjianConfigWithDefaults } from '../lib/ujianExamHelpers';
 import { loadMasterDataFromFirestore, subscribeMasterDataFromFirestore } from '../firebase';
@@ -116,6 +117,7 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
   const [showExamQrScannerModal, setShowExamQrScannerModal] = useState<boolean>(false);
+  const [showClassQrScanner, setShowClassQrScanner] = useState<boolean>(false);
   const [ujianExamConfig, setUjianExamConfig] = useState<UjianExamGlobalConfig>(() =>
     createDefaultUjianConfig(kurikulumList)
   );
@@ -2287,14 +2289,12 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        setQrScanStatus('Arahkan kamera ke QR Code Absensi Madrasah atau tekan tombol Konfirmasi di bawah.');
-                        setShowQrModal(true);
-                      }}
+                      data-testid="btn-pengurus-scan-kamera-qr-kelas"
+                      onClick={() => setShowClassQrScanner(true)}
                       className="btn-3d-gold w-full min-h-[48px] px-4 py-2.5 rounded-xl text-black font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.99] transition-transform duration-150"
                     >
                       <Camera className="w-4 h-4 shrink-0" />
-                      <span>Scan QR Absensi Sekarang</span>
+                      <span>Scan Kamera QR Kelas (Asli / Badal)</span>
                     </button>
 
                     {absensiMode === 'pengganti' ? (
@@ -5031,6 +5031,36 @@ export const PengurusDashboard: React.FC<PengurusDashboardProps> = ({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL SCANNER KAMERA QR 6 KELAS TERPADU (PENGURUS -> SYNC REAL-TIME ADMIN) */}
+      {showClassQrScanner && (
+        <div className="fixed inset-0 z-[70] bg-[#042218] overflow-y-auto">
+          <PublicQrAttendanceFlow
+            settings={settings}
+            santriList={santriList}
+            jadwalList={jadwalList}
+            guruList={guruList}
+            kurikulumList={kurikulumList}
+            nilaiList={nilaiList}
+            izinList={liveIzinList}
+            defaultPengurusNama={pengurus.nama}
+            onSaveAbsensiGuru={async (records) => {
+              if (onSaveAbsensiGuru) {
+                await Promise.resolve(onSaveAbsensiGuru(records));
+              }
+            }}
+            onSaveAbsensiSantri={async (records) => {
+              if (onSaveAbsensiSantri) {
+                await Promise.resolve(onSaveAbsensiSantri(records));
+              }
+            }}
+            onSaveNilai={onSaveNilai}
+            onSaveBatchNilai={onSaveBatchNilai}
+            onUpdateSantriProfile={onUpdateSantriProfile}
+            onClose={() => setShowClassQrScanner(false)}
+          />
         </div>
       )}
 

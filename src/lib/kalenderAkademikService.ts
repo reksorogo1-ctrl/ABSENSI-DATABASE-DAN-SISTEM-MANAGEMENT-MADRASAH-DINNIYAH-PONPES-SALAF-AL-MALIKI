@@ -1291,12 +1291,17 @@ async function getActiveServiceWorkerRegistration(): Promise<ServiceWorkerRegist
     return null;
   }
   try {
-    const regs = await navigator.serviceWorker.getRegistrations();
+    let regs = await navigator.serviceWorker.getRegistrations();
     if (!regs || regs.length === 0) {
-      return null;
+      try {
+        const created = await navigator.serviceWorker.register('/notif-sw.js', { scope: '/' });
+        regs = [created];
+      } catch {
+        return null;
+      }
     }
     const readyPromise = navigator.serviceWorker.ready;
-    const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200));
+    const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
     const reg = await Promise.race([readyPromise, timeoutPromise]);
     return reg || regs[0] || null;
   } catch {

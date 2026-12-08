@@ -69,6 +69,13 @@ import {
   mergeUjianConfigWithDefaults
 } from '../lib/ujianExamHelpers';
 import { calculateGuruAttendanceScore } from '../lib/guruAttendanceScoring';
+import {
+  ALL_6_CLASSES,
+  getLevelQrConfig,
+  isAliyahClass,
+  normalizeKelasLabel,
+  resolveApprovedIzinForSchedule,
+} from '../lib/qrAttendanceService';
 import { 
   checkPresensiSchedule, getServerTime, subscribeAttendanceUpdates, 
   RealtimeAttendancePayload, OFFICIAL_SCHEDULES,
@@ -331,7 +338,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // State Status Absensi Guru per item
-  const [guruAbsensiState, setGuruAbsensiState] = useState<Record<string, { status: 'Hadir' | 'Terlambat' | 'Izin' | 'Alpha', catatan: string }>>({});
+  const [guruAbsensiState, setGuruAbsensiState] = useState<Record<string, { status: 'Hadir' | 'Terlambat' | 'Izin' | 'Sakit' | 'Alpha' | 'Alfa' | 'Badal', catatan: string }>>({});
+
+  // Filter untuk Tabel Terstruktur Absensi Ustadz/Ustadzah (Jam Ke-1 & Jam Ke-2)
+  const [structuredTableDate, setStructuredTableDate] = useState<string>(() => getPesantrenDayInfo(getServerTime()).todayIso);
+  const [structuredTableKelas, setStructuredTableKelas] = useState<string>('SEMUA');
+
+  // Form Input Absensi Manual Guru di Option Panel (simpan_absensi)
+  const [manualGuruForm, setManualGuruForm] = useState<{
+    nama: string;
+    tanggal: string;
+    kelas: string;
+    jamKe: 1 | 2;
+    jamPelajaranCustom: string;
+    status: 'Hadir' | 'Terlambat' | 'Izin' | 'Sakit' | 'Alfa' | 'Badal';
+    namaBadal: string;
+    mapel: string;
+    catatan: string;
+  }>(() => {
+    const todayWib = getPesantrenDayInfo(getServerTime()).todayIso;
+    const cfg = getLevelQrConfig(settings, 'TSANAWIYAH');
+    return {
+      nama: guruList[0]?.nama || '',
+      tanggal: todayWib,
+      kelas: '1 TSANAWIYAH',
+      jamKe: 1,
+      jamPelajaranCustom: `${cfg.jam1KbmMulai} - ${cfg.jam1KbmSelesai}`,
+      status: 'Hadir',
+      namaBadal: '',
+      mapel: guruList[0]?.mapel || '',
+      catatan: '',
+    };
+  });
+  const [manualGuruNotice, setManualGuruNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!manualGuruForm.nama && guruList.length > 0) {
+      setManualGuruForm((prev) => ({
+        ...prev,
+        nama: guruList[0]?.nama || '',
+        mapel: prev.mapel || guruList[0]?.mapel || '',
+      }));
+    }
+  }, [guruList, manualGuruForm.nama]);
 
   // Jam Server Real-Time Ticker untuk Admin Dashboard
   const [adminServerClock, setAdminServerClock] = useState<Date>(getServerTime());
@@ -635,7 +684,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // Handler Perubahan Status & Hapus Absensi Guru secara Real-Time (Firestore Single Source of Truth)
-  const handleUpdateGuruStatus = (record: AbsensiGuruRecord, newStatus: 'Hadir' | 'Terlambat' | 'Izin' | 'Alpha') => {
+  const handleUpdateGuruStatus = (record: AbsensiGuruRecord, newStatus: 'Hadir' | 'Terlambat' | 'Izin' | 'Sakit' | 'Alpha' | 'Alfa' | 'Badal') => {
     const updatedRecord: AbsensiGuruRecord = { 
       ...record, 
       status: newStatus,
@@ -1396,15 +1445,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const actualHadir = logs.filter((l) => l.status === 'Hadir').length;
       const actualTerlambat = logs.filter((l) => l.status === 'Terlambat').length;
       const actualIzin = logs.filter((l) => l.status === 'Izin').length;
-      const actualSakit = logs.filter((l) => (l as any).status === 'Sakit').length;
-      const actualAlpha = logs.filter((l) => l.status === 'Alpha').length;
+      const actualSakit = logs.filter((l) => l.status === 'Sakit').length;
+      const actualAlpha = logs.filter((l) => l.status === 'Alpha' || l.status === 'Alfa').length;
+      const actualBadal = logs.filter((l) => l.status === 'Badal' || l.tipeAbsensi === 'Pengganti').length;
 
       const score = calculateGuruAttendanceScore(
         actualHadir,
         actualTerlambat,
         actualIzin,
         actualAlpha,
-        bobotNilaiTelatGuru
+        bobotNilaiTelatGuru,
+        actualBadal
       );
 
       let predikat = 'Belum Ada Sesi';
@@ -1422,6 +1473,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         hadirTepatWaktu: score.hadirTepatWaktu,
         izin: score.izin,
         sakit: actualSakit,
+        badal: actualBadal,
         telat: score.telat,
         sakitTelat: score.telat,
         alpha: score.alpha,
@@ -1446,11 +1498,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const filteredLiveGuruLogs = useMemo(() => {
     return liveGuruActivityLogs.filter((rec) => {
       if (filterGuruAbsensiTipe === 'SEMUA') return true;
-      if (filterGuruAbsensiTipe === 'NORMAL') return rec.tipeAbsensi !== 'Pengganti';
-      if (filterGuruAbsensiTipe === 'PENGGANTI') return rec.tipeAbsensi === 'Pengganti' || Boolean(rec.ustadzPengganti);
+      if (filterGuruAbsensiTipe === 'NORMAL') return rec.tipeAbsensi !== 'Pengganti' && rec.status !== 'Badal';
+      if (filterGuruAbsensiTipe === 'PENGGANTI') return rec.tipeAbsensi === 'Pengganti' || rec.status === 'Badal' || Boolean(rec.ustadzPengganti);
       if (filterGuruAbsensiTipe === 'TERLAMBAT') return rec.status === 'Terlambat';
-      if (filterGuruAbsensiTipe === 'BERHALANGAN') return rec.status === 'Izin' || rec.status === 'Alpha';
-      if (filterGuruAbsensiTipe === 'BELUM HADIR') return rec.status === 'Alpha';
+      if (filterGuruAbsensiTipe === 'BERHALANGAN') return rec.status === 'Izin' || rec.status === 'Sakit' || rec.status === 'Alpha' || rec.status === 'Alfa';
+      if (filterGuruAbsensiTipe === 'BELUM HADIR') return rec.status === 'Alpha' || rec.status === 'Alfa';
       return true;
     });
   }, [liveGuruActivityLogs, filterGuruAbsensiTipe]);
@@ -1629,6 +1681,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     jamKe: 1,
     mapel: '',
     kelas: '1 TSANAWIYAH',
+    jenisIzin: 'Izin' as 'Izin' | 'Sakit',
     alasan: '',
     ustadzPengganti: '',
     status: 'Disetujui' as 'Disetujui' | 'Menunggu'
@@ -2612,21 +2665,92 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     );
   };
 
+  const handleSaveManualGuruForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    const namaGuru = manualGuruForm.nama.trim();
+    if (!namaGuru) {
+      setManualGuruNotice({ type: 'error', text: 'Mohon pilih atau masukkan Nama Ustadz / Ustadzah terlebih dahulu.' });
+      return;
+    }
+    if (manualGuruForm.status === 'Badal' && !manualGuruForm.namaBadal.trim()) {
+      setManualGuruNotice({ type: 'error', text: 'Mohon isi Nama Guru Badal (Pengganti) untuk status Badal.' });
+      return;
+    }
+
+    const tanggal = manualGuruForm.tanggal || getPesantrenDayInfo(getServerTime()).todayIso;
+    const isAliyah = isAliyahClass(manualGuruForm.kelas);
+    const dayInfo = getPesantrenDayInfo(new Date(`${tanggal}T12:00:00+07:00`));
+    const hariLabel = isAliyah ? dayInfo.malamDayName : dayInfo.calendarDayName;
+    const cfg = getLevelQrConfig(settings, isAliyah ? 'ALIYAH' : 'TSANAWIYAH');
+    const defaultWindow = manualGuruForm.jamKe === 2
+      ? `${cfg.jam2KbmMulai} - ${cfg.jam2KbmSelesai}`
+      : `${cfg.jam1KbmMulai} - ${cfg.jam1KbmSelesai}`;
+    const jamWindow = manualGuruForm.jamPelajaranCustom.trim() || defaultWindow;
+    const isBadal = manualGuruForm.status === 'Badal';
+    const namaPengganti = manualGuruForm.namaBadal.trim();
+
+    const matchedJadwal = jadwalList.find((j) =>
+      normalizeKelasLabel(j.kelas) === manualGuruForm.kelas &&
+      Number(j.jamKe) === manualGuruForm.jamKe &&
+      isTeacherNameMatch(j.nama, namaGuru)
+    );
+    const matchedGuru = guruList.find((g) => isTeacherNameMatch(g.nama, namaGuru));
+    const mapelFinal = manualGuruForm.mapel.trim() || matchedJadwal?.mapel || matchedGuru?.mapel || 'Kitab Salaf';
+
+    const catatanBase = isBadal
+      ? `Badal (Pengganti dari ${namaGuru})`
+      : '';
+    const catatanFinal = manualGuruForm.catatan.trim()
+      ? (catatanBase ? `${catatanBase} — ${manualGuruForm.catatan.trim()}` : manualGuruForm.catatan.trim())
+      : (catatanBase || `Input manual Admin (${manualGuruForm.status})`);
+
+    const nowTime = getPesantrenDayInfo(getServerTime()).wibClockShort;
+    const newRec: AbsensiGuruRecord = {
+      tanggal,
+      nama: isBadal && namaPengganti ? namaPengganti : namaGuru,
+      mapel: mapelFinal,
+      kelas: manualGuruForm.kelas,
+      status: manualGuruForm.status,
+      catatan: catatanFinal,
+      hari: hariLabel,
+      jamKe: manualGuruForm.jamKe,
+      waktu: jamWindow,
+      jamJadwal: `Jam ke-${manualGuruForm.jamKe} (${jamWindow} WIB)`,
+      jamAbsen: `${nowTime} WIB`,
+      waktuPencatatan: new Date().toISOString(),
+      tipeAbsensi: isBadal ? 'Pengganti' : 'Normal',
+      ustadzTerjadwalNama: namaGuru,
+      ustadzAktualNama: isBadal && namaPengganti ? namaPengganti : namaGuru,
+      ustadzPengganti: isBadal && namaPengganti ? namaPengganti : undefined,
+      badalUntukNama: isBadal ? namaGuru : undefined,
+      revisiBy: 'Admin (Manual)',
+      waktuRevisi: new Date().toISOString(),
+    };
+
+    onSaveAbsensiGuru([newRec]);
+    setRekapGuruLog((prev) => [newRec, ...prev]);
+    setManualGuruNotice({
+      type: 'success',
+      text: `Absensi ${isBadal ? `${namaPengganti} (Badal ${namaGuru})` : namaGuru} di kelas ${manualGuruForm.kelas} Jam ke-${manualGuruForm.jamKe} [${manualGuruForm.status}] berhasil disimpan ke Supabase!`
+    });
+    setTimeout(() => setManualGuruNotice(null), 5000);
+  };
+
   // State Pengaturan Manual Jam Presensi Ustadz/Ustadzah (Tsanawiyah & Aliyah)
   const [jamPresensiForm, setJamPresensiForm] = useState({
-    jam_tsanawiyah_1_mulai: settings.jam_tsanawiyah_1_mulai || '08:00',
-    jam_tsanawiyah_1_batas_hadir: settings.jam_tsanawiyah_1_batas_hadir || '08:30',
-    jam_tsanawiyah_1_selesai: settings.jam_tsanawiyah_1_selesai || '09:30',
-    jam_tsanawiyah_2_mulai: settings.jam_tsanawiyah_2_mulai || '09:45',
-    jam_tsanawiyah_2_batas_hadir: settings.jam_tsanawiyah_2_batas_hadir || '10:15',
-    jam_tsanawiyah_2_selesai: settings.jam_tsanawiyah_2_selesai || '11:45',
+    jam_tsanawiyah_1_mulai: settings.jam_tsanawiyah_1_mulai || settings.qr_tsanawiyah_1_scan_mulai || '08:00',
+    jam_tsanawiyah_1_batas_hadir: settings.jam_tsanawiyah_1_batas_hadir || settings.qr_tsanawiyah_1_tepat_akhir || '08:15',
+    jam_tsanawiyah_1_selesai: settings.jam_tsanawiyah_1_selesai || settings.qr_tsanawiyah_1_kbm_selesai || '09:45',
+    jam_tsanawiyah_2_mulai: settings.jam_tsanawiyah_2_mulai || settings.qr_tsanawiyah_2_scan_mulai || '09:45',
+    jam_tsanawiyah_2_batas_hadir: settings.jam_tsanawiyah_2_batas_hadir || settings.qr_tsanawiyah_2_tepat_akhir || '10:15',
+    jam_tsanawiyah_2_selesai: settings.jam_tsanawiyah_2_selesai || settings.qr_tsanawiyah_2_kbm_selesai || '11:30',
 
-    jam_aliyah_1_mulai: settings.jam_aliyah_1_mulai || '19:00',
-    jam_aliyah_1_batas_hadir: settings.jam_aliyah_1_batas_hadir || '19:30',
-    jam_aliyah_1_selesai: settings.jam_aliyah_1_selesai || '20:45',
-    jam_aliyah_2_mulai: settings.jam_aliyah_2_mulai || '21:00',
-    jam_aliyah_2_batas_hadir: settings.jam_aliyah_2_batas_hadir || '21:30',
-    jam_aliyah_2_selesai: settings.jam_aliyah_2_selesai || '22:30',
+    jam_aliyah_1_mulai: settings.jam_aliyah_1_mulai || settings.qr_aliyah_1_scan_mulai || '19:00',
+    jam_aliyah_1_batas_hadir: settings.jam_aliyah_1_batas_hadir || settings.qr_aliyah_1_tepat_akhir || '19:15',
+    jam_aliyah_1_selesai: settings.jam_aliyah_1_selesai || settings.qr_aliyah_1_kbm_selesai || '21:00',
+    jam_aliyah_2_mulai: settings.jam_aliyah_2_mulai || settings.qr_aliyah_2_scan_mulai || '21:00',
+    jam_aliyah_2_batas_hadir: settings.jam_aliyah_2_batas_hadir || settings.qr_aliyah_2_tepat_akhir || '21:30',
+    jam_aliyah_2_selesai: settings.jam_aliyah_2_selesai || settings.qr_aliyah_2_kbm_selesai || '23:00',
 
     bypass_jam_presensi_testing: settings.bypass_jam_presensi_testing || false
   });
@@ -2634,19 +2758,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     setJamPresensiForm({
-      jam_tsanawiyah_1_mulai: settings.jam_tsanawiyah_1_mulai || '08:00',
-      jam_tsanawiyah_1_batas_hadir: settings.jam_tsanawiyah_1_batas_hadir || '08:30',
-      jam_tsanawiyah_1_selesai: settings.jam_tsanawiyah_1_selesai || '09:30',
-      jam_tsanawiyah_2_mulai: settings.jam_tsanawiyah_2_mulai || '09:45',
-      jam_tsanawiyah_2_batas_hadir: settings.jam_tsanawiyah_2_batas_hadir || '10:15',
-      jam_tsanawiyah_2_selesai: settings.jam_tsanawiyah_2_selesai || '11:45',
+      jam_tsanawiyah_1_mulai: settings.jam_tsanawiyah_1_mulai || settings.qr_tsanawiyah_1_scan_mulai || '08:00',
+      jam_tsanawiyah_1_batas_hadir: settings.jam_tsanawiyah_1_batas_hadir || settings.qr_tsanawiyah_1_tepat_akhir || '08:15',
+      jam_tsanawiyah_1_selesai: settings.jam_tsanawiyah_1_selesai || settings.qr_tsanawiyah_1_kbm_selesai || '09:45',
+      jam_tsanawiyah_2_mulai: settings.jam_tsanawiyah_2_mulai || settings.qr_tsanawiyah_2_scan_mulai || '09:45',
+      jam_tsanawiyah_2_batas_hadir: settings.jam_tsanawiyah_2_batas_hadir || settings.qr_tsanawiyah_2_tepat_akhir || '10:15',
+      jam_tsanawiyah_2_selesai: settings.jam_tsanawiyah_2_selesai || settings.qr_tsanawiyah_2_kbm_selesai || '11:30',
 
-      jam_aliyah_1_mulai: settings.jam_aliyah_1_mulai || '19:00',
-      jam_aliyah_1_batas_hadir: settings.jam_aliyah_1_batas_hadir || '19:30',
-      jam_aliyah_1_selesai: settings.jam_aliyah_1_selesai || '20:45',
-      jam_aliyah_2_mulai: settings.jam_aliyah_2_mulai || '21:00',
-      jam_aliyah_2_batas_hadir: settings.jam_aliyah_2_batas_hadir || '21:30',
-      jam_aliyah_2_selesai: settings.jam_aliyah_2_selesai || '22:30',
+      jam_aliyah_1_mulai: settings.jam_aliyah_1_mulai || settings.qr_aliyah_1_scan_mulai || '19:00',
+      jam_aliyah_1_batas_hadir: settings.jam_aliyah_1_batas_hadir || settings.qr_aliyah_1_tepat_akhir || '19:15',
+      jam_aliyah_1_selesai: settings.jam_aliyah_1_selesai || settings.qr_aliyah_1_kbm_selesai || '21:00',
+      jam_aliyah_2_mulai: settings.jam_aliyah_2_mulai || settings.qr_aliyah_2_scan_mulai || '21:00',
+      jam_aliyah_2_batas_hadir: settings.jam_aliyah_2_batas_hadir || settings.qr_aliyah_2_tepat_akhir || '21:30',
+      jam_aliyah_2_selesai: settings.jam_aliyah_2_selesai || settings.qr_aliyah_2_kbm_selesai || '23:00',
 
       bypass_jam_presensi_testing: settings.bypass_jam_presensi_testing || false
     });
@@ -2654,13 +2778,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleSaveJamPresensi = (e: React.FormEvent) => {
     e.preventDefault();
-    const tsSelesai = jamPresensiForm.jam_tsanawiyah_2_selesai || jamPresensiForm.jam_tsanawiyah_1_selesai || '12:30';
-    const alSelesai = jamPresensiForm.jam_aliyah_2_selesai || jamPresensiForm.jam_aliyah_1_selesai || '23:00';
-    const updated = {
+    const updated: AppSettings = {
       ...settings,
       ...jamPresensiForm,
-      jam_tsanawiyah_selesai: tsSelesai,
-      jam_aliyah_selesai: alSelesai
+      qr_tsanawiyah_1_scan_mulai: jamPresensiForm.jam_tsanawiyah_1_mulai,
+      qr_tsanawiyah_1_tepat_akhir: jamPresensiForm.jam_tsanawiyah_1_batas_hadir,
+      qr_tsanawiyah_1_kbm_selesai: jamPresensiForm.jam_tsanawiyah_1_selesai,
+      qr_tsanawiyah_2_scan_mulai: jamPresensiForm.jam_tsanawiyah_2_mulai,
+      qr_tsanawiyah_2_tepat_akhir: jamPresensiForm.jam_tsanawiyah_2_batas_hadir,
+      qr_tsanawiyah_2_kbm_selesai: jamPresensiForm.jam_tsanawiyah_2_selesai,
+      qr_aliyah_1_scan_mulai: jamPresensiForm.jam_aliyah_1_mulai,
+      qr_aliyah_1_tepat_akhir: jamPresensiForm.jam_aliyah_1_batas_hadir,
+      qr_aliyah_1_kbm_selesai: jamPresensiForm.jam_aliyah_1_selesai,
+      qr_aliyah_2_scan_mulai: jamPresensiForm.jam_aliyah_2_mulai,
+      qr_aliyah_2_tepat_akhir: jamPresensiForm.jam_aliyah_2_batas_hadir,
+      qr_aliyah_2_kbm_selesai: jamPresensiForm.jam_aliyah_2_selesai,
     };
     onSaveSettings(updated);
     setJamPresensiMsg('Pengaturan rentang jam presensi Tsanawiyah & Aliyah (WIB) berhasil disimpan dan aktif secara realtime!');
@@ -4000,6 +4132,88 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               ))}
             </div>
 
+            {/* KARTU BERSIH: STATUS ABSENSI GURU REAL-TIME (HANYA 5 KOLOM BERSIH) */}
+            <div className="card-3d rounded-2xl p-4 sm:p-5 border border-emerald-400/30 bg-[#031811]/95 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-emerald-500/20">
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white">
+                    Status Absensi Guru Real-Time
+                  </h3>
+                  <p className="text-[11px] text-emerald-300">
+                    Pembaruan langsung kehadiran asatidz dari Scan QR Kelas maupun Input Manual Option Panel.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('absensi-guru')}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition self-start sm:self-auto"
+                >
+                  Buka Tabel Absensi Guru →
+                </button>
+              </div>
+              <div className="w-full max-w-full overflow-x-auto rounded-xl border border-emerald-500/20 bg-[#02110C]">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead className="bg-[#052216] text-[#d4af37] uppercase text-[10px] tracking-wider font-bold border-b border-emerald-500/20">
+                    <tr>
+                      <th className="p-3">Nama Guru</th>
+                      <th className="p-3">Kelas</th>
+                      <th className="p-3">Jam</th>
+                      <th className="p-3 text-center">Status Kehadiran</th>
+                      <th className="p-3">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-500/10">
+                    {liveGuruActivityLogs.slice(0, 12).map((row, rIdx) => {
+                      const displayGuruName =
+                        row.status === 'Badal' || row.tipeAbsensi === 'Pengganti'
+                          ? (row.ustadzAktualNama || row.ustadzPengganti || row.nama)
+                          : (row.ustadzTerjadwalNama || row.nama);
+                      const displayJam = row.jamJadwal || `Jam ke-${row.jamKe || 1}${row.waktu ? ` (${row.waktu})` : ''}`;
+                      const statusStyle =
+                        row.status === 'Hadir'
+                          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
+                          : row.status === 'Terlambat'
+                          ? 'bg-orange-950 text-orange-300 border-orange-500/50'
+                          : row.status === 'Badal'
+                          ? 'bg-sky-950 text-sky-300 border-sky-500/50'
+                          : row.status === 'Izin'
+                          ? 'bg-amber-950 text-amber-300 border-amber-500/50'
+                          : row.status === 'Sakit'
+                          ? 'bg-indigo-950 text-indigo-300 border-indigo-500/50'
+                          : 'bg-red-950 text-red-300 border-red-500/50';
+                      const catatanBersih =
+                        (row.status === 'Badal' || row.tipeAbsensi === 'Pengganti') &&
+                        (row.badalUntukNama || row.ustadzTerjadwalNama) &&
+                        !(row.catatan || '').toLowerCase().includes('badal')
+                          ? `Badal (Pengganti dari ${row.badalUntukNama || row.ustadzTerjadwalNama})${row.catatan ? ` — ${row.catatan}` : ''}`
+                          : (row.catatan || '-');
+
+                      return (
+                        <tr key={rIdx} className="hover:bg-emerald-500/5 transition">
+                          <td className="p-3 font-bold text-white whitespace-nowrap">{displayGuruName}</td>
+                          <td className="p-3 text-[#d4af37] font-semibold whitespace-nowrap">{row.kelas}</td>
+                          <td className="p-3 font-mono text-emerald-200 whitespace-nowrap">{displayJam}</td>
+                          <td className="p-3 text-center">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border inline-block ${statusStyle}`}>
+                              {row.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-slate-200">{catatanBersih}</td>
+                        </tr>
+                      );
+                    })}
+                    {liveGuruActivityLogs.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="p-5 text-center text-emerald-300/75">
+                          Belum ada data absensi guru real-time tercatat hari ini.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* 3D ANALYTICS SUITE ROW 1: FLOATING 3D SPLINE LINE CHART + 3D ISOMETRIC BAR CHART */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* 3D Floating Glowing Line Chart Card */}
@@ -4196,6 +4410,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         jamKe: 1,
                         mapel: firstG?.mapel || '',
                         kelas: firstG?.kelas || '1 TSANAWIYAH',
+                        jenisIzin: 'Izin',
                         alasan: '',
                         ustadzPengganti: guruList[1]?.nama || 'Ust. Pengganti',
                         status: 'Disetujui'
@@ -4369,13 +4584,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       setLocalIzinList(prev => prev.map(p => p.id === item.id ? { ...p, status: 'Disetujui', ustadzPengganti: currentPengganti, catatanAdmin: catatan } : p));
                                       // Sinkronkan ke Absensi Guru
                                       if (onSaveAbsensiGuru) {
+                                        const resolvedStatus: 'Izin' | 'Sakit' =
+                                          item.jenisIzin === 'Sakit' || /\b(sakit|demam|rawat|opname|kesehatan|meriang)\b/i.test(item.alasan || '')
+                                            ? 'Sakit'
+                                            : 'Izin';
                                         const newRec: AbsensiGuruRecord = {
                                           tanggal: item.tanggal,
                                           nama: item.namaUstadz,
                                           mapel: item.mapel,
                                           kelas: item.kelas,
-                                          status: 'Izin',
-                                          catatan: `Izin disetujui Admin. Pengganti: ${currentPengganti}`,
+                                          status: resolvedStatus,
+                                          catatan: `${resolvedStatus} disetujui Admin. Pengganti: ${currentPengganti}`,
                                           hari: new Date(item.tanggal).toLocaleDateString('id-ID', { weekday: 'long' }).toUpperCase(),
                                           jamKe: item.jamKe || 1,
                                           waktu: '08:00 - Selesai',
@@ -4384,7 +4603,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         };
                                         onSaveAbsensiGuru([newRec]);
                                       }
-                                      alert(`Izin tidak mengajar ${item.namaUstadz} telah DISETUJUI! Status kehadiran pada absensi ustadz langsung menjadi IZIN dan Ustadz Pengganti: ${currentPengganti} telah dicatat.`);
+                                      alert(`Permohonan ${item.namaUstadz} telah DISETUJUI! Status kehadiran pada absensi ustadz langsung dicatat dan Ustadz Pengganti: ${currentPengganti} telah tersimpan.`);
                                     }}
                                     className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] rounded-lg shadow transition flex items-center gap-1"
                                     title="Setujui Izin & Catat Ustadz Pengganti"
@@ -4484,11 +4703,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         mapel: newIzinAdminForm.mapel || 'Kitab Salaf',
                         kelas: newIzinAdminForm.kelas || '1 TSANAWIYAH',
                         jamKe: newIzinAdminForm.jamKe || 1,
+                        jenisIzin: newIzinAdminForm.jenisIzin,
                         alasan: newIzinAdminForm.alasan,
                         ustadzPengganti: newIzinAdminForm.ustadzPengganti || 'Ust. Pengganti',
                         status: newIzinAdminForm.status,
                         catatanAdmin: newIzinAdminForm.status === 'Disetujui' 
-                          ? `Dicatat langsung oleh Admin. Digantikan oleh ${newIzinAdminForm.ustadzPengganti || '-'}`
+                          ? `Dicatat langsung oleh Admin (${newIzinAdminForm.jenisIzin}). Digantikan oleh ${newIzinAdminForm.ustadzPengganti || '-'}`
                           : 'Menunggu konfirmasi',
                         createdAt: new Date().toISOString()
                       };
@@ -4498,15 +4718,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
                       setLocalIzinList(prev => [newReq, ...prev]);
 
-                      // Jika langsung disetujui, sinkronkan ke Absensi Guru
+                      // Jika langsung disetujui, sinkronkan ke Absensi Guru (Izin atau Sakit)
                       if (newIzinAdminForm.status === 'Disetujui' && onSaveAbsensiGuru) {
                         const newRec: AbsensiGuruRecord = {
                           tanggal: newIzinAdminForm.tanggal,
                           nama: newIzinAdminForm.namaUstadz,
                           mapel: newIzinAdminForm.mapel,
                           kelas: newIzinAdminForm.kelas,
-                          status: 'Izin',
-                          catatan: `Izin disetujui Admin: ${newIzinAdminForm.alasan}. Pengganti: ${newIzinAdminForm.ustadzPengganti}`,
+                          status: newIzinAdminForm.jenisIzin,
+                          catatan: `${newIzinAdminForm.jenisIzin} disetujui Admin: ${newIzinAdminForm.alasan}. Pengganti: ${newIzinAdminForm.ustadzPengganti}`,
                           hari: new Date(newIzinAdminForm.tanggal).toLocaleDateString('id-ID', { weekday: 'long' }).toUpperCase(),
                           jamKe: newIzinAdminForm.jamKe || 1,
                           waktu: '08:00 - Selesai',
@@ -4517,7 +4737,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
 
                       setShowAddIzinModal(false);
-                      alert(`Izin tidak mengajar ${newIzinAdminForm.namaUstadz} berhasil dicatat! Status absensi ustadz pada tanggal ${newIzinAdminForm.tanggal} langsung menjadi IZIN.`);
+                      alert(`${newIzinAdminForm.jenisIzin} tidak mengajar ${newIzinAdminForm.namaUstadz} berhasil dicatat! Status absensi ustadz pada tanggal ${newIzinAdminForm.tanggal} langsung menjadi ${newIzinAdminForm.jenisIzin.toUpperCase()}.`);
                     }}
                     className="space-y-3.5 text-xs"
                   >
@@ -4592,6 +4812,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ))}
                         </select>
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-amber-300 font-bold mb-1">Jenis Keterangan *</label>
+                      <select
+                        value={newIzinAdminForm.jenisIzin}
+                        onChange={(e) => setNewIzinAdminForm({ ...newIzinAdminForm, jenisIzin: e.target.value as 'Izin' | 'Sakit' })}
+                        className="w-full bg-[#0a0501] border border-amber-500/50 rounded-xl p-2 text-white font-bold"
+                      >
+                        <option value="Izin">Izin (Udzur / Keperluan)</option>
+                        <option value="Sakit">Sakit</option>
+                      </select>
                     </div>
 
                     <div>
@@ -6678,6 +6910,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               }}
             />
 
+            {/* KARTU BERSIH: STATUS ABSENSI GURU REAL-TIME (HANYA 5 KOLOM: NAMA GURU, KELAS, JAM, STATUS, CATATAN) */}
+            <div className="card-3d-glass rounded-2xl p-4 sm:p-5 border border-emerald-400/35 bg-[#02140d]/95 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-emerald-500/20">
+                <div>
+                  <h4 className="text-sm sm:text-base font-extrabold text-white">
+                    Status Absensi Guru Real-Time
+                  </h4>
+                  <p className="text-[11px] text-emerald-300">
+                    Menampilkan secara ringkas Nama Guru, Kelas, Jam, Status Kehadiran, dan Catatan terkini.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('pengaturan');
+                    setActiveControlSection('simpan_absensi');
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold transition self-start sm:self-auto"
+                >
+                  + Input Absensi Manual Guru
+                </button>
+              </div>
+              <div className="w-full max-w-full overflow-x-auto rounded-xl border border-emerald-500/25 bg-[#020e08]">
+                <table className="w-full min-w-[640px] text-left text-xs">
+                  <thead className="bg-[#052216] text-[#d4af37] uppercase text-[10px] tracking-wider font-bold border-b border-emerald-500/25">
+                    <tr>
+                      <th className="p-3">Nama Guru</th>
+                      <th className="p-3">Kelas</th>
+                      <th className="p-3">Jam</th>
+                      <th className="p-3 text-center">Status Kehadiran</th>
+                      <th className="p-3">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-500/10">
+                    {liveGuruActivityLogs.slice(0, 15).map((row, rIdx) => {
+                      const displayGuruName =
+                        row.status === 'Badal' || row.tipeAbsensi === 'Pengganti'
+                          ? (row.ustadzAktualNama || row.ustadzPengganti || row.nama)
+                          : (row.ustadzTerjadwalNama || row.nama);
+                      const displayJam = row.jamJadwal || `Jam ke-${row.jamKe || 1}${row.waktu ? ` (${row.waktu})` : ''}`;
+                      const statusStyle =
+                        row.status === 'Hadir'
+                          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
+                          : row.status === 'Terlambat'
+                          ? 'bg-orange-950 text-orange-300 border-orange-500/50'
+                          : row.status === 'Badal'
+                          ? 'bg-sky-950 text-sky-300 border-sky-500/50'
+                          : row.status === 'Izin'
+                          ? 'bg-amber-950 text-amber-300 border-amber-500/50'
+                          : row.status === 'Sakit'
+                          ? 'bg-indigo-950 text-indigo-300 border-indigo-500/50'
+                          : 'bg-red-950 text-red-300 border-red-500/50';
+                      const catatanBersih =
+                        (row.status === 'Badal' || row.tipeAbsensi === 'Pengganti') &&
+                        (row.badalUntukNama || row.ustadzTerjadwalNama) &&
+                        !(row.catatan || '').toLowerCase().includes('badal')
+                          ? `Badal (Pengganti dari ${row.badalUntukNama || row.ustadzTerjadwalNama})${row.catatan ? ` — ${row.catatan}` : ''}`
+                          : (row.catatan || '-');
+
+                      return (
+                        <tr key={rIdx} className="hover:bg-emerald-500/5 transition">
+                          <td className="p-3 font-bold text-white whitespace-nowrap">{displayGuruName}</td>
+                          <td className="p-3 text-[#d4af37] font-semibold whitespace-nowrap">{row.kelas}</td>
+                          <td className="p-3 font-mono text-emerald-200 whitespace-nowrap">{displayJam}</td>
+                          <td className="p-3 text-center">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border inline-block ${statusStyle}`}>
+                              {row.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-slate-200">{catatanBersih}</td>
+                        </tr>
+                      );
+                    })}
+                    {liveGuruActivityLogs.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="p-5 text-center text-emerald-300/75">
+                          Belum ada data Status Absensi Guru Real-Time.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* FILTER KATEGORI TIPE ABSENSI SESUAI SPESIFIKASI */}
             <div className="space-y-2">
               <label className="text-[11px] font-bold text-[#d4af37] uppercase tracking-wider block">
@@ -6813,8 +7130,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
                                   : item.status === 'Terlambat'
                                   ? 'bg-orange-950 text-orange-300 border-orange-500/50 animate-pulse'
+                                  : item.status === 'Badal'
+                                  ? 'bg-sky-950 text-sky-300 border-sky-500/50'
                                   : item.status === 'Izin'
                                   ? 'bg-amber-950 text-amber-300 border-amber-500/50'
+                                  : item.status === 'Sakit'
+                                  ? 'bg-indigo-950 text-indigo-300 border-indigo-500/50'
                                   : 'bg-red-950 text-red-300 border-red-500/50'
                               }`}>
                                 {item.status}
@@ -6840,6 +7161,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <option value="Hadir">Hadir</option>
                                   <option value="Terlambat">Terlambat</option>
                                   <option value="Izin">Izin</option>
+                                  <option value="Sakit">Sakit</option>
+                                  <option value="Badal">Badal</option>
+                                  <option value="Alfa">Alfa</option>
                                   <option value="Alpha">Alpha</option>
                                 </select>
                                 <button
@@ -6965,7 +7289,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span className={`inline-block px-2.5 py-1 rounded-md text-[10px] font-bold border ${
                                 current.status === 'Hadir' ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50' :
                                 current.status === 'Terlambat' ? 'bg-orange-950 text-orange-300 border-orange-500/50' :
+                                current.status === 'Badal' ? 'bg-sky-950 text-sky-300 border-sky-500/50' :
                                 current.status === 'Izin' ? 'bg-amber-950 text-amber-300 border-amber-500/50' :
+                                current.status === 'Sakit' ? 'bg-indigo-950 text-indigo-300 border-indigo-500/50' :
                                 'bg-red-950 text-red-300 border-red-500/50'
                               }`}>
                                 {current.status}
@@ -7188,10 +7514,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${
                               r.status === 'Hadir' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' :
                               r.status === 'Terlambat' ? 'bg-orange-950 text-orange-300 border border-orange-500/40 animate-pulse' :
+                              r.status === 'Badal' ? 'bg-sky-950 text-sky-300 border border-sky-500/40' :
                               r.status === 'Izin' ? 'bg-amber-950 text-amber-300 border border-amber-500/40' :
+                              r.status === 'Sakit' ? 'bg-indigo-950 text-indigo-300 border border-indigo-500/40' :
                               'bg-red-950 text-red-300 border border-red-500/40'
                             }`}>
-                              {r.status === 'Terlambat' ? '⏱ Terlambat' : r.status === 'Hadir' ? '✓ Hadir' : r.status}
+                              {r.status === 'Terlambat' ? 'Terlambat' : r.status}
                             </span>
                           </td>
                           <td className="p-3 text-emerald-100">{r.catatan || '-'}</td>
@@ -7208,6 +7536,273 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            {/* TABEL TERSTRUKTUR BAWAH: ABSENSI USTADZ / USTADZAH (JAM KE-1 & JAM KE-2) */}
+            <div className="pt-5 border-t border-[#d4af37]/30 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-extrabold text-sm sm:text-base text-[#d4af37] text-gold-3d">
+                    Tabel Terstruktur Absensi Ustadz / Ustadzah (Jam Ke-1 & Jam Ke-2)
+                  </h4>
+                  <p className="text-[11px] text-emerald-200/80 mt-0.5">
+                    Rekap terstruktur harian per Kelas (1 Tsanawiyah – 3 Aliyah) dengan jam KBM resmi Jam Ke-1 & Jam Ke-2 serta status Pengampu / Badal & Izin/Sakit.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-[#03180f] border border-[#d4af37]/40 rounded-xl px-2.5 py-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#d4af37]" />
+                    <input
+                      type="date"
+                      value={structuredTableDate}
+                      onChange={(e) => setStructuredTableDate(e.target.value)}
+                      className="bg-transparent text-xs text-white font-mono focus:outline-none"
+                    />
+                  </div>
+                  <select
+                    value={structuredTableKelas}
+                    onChange={(e) => setStructuredTableKelas(e.target.value)}
+                    className="bg-[#03180f] border border-[#d4af37]/40 rounded-xl px-3 py-1.5 text-xs text-[#f3e5ab] font-bold focus:outline-none"
+                  >
+                    <option value="SEMUA">Semua Kelas (1 Tsanawiyah – 3 Aliyah)</option>
+                    {ALL_6_CLASSES.map((kls) => (
+                      <option key={kls} value={kls}>{kls}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {(() => {
+                const targetIso = structuredTableDate || adminPresensiStatus.todayIso;
+                const refDate = new Date(`${targetIso}T12:00:00+07:00`);
+                const dayInfo = getPesantrenDayInfo(Number.isNaN(refDate.getTime()) ? getServerTime() : refDate);
+                const selectedClasses = structuredTableKelas === 'SEMUA'
+                  ? [...ALL_6_CLASSES]
+                  : ALL_6_CLASSES.filter((c) => c === structuredTableKelas);
+
+                const normalizeDayClean = (v?: string) => (v || '').toUpperCase().replace(/^MALAM\s+/, '').trim();
+                const targetCalClean = normalizeDayClean(dayInfo.calendarDayName);
+
+                type StructuredRow = {
+                  kelas: string;
+                  hariDisplay: string;
+                  pengampuAsli: string;
+                  badalNama?: string;
+                  mapel: string;
+                  jam1Window: string;
+                  jam2Window: string;
+                  jam1Record?: AbsensiGuruRecord;
+                  jam2Record?: AbsensiGuruRecord;
+                  jam1Izin?: { status: 'Izin' | 'Sakit'; catatan: string } | null;
+                  jam2Izin?: { status: 'Izin' | 'Sakit'; catatan: string } | null;
+                  hasJam1Jadwal: boolean;
+                  hasJam2Jadwal: boolean;
+                };
+
+                const rows: StructuredRow[] = [];
+
+                selectedClasses.forEach((kls) => {
+                  const isAliyah = isAliyahClass(kls);
+                  const cfg = getLevelQrConfig(settings, isAliyah ? 'ALIYAH' : 'TSANAWIYAH');
+                  const jam1Window = `${cfg.jam1KbmMulai.replace(':', '.')} - ${cfg.jam1KbmSelesai.replace(':', '.')}`;
+                  const jam2Window = `${cfg.jam2KbmMulai.replace(':', '.')} - ${cfg.jam2KbmSelesai.replace(':', '.')}`;
+                  const hariDisplay = `${isAliyah ? dayInfo.malamDayName : dayInfo.calendarDayName} / ${targetIso}`;
+
+                  const daySchedules = jadwalList.filter((j) => {
+                    if (normalizeKelasLabel(j.kelas) !== kls) return false;
+                    return normalizeDayClean(j.hari) === targetCalClean;
+                  });
+
+                  const dayLogs = combinedGuruLog.filter(
+                    (r) =>
+                      (r.tanggal || '').slice(0, 10) === targetIso &&
+                      (normalizeKelasLabel(r.kelas) || r.kelas.toUpperCase().trim()) === kls
+                  );
+
+                  const teacherKeys = new Map<string, { pengampuAsli: string; mapel: string; badalNama?: string }>();
+                  daySchedules.forEach((s) => {
+                    const key = (s.nama || '').trim().toLowerCase();
+                    if (!key) return;
+                    if (!teacherKeys.has(key)) {
+                      teacherKeys.set(key, { pengampuAsli: s.nama, mapel: s.mapel });
+                    }
+                  });
+                  dayLogs.forEach((l) => {
+                    const asli = l.badalUntukNama || l.ustadzTerjadwalNama || l.nama;
+                    const key = (asli || '').trim().toLowerCase();
+                    if (!key) return;
+                    const existing = teacherKeys.get(key);
+                    const badalCandidate = (l.status === 'Badal' || l.tipeAbsensi === 'Pengganti')
+                      ? (l.ustadzAktualNama || l.ustadzPengganti || (l.nama !== asli ? l.nama : undefined))
+                      : undefined;
+                    if (!existing) {
+                      teacherKeys.set(key, {
+                        pengampuAsli: asli,
+                        mapel: l.mapel || '-',
+                        badalNama: badalCandidate,
+                      });
+                    } else if (badalCandidate) {
+                      existing.badalNama = badalCandidate;
+                    }
+                  });
+
+                  teacherKeys.forEach(({ pengampuAsli, mapel, badalNama }) => {
+                    const findSlotRecord = (jamKeNum: 1 | 2) =>
+                      dayLogs.find(
+                        (r) =>
+                          Number(r.jamKe || 1) === jamKeNum &&
+                          (isTeacherNameMatch(r.nama, pengampuAsli) ||
+                            isTeacherNameMatch(r.ustadzTerjadwalNama || '', pengampuAsli) ||
+                            isTeacherNameMatch(r.badalUntukNama || '', pengampuAsli))
+                      );
+
+                    const jam1Record = findSlotRecord(1);
+                    const jam2Record = findSlotRecord(2);
+
+                    const izin1 = !jam1Record
+                      ? resolveApprovedIzinForSchedule({
+                          izinList: allGuruIzinList,
+                          tanggal: targetIso,
+                          teacherName: pengampuAsli,
+                          kelas: kls,
+                          jamKe: 1,
+                        })
+                      : null;
+                    const izin2 = !jam2Record
+                      ? resolveApprovedIzinForSchedule({
+                          izinList: allGuruIzinList,
+                          tanggal: targetIso,
+                          teacherName: pengampuAsli,
+                          kelas: kls,
+                          jamKe: 2,
+                        })
+                      : null;
+
+                    const hasJam1Jadwal = daySchedules.some(
+                      (s) => Number(s.jamKe) === 1 && isTeacherNameMatch(s.nama, pengampuAsli)
+                    );
+                    const hasJam2Jadwal = daySchedules.some(
+                      (s) => Number(s.jamKe) === 2 && isTeacherNameMatch(s.nama, pengampuAsli)
+                    );
+
+                    rows.push({
+                      kelas: kls,
+                      hariDisplay,
+                      pengampuAsli,
+                      badalNama,
+                      mapel,
+                      jam1Window,
+                      jam2Window,
+                      jam1Record,
+                      jam2Record,
+                      jam1Izin: izin1 ? { status: izin1.status, catatan: izin1.matched.alasan } : null,
+                      jam2Izin: izin2 ? { status: izin2.status, catatan: izin2.matched.alasan } : null,
+                      hasJam1Jadwal,
+                      hasJam2Jadwal,
+                    });
+                  });
+                });
+
+                const renderJamCell = (
+                  windowLabel: string,
+                  rec: AbsensiGuruRecord | undefined,
+                  izinInfo: { status: 'Izin' | 'Sakit'; catatan: string } | null | undefined,
+                  hasJadwal: boolean
+                ) => {
+                  const statusLabel = rec?.status || izinInfo?.status || (hasJadwal ? 'Belum Scan' : '—');
+                  const badgeStyle =
+                    statusLabel === 'Hadir'
+                      ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
+                      : statusLabel === 'Terlambat'
+                      ? 'bg-orange-950 text-orange-300 border-orange-500/50'
+                      : statusLabel === 'Badal'
+                      ? 'bg-sky-950 text-sky-300 border-sky-500/50'
+                      : statusLabel === 'Izin'
+                      ? 'bg-amber-950 text-amber-300 border-amber-500/50'
+                      : statusLabel === 'Sakit'
+                      ? 'bg-indigo-950 text-indigo-300 border-indigo-500/50'
+                      : statusLabel === 'Alpha' || statusLabel === 'Alfa'
+                      ? 'bg-red-950 text-red-300 border-red-500/50'
+                      : statusLabel === 'Belum Scan'
+                      ? 'bg-slate-900 text-slate-300 border-slate-600/50'
+                      : 'bg-transparent text-slate-500 border-transparent';
+
+                  return (
+                    <div className="space-y-1">
+                      <div className="font-mono text-[10px] text-emerald-200/85">{windowLabel} WIB</div>
+                      {statusLabel !== '—' ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeStyle}`}>
+                            {statusLabel}
+                          </span>
+                          {rec?.jamAbsen && (
+                            <span className="text-[10px] font-mono text-amber-200/80">{rec.jamAbsen}</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-500 italic">Tidak ada jam ini</span>
+                      )}
+                      {rec?.status === 'Badal' && (rec.ustadzAktualNama || rec.ustadzPengganti) && (
+                        <div className="text-[10px] text-sky-300">
+                          Badal: <b>{rec.ustadzAktualNama || rec.ustadzPengganti}</b>
+                        </div>
+                      )}
+                      {izinInfo && (
+                        <div className="text-[10px] text-amber-200/80 truncate max-w-[200px]" title={izinInfo.catatan}>
+                          {izinInfo.catatan}
+                        </div>
+                      )}
+                    </div>
+                  );
+                };
+
+                return (
+                  <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-[#d4af37]/30 bg-[#020e08]/95 shadow-xl">
+                    <table className="w-full min-w-[920px] text-left text-xs">
+                      <thead className="bg-[#052216] text-[#d4af37] uppercase text-[10px] tracking-wider font-bold border-b border-[#d4af37]/30">
+                        <tr>
+                          <th className="p-3">Hari / Tanggal</th>
+                          <th className="p-3">Kelas</th>
+                          <th className="p-3">Nama Pengampu / Badal</th>
+                          <th className="p-3">Jam Ke-1</th>
+                          <th className="p-3">Jam Ke-2</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#d4af37]/15">
+                        {rows.map((r, rIdx) => (
+                          <tr key={`${r.kelas}-${r.pengampuAsli}-${rIdx}`} className="hover:bg-[#d4af37]/5 transition">
+                            <td className="p-3 font-mono text-emerald-200 whitespace-nowrap">{r.hariDisplay}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 rounded bg-[#03140c] border border-[#d4af37]/30 text-[#d4af37] font-bold text-[11px] whitespace-nowrap">
+                                {r.kelas}
+                              </span>
+                            </td>
+                            <td className="p-3">
+                              <div className="font-bold text-white">{r.pengampuAsli}</div>
+                              <div className="text-[10px] text-emerald-300/85">{r.mapel}</div>
+                              {r.badalNama && (
+                                <div className="text-[10px] text-sky-300 font-semibold mt-0.5">
+                                  Badal: {r.badalNama}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-3">{renderJamCell(r.jam1Window, r.jam1Record, r.jam1Izin, r.hasJam1Jadwal)}</td>
+                            <td className="p-3">{renderJamCell(r.jam2Window, r.jam2Record, r.jam2Izin, r.hasJam2Jadwal)}</td>
+                          </tr>
+                        ))}
+                        {rows.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="p-6 text-center text-emerald-300/80">
+                              Belum ada jadwal mengajar atau rekor presensi untuk tanggal {targetIso} pada kelas terpilih.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -11520,15 +12115,200 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Save className="w-5 h-5 text-[#d4af37]" />
                       <div>
                         <h4 className="text-sm font-bold text-white text-gold-3d">
-                          Pusat Penginputan & Penyimpanan Kehadiran Ustadz / Guru
+                          Pusat Penginputan & Penyimpanan Kehadiran Ustadz / Guru (Manual & Terjadwal)
                         </h4>
                         <p className="text-[11px] text-emerald-300">
-                          Sesuai permintaan Anda, seluruh peninputan status kehadiran guru (Hadir, Terlambat, Izin, Alpha) dan catatan materi dikelola di Option Panel ini.
+                          Input absensi manual guru secara langsung (Hadir, Terlambat, Izin, Sakit, Alfa, Badal) maupun input batch sesuai jadwal kelas, tersimpan real-time ke Supabase.
                         </p>
                       </div>
                     </div>
 
-                    {/* Filter Kelas & Hari */}
+                    {/* FORM SISTEM 2: INPUT ABSENSI MANUAL GURU */}
+                    <form onSubmit={handleSaveManualGuruForm} className="bg-[#03140c] border border-emerald-400/35 rounded-2xl p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-emerald-500/20">
+                        <div>
+                          <h5 className="text-xs sm:text-sm font-extrabold text-emerald-200">
+                            Form Input Absensi Manual Ustadz / Ustadzah
+                          </h5>
+                          <p className="text-[11px] text-emerald-300/80">
+                            Pilih nama guru, kelas (1 Tsanawiyah – 3 Aliyah), jam pelajaran yang dapat diedit, status kehadiran, dan catatan.
+                          </p>
+                        </div>
+                      </div>
+
+                      {manualGuruNotice && (
+                        <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                          manualGuruNotice.type === 'success'
+                            ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
+                            : 'bg-red-950/90 border-red-400 text-red-200'
+                        }`}>
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{manualGuruNotice.text}</span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
+                        <div>
+                          <label className="block text-[#d4af37] font-bold mb-1">Nama Ustadz / Ustadzah *</label>
+                          <input
+                            list="admin-manual-guru-list"
+                            value={manualGuruForm.nama}
+                            onChange={(e) => {
+                              const pickedName = e.target.value;
+                              const foundGuru = guruList.find((g) => isTeacherNameMatch(g.nama, pickedName));
+                              setManualGuruForm((prev) => ({
+                                ...prev,
+                                nama: pickedName,
+                                mapel: foundGuru?.mapel || prev.mapel,
+                              }));
+                            }}
+                            placeholder="Pilih atau ketik nama ustadz..."
+                            className="w-full bg-[#052216] border border-[#d4af37]/40 rounded-xl p-2.5 text-white font-semibold"
+                            required
+                          />
+                          <datalist id="admin-manual-guru-list">
+                            {Array.from(new Set(guruList.map((g) => g.nama))).map((n) => (
+                              <option key={n} value={n} />
+                            ))}
+                          </datalist>
+                        </div>
+
+                        <div>
+                          <label className="block text-[#d4af37] font-bold mb-1">Kelas (1 Tsanawiyah – 3 Aliyah) *</label>
+                          <select
+                            value={manualGuruForm.kelas}
+                            onChange={(e) => {
+                              const nextKelas = e.target.value;
+                              const cfg = getLevelQrConfig(settings, isAliyahClass(nextKelas) ? 'ALIYAH' : 'TSANAWIYAH');
+                              const nextWindow = manualGuruForm.jamKe === 2
+                                ? `${cfg.jam2KbmMulai} - ${cfg.jam2KbmSelesai}`
+                                : `${cfg.jam1KbmMulai} - ${cfg.jam1KbmSelesai}`;
+                              setManualGuruForm((prev) => ({
+                                ...prev,
+                                kelas: nextKelas,
+                                jamPelajaranCustom: nextWindow,
+                              }));
+                            }}
+                            className="w-full bg-[#052216] border border-[#d4af37]/40 rounded-xl p-2.5 text-white font-bold"
+                          >
+                            {ALL_6_CLASSES.map((kls) => (
+                              <option key={kls} value={kls}>{kls}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[#d4af37] font-bold mb-1">Tanggal *</label>
+                          <input
+                            type="date"
+                            value={manualGuruForm.tanggal}
+                            onChange={(e) => setManualGuruForm((prev) => ({ ...prev, tanggal: e.target.value }))}
+                            className="w-full bg-[#052216] border border-[#d4af37]/40 rounded-xl p-2.5 text-white font-mono"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-emerald-300 font-bold mb-1">Sesi Jam Ke- *</label>
+                          <select
+                            value={manualGuruForm.jamKe}
+                            onChange={(e) => {
+                              const nextJamKe = Number(e.target.value) === 2 ? 2 : 1;
+                              const cfg = getLevelQrConfig(settings, isAliyahClass(manualGuruForm.kelas) ? 'ALIYAH' : 'TSANAWIYAH');
+                              const nextWindow = nextJamKe === 2
+                                ? `${cfg.jam2KbmMulai} - ${cfg.jam2KbmSelesai}`
+                                : `${cfg.jam1KbmMulai} - ${cfg.jam1KbmSelesai}`;
+                              setManualGuruForm((prev) => ({
+                                ...prev,
+                                jamKe: nextJamKe,
+                                jamPelajaranCustom: nextWindow,
+                              }));
+                            }}
+                            className="w-full bg-[#052216] border border-emerald-500/40 rounded-xl p-2.5 text-white font-bold"
+                          >
+                            <option value={1}>Jam Ke-1</option>
+                            <option value={2}>Jam Ke-2</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-emerald-300 font-bold mb-1">Jam Pelajaran (Editabel) *</label>
+                          <input
+                            type="text"
+                            value={manualGuruForm.jamPelajaranCustom}
+                            onChange={(e) => setManualGuruForm((prev) => ({ ...prev, jamPelajaranCustom: e.target.value }))}
+                            placeholder="Contoh: 08:30 - 09:45 atau 19:30 - 21:00"
+                            className="w-full bg-[#052216] border border-emerald-500/40 rounded-xl p-2.5 text-white font-mono"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-amber-300 font-bold mb-1">Status Kehadiran *</label>
+                          <select
+                            value={manualGuruForm.status}
+                            onChange={(e) => setManualGuruForm((prev) => ({ ...prev, status: e.target.value as any }))}
+                            className="w-full bg-[#052216] border border-amber-400/50 rounded-xl p-2.5 text-[#f3e5ab] font-extrabold"
+                          >
+                            <option value="Hadir">Hadir</option>
+                            <option value="Terlambat">Terlambat</option>
+                            <option value="Izin">Izin</option>
+                            <option value="Sakit">Sakit</option>
+                            <option value="Alfa">Alfa</option>
+                            <option value="Badal">Badal</option>
+                          </select>
+                        </div>
+
+                        {manualGuruForm.status === 'Badal' && (
+                          <div>
+                            <label className="block text-sky-300 font-bold mb-1">Nama Guru Badal (Pengganti) *</label>
+                            <input
+                              list="admin-manual-guru-list"
+                              value={manualGuruForm.namaBadal}
+                              onChange={(e) => setManualGuruForm((prev) => ({ ...prev, namaBadal: e.target.value }))}
+                              placeholder="Nama ustadz badal yang menggantikan..."
+                              className="w-full bg-[#052216] border border-sky-400/60 rounded-xl p-2.5 text-white font-bold"
+                              required
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-emerald-300 font-bold mb-1">Mata Pelajaran / Kitab</label>
+                          <input
+                            type="text"
+                            value={manualGuruForm.mapel}
+                            onChange={(e) => setManualGuruForm((prev) => ({ ...prev, mapel: e.target.value }))}
+                            placeholder="Opsional (otomatis dari data guru)"
+                            className="w-full bg-[#052216] border border-[#d4af37]/30 rounded-xl p-2.5 text-white"
+                          />
+                        </div>
+
+                        <div className={manualGuruForm.status === 'Badal' ? 'sm:col-span-2 lg:col-span-1' : 'sm:col-span-2 lg:col-span-2'}>
+                          <label className="block text-emerald-300 font-bold mb-1">Catatan</label>
+                          <input
+                            type="text"
+                            value={manualGuruForm.catatan}
+                            onChange={(e) => setManualGuruForm((prev) => ({ ...prev, catatan: e.target.value }))}
+                            placeholder="Contoh: Materi Bab Thaharah / Izin keperluan keluarga / Sakit demam..."
+                            className="w-full bg-[#052216] border border-[#d4af37]/30 rounded-xl p-2.5 text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="submit"
+                          data-testid="btn-simpan-manual-absensi-guru-option"
+                          className="btn-3d-gold px-5 py-2.5 text-black font-extrabold text-xs rounded-xl flex items-center gap-2 shadow-lg"
+                        >
+                          <Save className="w-4 h-4 text-black" />
+                          <span>Simpan Absensi Guru</span>
+                        </button>
+                      </div>
+                    </form>
+
+                    {/* Filter Kelas & Hari (Input Batch Terjadwal) */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="bg-[#03140c] p-4 rounded-xl border border-[#d4af37]/20 space-y-2">
                         <label className="text-xs font-bold text-[#d4af37] block">Pilih Angkatan Target</label>
@@ -11614,6 +12394,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         <option value="Hadir">Hadir</option>
                                         <option value="Terlambat">Terlambat</option>
                                         <option value="Izin">Izin</option>
+                                        <option value="Sakit">Sakit</option>
+                                        <option value="Badal">Badal</option>
+                                        <option value="Alfa">Alfa</option>
                                         <option value="Alpha">Alpha</option>
                                       </select>
                                     </td>
@@ -11796,7 +12579,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {/* Tsanawiyah Jam Ke-1 */}
                           <div className="space-y-2 bg-[#052216] p-3 rounded-lg border border-emerald-500/25">
                             <span className="text-xs font-bold text-white block">
-                              Jam Ke-1 (Default: 08.00 - 09.30 WIB)
+                              Jam Ke-1 (KBM 08.30-09.45 | Scan: 08.00 - 09.45 WIB)
                             </span>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
@@ -11835,7 +12618,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {/* Tsanawiyah Jam Ke-2 */}
                           <div className="space-y-2 bg-[#052216] p-3 rounded-lg border border-emerald-500/25">
                             <span className="text-xs font-bold text-white block">
-                              Jam Ke-2 (Default: 09.45 - 11.45 WIB)
+                              Jam Ke-2 (KBM 10.15-11.30 | Scan: 09.45 - 11.30 WIB)
                             </span>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
@@ -11885,7 +12668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {/* Aliyah Jam Ke-1 */}
                           <div className="space-y-2 bg-[#052216] p-3 rounded-lg border border-emerald-500/25">
                             <span className="text-xs font-bold text-white block">
-                              Jam Ke-1 (Default: 19.00 - 20.45 WIB)
+                              Jam Ke-1 (KBM 19.30-21.00 | Scan: 19.00 - 21.00 WIB)
                             </span>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>
@@ -11924,7 +12707,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {/* Aliyah Jam Ke-2 */}
                           <div className="space-y-2 bg-[#052216] p-3 rounded-lg border border-emerald-500/25">
                             <span className="text-xs font-bold text-white block">
-                              Jam Ke-2 (Default: 21.00 - 22.30 WIB)
+                              Jam Ke-2 (KBM 21.30-23.00 | Scan: 21.00 - 23.00 WIB)
                             </span>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs w-full max-w-full">
                               <div>

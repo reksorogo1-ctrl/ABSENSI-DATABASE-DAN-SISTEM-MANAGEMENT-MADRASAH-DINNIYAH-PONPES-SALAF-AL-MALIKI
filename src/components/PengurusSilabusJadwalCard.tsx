@@ -115,11 +115,16 @@ export const PengurusSilabusJadwalCard: React.FC<PengurusSilabusJadwalCardProps>
       const jadwalId =
         j.id || `JDW-${normKelas.replace(/\s+/g, '')}-${(j.hari || '').replace(/\s+/g, '')}-${jamKeNum}-${idx}`;
 
+      const isAliyahRow = normKelas.includes('ALIYAH');
       const waktuDisplay =
         j.waktu ||
-        (jamKeNum === 1
-          ? `${settings.qr_jam_1_mulai || '15:30'} - ${settings.qr_jam_1_selesai || '16:30'}`
-          : `${settings.qr_jam_2_mulai || '16:30'} - ${settings.qr_jam_2_selesai || '17:30'}`);
+        (isAliyahRow
+          ? jamKeNum === 1
+            ? `${settings.qr_aliyah_1_kbm_mulai || '19:30'} - ${settings.qr_aliyah_1_kbm_selesai || '21:00'}`
+            : `${settings.qr_aliyah_2_kbm_mulai || '21:30'} - ${settings.qr_aliyah_2_kbm_selesai || '23:00'}`
+          : jamKeNum === 1
+          ? `${settings.qr_tsanawiyah_1_kbm_mulai || '08:30'} - ${settings.qr_tsanawiyah_1_kbm_selesai || '09:45'}`
+          : `${settings.qr_tsanawiyah_2_kbm_mulai || '10:15'} - ${settings.qr_tsanawiyah_2_kbm_selesai || '11:30'}`);
 
       // 1. Cari kecocokan di tabel Silabus Supabase (prioritas: jadwalId -> kelas+kitab/mapel+ustadz)
       const matchedSilabus =
@@ -189,10 +194,14 @@ export const PengurusSilabusJadwalCard: React.FC<PengurusSilabusJadwalCardProps>
     pengurus,
     guruList,
     kelasFilter,
-    settings.qr_jam_1_mulai,
-    settings.qr_jam_1_selesai,
-    settings.qr_jam_2_mulai,
-    settings.qr_jam_2_selesai,
+    settings.qr_tsanawiyah_1_kbm_mulai,
+    settings.qr_tsanawiyah_1_kbm_selesai,
+    settings.qr_tsanawiyah_2_kbm_mulai,
+    settings.qr_tsanawiyah_2_kbm_selesai,
+    settings.qr_aliyah_1_kbm_mulai,
+    settings.qr_aliyah_1_kbm_selesai,
+    settings.qr_aliyah_2_kbm_mulai,
+    settings.qr_aliyah_2_kbm_selesai,
     silabusList,
     kurikulumList,
     activeSemester,

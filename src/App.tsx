@@ -856,14 +856,15 @@ export default function App() {
 
     const hadirGuru = validAbsGuru.filter(a => a.status === 'Hadir').length;
     const terlambatGuru = validAbsGuru.filter(a => a.status === 'Terlambat').length;
-    const izinGuru = validAbsGuru.filter(a => a.status === 'Izin').length;
-    const alphaGuru = validAbsGuru.filter(a => a.status === 'Alpha').length;
+    const badalGuru = validAbsGuru.filter(a => a.status === 'Badal').length;
+    const izinGuru = validAbsGuru.filter(a => a.status === 'Izin' || a.status === 'Sakit').length;
+    const alphaGuru = validAbsGuru.filter(a => a.status === 'Alpha' || a.status === 'Alfa').length;
 
     const totalAbsensiSantri = validAbsSantri.length;
     const totalAbsensiGuru = validAbsGuru.length;
 
     const percentSantri = totalAbsensiSantri ? Math.round((hadirSantri / totalAbsensiSantri) * 100) : 0;
-    const guruScoreSummary = calculateGuruAttendanceScore(hadirGuru, terlambatGuru, izinGuru, alphaGuru, 50);
+    const guruScoreSummary = calculateGuruAttendanceScore(hadirGuru, terlambatGuru, izinGuru, alphaGuru, 50, badalGuru);
     const percentGuru = totalAbsensiGuru ? guruScoreSummary.persentasePenilaian : 0;
     const percentKeterlambatanGuru = totalAbsensiGuru ? Math.round((terlambatGuru / totalAbsensiGuru) * 100) : 0;
     const percentIzinGuru = totalAbsensiGuru ? Math.round((izinGuru / totalAbsensiGuru) * 100) : 0;
@@ -882,7 +883,7 @@ export default function App() {
       izinSantri,
       sakitSantri,
       alphaSantri,
-      hadirGuru,
+      hadirGuru: hadirGuru + badalGuru,
       terlambatGuru,
       izinGuru,
       alphaGuru,
@@ -896,7 +897,7 @@ export default function App() {
         alpha: alphaSantri
       },
       rekapGuru: {
-        hadir: hadirGuru,
+        hadir: hadirGuru + badalGuru,
         terlambat: terlambatGuru,
         izin: izinGuru,
         alpha: alphaGuru
@@ -1148,10 +1149,20 @@ export default function App() {
   };
 
   const handleSaveAbsensiGuru = async (records: AbsensiGuruRecord[]) => {
-    // Validasi Pembatasan Jam Presensi Waktu Server Asia/Jakarta (WIB) untuk Pengurus
-    if (session?.role === 'pengurus' && !settings.bypass_jam_presensi_testing) {
+    const isQrFlowRecord = records.some(
+      (r) => r.sumber === 'QR_KELAS' || r.sumber === 'QR_KELAS_BADAL' || r.sumber === 'QR_KELAS_IZIN_SYNC'
+    );
+
+    // Validasi Pembatasan Jam Presensi Waktu Server Asia/Jakarta (WIB) untuk Pengurus (kecuali QR flow yg sudah validasi ketat)
+    if (session?.role === 'pengurus' && !settings.bypass_jam_presensi_testing && !isQrFlowRecord) {
       const serverNow = getServerTime();
-      const currentCheck = checkPresensiSchedule(serverNow, { settings });
+      const firstKelas = (records[0]?.kelas || '').toUpperCase();
+      const targetTingkat = firstKelas.includes('ALIYAH')
+        ? 'ALIYAH'
+        : firstKelas.includes('TSANAWIYAH')
+        ? 'TSANAWIYAH'
+        : undefined;
+      const currentCheck = checkPresensiSchedule(serverNow, { settings, tingkat: targetTingkat });
       if (!currentCheck.isActive) {
         alert(`Presensi Ditolak: Saat ini berada di luar rentang jam absensi resmi (${currentCheck.wibTimeStr}). Presensi hanya dapat dilakukan pada jam yang ditentukan oleh Admin.`);
         return;
@@ -2105,7 +2116,12 @@ export default function App() {
       const recordsToSave: AbsensiGuruRecord[] = [];
       const hariName = target.hari || (target.tanggal ? new Date(target.tanggal).toLocaleDateString('id-ID', { weekday: 'long' }).toUpperCase() : 'HARI INI');
 
-      // 1. Catat Pengurus/Ustadz Izin
+      const isSakitIzin =
+        target.jenisIzin === 'Sakit' ||
+        /\b(sakit|demam|rawat|opname|kesehatan|udzur sakit|meriang)\b/i.test(target.alasan || '');
+      const resolvedIzinStatus: 'Izin' | 'Sakit' = isSakitIzin ? 'Sakit' : 'Izin';
+
+      // 1. Catat Pengurus/Ustadz Izin atau Sakit
       const izinRecord: AbsensiGuruRecord = {
         id: `ABS-G-IZIN-${target.id}`,
         absensiId: `ABS-G-IZIN-${target.id}`,
@@ -2118,9 +2134,9 @@ export default function App() {
         nama: target.namaUstadz,
         mapel: target.mapel,
         kelas: target.kelas,
-        status: 'Izin',
+        status: resolvedIzinStatus,
         alasanIzin: target.alasan,
-        catatan: `Izin resmi disetujui Admin: ${target.alasan}${finalPengganti ? `. Digantikan oleh: ${finalPengganti}` : ''}`,
+        catatan: `${resolvedIzinStatus} resmi disetujui Admin: ${target.alasan}${finalPengganti ? `. Digantikan oleh: ${finalPengganti}` : ''}`,
         hari: hariName,
         jamKe: target.jamKe || 1,
         jamJadwal: target.jamJadwal || '08:00 WIB',
@@ -2342,6 +2358,7 @@ export default function App() {
         guruList={guruList}
         kurikulumList={kurikulumList}
         nilaiList={nilaiList}
+        izinList={izinMengajarList}
         onSaveAbsensiGuru={handleSaveAbsensiGuru}
         onSaveAbsensiSantri={handleSaveAbsensiSantri}
         onSaveNilai={handleSaveNilai}

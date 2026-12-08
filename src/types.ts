@@ -241,7 +241,7 @@ export interface AbsensiGuruRecord {
   nama: string; // compatibility with ustadzAktualNama or ustadzTerjadwalNama
   mapel: string;
   kelas: string;
-  status: 'Hadir' | 'Terlambat' | 'Izin' | 'Alpha';
+  status: 'Hadir' | 'Terlambat' | 'Izin' | 'Sakit' | 'Alpha' | 'Alfa' | 'Badal';
   catatan: string;
   hari: string;
   jamKe: number | string;
@@ -257,6 +257,7 @@ export interface AbsensiGuruRecord {
   statusPersetujuan?: 'Disetujui' | 'Menunggu' | 'Ditolak' | 'Langsung';
   timestampServer?: string;
   ustadzPengganti?: string;
+  badalUntukNama?: string;
   alasanIzin?: string;
   waktuPencatatan?: string;
   waktuRevisi?: string;
@@ -295,6 +296,7 @@ export interface IzinMengajarRequest {
   jamJadwal?: string;
   jadwalId?: string;
   alasan: string;
+  jenisIzin?: 'Izin' | 'Sakit';
   ustadzPengganti?: string;
   status: 'Menunggu' | 'Disetujui' | 'Ditolak';
   catatanAdmin?: string;
@@ -466,11 +468,30 @@ export interface AppSettings {
   jam_aliyah_2_selesai?: string; // Default: '22:30' (setelah ini tombol/barcode non-aktif)
   bypass_jam_presensi_testing?: boolean; // Mode pengujian jam presensi bebas
 
-  // Pengaturan Rentang Jam Pelajaran 1 & 2 Terpadu untuk Scan QR Kelas
-  qr_jam_1_mulai?: string; // Default: '15:30'
-  qr_jam_1_selesai?: string; // Default: '16:30'
-  qr_jam_2_mulai?: string; // Default: '16:30'
-  qr_jam_2_selesai?: string; // Default: '17:30'
+  // Pengaturan Rentang Jam Pelajaran 1 & 2 Terpadu untuk Scan QR Kelas (Legacy fallback)
+  qr_jam_1_mulai?: string;
+  qr_jam_1_selesai?: string;
+  qr_jam_2_mulai?: string;
+  qr_jam_2_selesai?: string;
+
+  // Konfigurasi Jam Mengajar & Batas Scan QR Terpisah Tsanawiyah vs Aliyah (Sync Real-Time Supabase)
+  qr_tsanawiyah_1_scan_mulai?: string; // Default: '08:00'
+  qr_tsanawiyah_1_tepat_akhir?: string; // Default: '08:15'
+  qr_tsanawiyah_1_kbm_mulai?: string; // Default: '08:30'
+  qr_tsanawiyah_1_kbm_selesai?: string; // Default: '09:45'
+  qr_tsanawiyah_2_scan_mulai?: string; // Default: '09:45'
+  qr_tsanawiyah_2_tepat_akhir?: string; // Default: '10:15'
+  qr_tsanawiyah_2_kbm_mulai?: string; // Default: '10:15'
+  qr_tsanawiyah_2_kbm_selesai?: string; // Default: '11:30'
+
+  qr_aliyah_1_scan_mulai?: string; // Default: '19:00'
+  qr_aliyah_1_tepat_akhir?: string; // Default: '19:15'
+  qr_aliyah_1_kbm_mulai?: string; // Default: '19:30'
+  qr_aliyah_1_kbm_selesai?: string; // Default: '21:00'
+  qr_aliyah_2_scan_mulai?: string; // Default: '21:00'
+  qr_aliyah_2_tepat_akhir?: string; // Default: '21:30'
+  qr_aliyah_2_kbm_mulai?: string; // Default: '21:30'
+  qr_aliyah_2_kbm_selesai?: string; // Default: '23:00'
 
   // Pengaturan Media Sosial & Kontak Pesantren (Dapat diinput manual di Option Panel)
   link_instagram?: string; // Link URL Instagram resmi (misal: https://instagram.com/pesantrensalafalmaliki)

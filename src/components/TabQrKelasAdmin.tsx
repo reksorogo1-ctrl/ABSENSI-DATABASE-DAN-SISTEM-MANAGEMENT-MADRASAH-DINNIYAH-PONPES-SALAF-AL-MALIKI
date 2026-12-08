@@ -16,6 +16,8 @@ import { resolveLogos } from '../brand';
 import {
   ALL_6_CLASSES,
   encodeClassQrPayload,
+  getLevelQrConfig,
+  isAliyahClass,
   normalizeKelasLabel,
 } from '../lib/qrAttendanceService';
 import { DEFAULT_GEOFENCE_ZONE } from '../lib/geofencing';
@@ -40,10 +42,8 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
   const logoSrc = logos.pondok || logos.madrasah;
   const namaPondok = settings.nama_pondok || 'Pondok Pesantren Salaf Al-Maliki';
   const namaMadrasah = settings.nama_madrasah || 'Madrasah Diniyah Salafiyah';
-  const jam1Start = settings.qr_jam_1_mulai || '15:30';
-  const jam1End = settings.qr_jam_1_selesai || '16:30';
-  const jam2Start = settings.qr_jam_2_mulai || '16:30';
-  const jam2End = settings.qr_jam_2_selesai || '17:30';
+  const tsConfig = getLevelQrConfig(settings, 'TSANAWIYAH');
+  const alConfig = getLevelQrConfig(settings, 'ALIYAH');
   const geoEnabled = settings.geofencing_enabled !== false;
   const geoRadius = settings.geofencing_radius_meters ?? DEFAULT_GEOFENCE_ZONE.radiusMeters;
 
@@ -66,14 +66,15 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
     const qrCanvas = wrapper?.querySelector('canvas');
     if (!qrCanvas) return;
 
-    // Render kartu PNG siap tempel (ukuran tajam 900x1120px)
+    const lvlCfg = getLevelQrConfig(settings, isAliyahClass(kelas) ? 'ALIYAH' : 'TSANAWIYAH');
+
+    // Render kartu PNG siap tempel (ukuran tajam 900x1140px)
     const outCanvas = document.createElement('canvas');
     outCanvas.width = 900;
-    outCanvas.height = 1120;
+    outCanvas.height = 1140;
     const ctx = outCanvas.getContext('2d');
     if (!ctx) return;
 
-    // Background putih bersih dengan bingkai emerald
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
 
@@ -81,7 +82,6 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
     ctx.lineWidth = 14;
     ctx.strokeRect(24, 24, outCanvas.width - 48, outCanvas.height - 48);
 
-    // Header blok emerald
     ctx.fillStyle = '#042218';
     ctx.fillRect(24, 24, outCanvas.width - 48, 175);
 
@@ -98,35 +98,44 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
     ctx.font = '600 18px sans-serif';
     ctx.fillText('KARTU QR CODE ABSENSI TERPADU TANPA LOGIN', outCanvas.width / 2, 165);
 
-    // Nama Kelas Besar
     ctx.fillStyle = '#064e3b';
     ctx.font = '900 54px sans-serif';
     ctx.fillText(kelas, outCanvas.width / 2, 275);
 
-    // Gambar QR Code
-    const qrSize = 540;
+    const qrSize = 530;
     const qrX = (outCanvas.width - qrSize) / 2;
-    const qrY = 320;
+    const qrY = 315;
     ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
 
-    // Info Jam Mengajar & Geofencing
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 24px monospace';
-    ctx.fillText(`Jam 1: ${jam1Start} - ${jam1End} WIB  |  Jam 2: ${jam2Start} - ${jam2End} WIB`, outCanvas.width / 2, 925);
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText(
+      `KBM J1: ${lvlCfg.jam1KbmMulai}-${lvlCfg.jam1KbmSelesai} WIB  |  KBM J2: ${lvlCfg.jam2KbmMulai}-${lvlCfg.jam2KbmSelesai} WIB`,
+      outCanvas.width / 2,
+      905
+    );
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(
+      `Scan Tepat: J1 ${lvlCfg.jam1ScanMulai}-${lvlCfg.jam1TepatAkhir} • J2 ${lvlCfg.jam2ScanMulai}-${lvlCfg.jam2TepatAkhir} WIB`,
+      outCanvas.width / 2,
+      942
+    );
 
     ctx.fillStyle = '#475569';
-    ctx.font = '600 20px sans-serif';
+    ctx.font = '600 19px sans-serif';
     ctx.fillText(
       geoEnabled
         ? `Validasi GPS Aktif (Radius Maks. ${geoRadius}m) • Kode: ${encodeClassQrPayload(kelas)}`
         : `Kode Kelas: ${encodeClassQrPayload(kelas)}`,
       outCanvas.width / 2,
-      970
+      985
     );
 
     ctx.fillStyle = '#047857';
-    ctx.font = 'italic 19px sans-serif';
-    ctx.fillText('Tempel di dinding kelas. Scan menggunakan menu "Scan QR Kelas" di halaman depan.', outCanvas.width / 2, 1025);
+    ctx.font = 'italic 18px sans-serif';
+    ctx.fillText('Tempel di dinding kelas. Scan via menu "Scan QR Kelas" di Login / Dashboard Pengurus.', outCanvas.width / 2, 1040);
 
     const dataUrl = outCanvas.toDataURL('image/png');
     const a = document.createElement('a');
@@ -154,7 +163,7 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
                 Generator Kartu QR Code 6 Kelas Siap Cetak
               </h2>
               <p className="text-xs text-emerald-200/85 mt-1 leading-relaxed">
-                Cetak dan tempelkan kartu QR pada masing-masing ruang kelas. Pengajar cukup memindai QR dari halaman login tanpa perlu memasukkan username atau password.
+                1 Barcode untuk 1 kelas (6 Angkatan). Membaca jadwal &amp; jam KBM Tsanawiyah/Aliyah secara otomatis beserta pilihan Pengampu Asli atau Badal (Pengganti).
               </p>
             </div>
           </div>
@@ -183,15 +192,27 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
         </div>
 
         {/* Ringkasan Konfigurasi Terhubung Option Panel */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-emerald-400/20">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-emerald-400/20">
           <div className="bg-[#02110C] border border-emerald-400/20 rounded-2xl px-4 py-3 flex items-center gap-3">
             <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <span className="text-[10px] uppercase tracking-wider text-emerald-300/80 block font-bold">
-                Jam Pelajaran 1 &amp; 2
+                Jam Tsanawiyah (Pagi)
               </span>
               <span className="text-xs font-mono font-bold text-white tabular-nums block truncate">
-                J1: {jam1Start}-{jam1End} • J2: {jam2Start}-{jam2End} WIB
+                J1: {tsConfig.jam1KbmMulai}-{tsConfig.jam1KbmSelesai} • J2: {tsConfig.jam2KbmMulai}-{tsConfig.jam2KbmSelesai}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-[#02110C] border border-[#d4af37]/30 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <Clock className="w-4 h-4 text-[#d4af37] shrink-0" />
+            <div className="min-w-0">
+              <span className="text-[10px] uppercase tracking-wider text-amber-300/85 block font-bold">
+                Jam Aliyah (Malam)
+              </span>
+              <span className="text-xs font-mono font-bold text-white tabular-nums block truncate">
+                J1: {alConfig.jam1KbmMulai}-{alConfig.jam1KbmSelesai} • J2: {alConfig.jam2KbmMulai}-{alConfig.jam2KbmSelesai}
               </span>
             </div>
           </div>
@@ -204,18 +225,6 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
               </span>
               <span className="text-xs font-semibold text-white tabular-nums block truncate">
                 {geoEnabled ? `Aktif (Radius ${geoRadius} meter)` : 'Nonaktif (Mode Bebas)'}
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-[#02110C] border border-emerald-400/20 rounded-2xl px-4 py-3 flex items-center gap-3">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <div className="min-w-0">
-              <span className="text-[10px] uppercase tracking-wider text-emerald-300/80 block font-bold">
-                Cakupan Kelas Terpadu
-              </span>
-              <span className="text-xs font-semibold text-white tabular-nums block truncate">
-                6 Kelas Lengkap (Tsanawiyah 1–3 &amp; Aliyah 1–3)
               </span>
             </div>
           </div>
@@ -236,7 +245,8 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
       >
         {ALL_6_CLASSES.map((kelas, index) => {
           const payload = encodeClassQrPayload(kelas);
-          const isAliyah = kelas.includes('ALIYAH');
+          const isAliyah = isAliyahClass(kelas);
+          const lvlCfg = isAliyah ? alConfig : tsConfig;
           const santriCount = santriList.filter((s) => normalizeKelasLabel(s.kelas) === kelas).length;
           const jadwalCount = jadwalList.filter((j) => normalizeKelasLabel(j.kelas) === kelas).length;
 
@@ -325,10 +335,19 @@ export const TabQrKelasAdmin: React.FC<TabQrKelasAdminProps> = ({
                 <div className="flex items-center justify-between text-emerald-200/90 pt-1 border-t border-emerald-400/15">
                   <span className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Jam 1 / Jam 2</span>
+                    <span>KBM J1 / J2</span>
                   </span>
                   <span className="font-mono font-semibold text-emerald-300 tabular-nums">
-                    {jam1Start}-{jam1End} / {jam2Start}-{jam2End}
+                    {lvlCfg.jam1KbmMulai}-{lvlCfg.jam1KbmSelesai} / {lvlCfg.jam2KbmMulai}-{lvlCfg.jam2KbmSelesai}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-emerald-200/80 text-[10px]">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="w-3 h-3 text-amber-300" />
+                    <span>Scan Tepat</span>
+                  </span>
+                  <span className="font-mono text-amber-200 tabular-nums">
+                    {lvlCfg.jam1ScanMulai}-{lvlCfg.jam1TepatAkhir} &amp; {lvlCfg.jam2ScanMulai}-{lvlCfg.jam2TepatAkhir}
                   </span>
                 </div>
               </div>
